@@ -28,7 +28,8 @@
 - [x] Cold-start step progress UI
 - [x] Mobile camera/mic components (MediaRecorder + capture modal); HTTPS real-device check pending deploy
 - [x] Impeccable detector clean, smoke 15/15, README, Swagger, evals JSON report
-- [ ] Restart API with `SARVAM_API_KEY`, run live smoke/evals, fix live Sarvam mismatches (Clef inline JPEG, Document AI async latency, Prism calibration, TTS/STT/Mayura)
+- [x] Restart API with `SARVAM_API_KEY`; targeted live check verified all 7 Sarvam products (105B, Clef inline JPEG, Document AI Parse, Prism verdict + overload, Bulbul TTS 23.5 s WAV, Saaras STT round-trip, Mayura translate) — see [[Testing]]
+- [ ] Observe a live verified unlock with a real handwritten/live camera photo; run full `evals --live` only if credits allow (₹1000 pool, use sparingly; demo presets are free)
 - [ ] Deploy: Render API + PostgreSQL, Vercel web, set `WEB_ORIGIN`/`NEXT_PUBLIC_API_URL`, verify live URL over HTTPS
 
 ## Phase 4 — Submission package (user + lead)

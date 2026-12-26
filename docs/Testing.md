@@ -50,9 +50,27 @@ Local services: `npm run db:start` (Postgres 18 on 127.0.0.1:5435, db/user `pakk
   - Frontend live E2E (Antigravity report, rechecked statically by lead): headless Edge verified 3-turn onboarding -> diagnosis, proof + follow-up -> +₹20, Vault/Progress drawers + search, all 4 demo presets, downscale accept -> reload persistence -> +₹10 + buffer, PDF first-step + WAV, voice speak/transcribe, `od-IN` persistence, 404 recovery, 0 console errors. After API hardening (T04): proof targets filtered to funded daily envelopes (`getFundedGoals` using 3 AM IST business date + amount > 0), unfunded second goal shows inline hint with zero 409 calls, generic downscale amounts typed as `number`, Vitest 9/9, Impeccable exit 0, live Edge re-check passed.
   - GitHub public repo: `https://github.com/yogimait/pakkakar` (initial commits pushed).
 
+## Live Sarvam verification (targeted, 2026-12-27)
+
+Lead ran a frugal 16-call live check against `http://localhost:4000` with `sarvamProvider: "live"` (API key added to `.env`), deliberately not running the full 31-case `--live` eval suite to conserve the ₹1000 credit pool. All 7 Sarvam products responded successfully:
+
+| Product | Live call | Observed result |
+|---|---|---|
+| Sarvam 105B Conversations | 3-turn onboarding (diagnose + extract goal), follow-up question, first-step plan | Diagnosis `distraction_loop` conf 0.92; goal `Read the first chapter of your history book`; grounded follow-up `Which three points were extracted from the handwritten notes about the first chapter?`; Hinglish first-step script |
+| Clef (Decisions vision) | Inline base64 JPEG proof | Inline `images` accepted; scene match 61%, authenticity 21% on a synthetic notebook image |
+| Document AI Parse | Async job on the synthetic notebook JPEG | Extracted the handwritten notes text; follow-up question referenced the three extracted points |
+| Sarvam Prism (Decisions text) | Proof verdict + overload check | Proof rejected at 14% (synthetic image low authenticity; zero unlock, balances unchanged 200/0/0); overload 0.976 -> genuine overload, downscale card 10/10 |
+| Bulbul v4 Flash | First-step audio brief | 23.5 s Hindi/Hinglish WAV (1,034,630 bytes, RIFF) generated, cached, served at `/api/v1/media/audio/<hash>.wav` |
+| Saaras v4 | Transcribed the generated WAV | Devanagari Hindi transcript matching the brief (`आज हम चैप्टर 1 शुरू कर रहे हैं...`) |
+| Mayura | Translate 2 English strings to `hi-IN` | `पहला पेज खोलें।`, `आप बहुत अच्छा कर रहे हैं।` |
+
+Demo preset `pdf_first_step` also worked under the live provider with zero external calls (seeded data + mock tone WAV).
+
+Honest notes: the live verified-unlock path was not exercised because the test image was synthetic and Clef/Prism correctly flagged it (authenticity 21%, verdict rejected 14%). A real live camera/notebook photo is needed to observe a live +₹20 unlock; the scripted `valid_handwritten_unlock` preset demonstrates the verified card for free.
+
 ## Not yet verified
 
-- Any live Sarvam call (no `SARVAM_API_KEY` yet): 105B JSON flows, Clef inline JPEG, Prism calibration, Document AI async parse latency, Saaras/Bulbul/Mayura round-trip.
+- Live verified unlock using a real handwritten/live camera photo; full live Eval Suites B (10 languages) and C (anti-cheat) — skipped to conserve credits; run `node evals/run-evals.mjs --live` only when desired.
 - Deployed environment (Render/Vercel/Supabase) and HTTPS mobile camera/mic permissions.
 - Full real-browser mobile device checks.
 

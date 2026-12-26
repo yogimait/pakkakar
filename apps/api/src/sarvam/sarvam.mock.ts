@@ -79,14 +79,9 @@ export function mockOverloadCheck(text: string, goalTitle: string): OverloadResu
     'wedding', 'shaadi', 'emergency', 'overwhelmed', 'too much', 'pressure',
     'not able', 'nahi ho paye', 'nahi ho payenge', 'cant', "can't", 'family',
   ];
-  const avoidanceKeywords = [
-    'lazy', 'bored', 'boring', 'mood', 'baad me', 'later', 'abhi nahi',
-    'not feeling', 'scroll', 'reels', 'instagram', 'game', 'netflix',
-    'tomorrow', 'kal karta', 'kal karunga', 'man nahi',
-  ];
   const genuine = genuineKeywords.some((keyword) => lower.includes(keyword));
-  const avoidance = avoidanceKeywords.some((keyword) => lower.includes(keyword));
-  const isGenuine = genuine && !avoidance;
+  // A concrete constraint (exam tomorrow, fever, travel) wins over stray avoidance words like "tomorrow".
+  const isGenuine = genuine;
   const numbers = `${text} ${goalTitle}`.match(/(\d+)\s*(page|pages|chapter|chapters|sum|sums|problem|problems)/i);
   let miniGoal = `Do only the first 10 minutes of "${goalTitle}" today.`;
   if (numbers) {
@@ -144,6 +139,20 @@ export function mockClef(): ClefResult {
   return { relevance: 0.86, authenticity: 0.9, raw: { mock: true } };
 }
 
+const MOCK_STOPWORDS = new Set([
+  'that', 'this', 'with', 'from', 'have', 'your', 'yours', 'into', 'about', 'what', 'when',
+  'where', 'which', 'then', 'than', 'them', 'they', 'their', 'there', 'here', 'just', 'very',
+  'really', 'also', 'some', 'more', 'most', 'only', 'over', 'been', 'being', 'were', 'will',
+  'would', 'could', 'should', 'does', 'did', 'done', 'make', 'makes', 'made', 'explain',
+  'wrote', 'write', 'written', 'words', 'word', 'line', 'own', 'say', 'says', 'one', 'two',
+  'three', 'first', 'third',
+]);
+
+function contentTokens(text: string): Set<string> {
+  const tokens = text.toLowerCase().match(/[a-z0-9]+/g) ?? [];
+  return new Set(tokens.filter((token) => token.length >= 4 && !MOCK_STOPWORDS.has(token)));
+}
+
 export function mockPrismVerdict(input: PrismInput): PrismVerdictResult {
   const ocrLength = input.extractedText.trim().length;
   const answer = input.followupAnswer.trim();
@@ -155,8 +164,17 @@ export function mockPrismVerdict(input: PrismInput): PrismVerdictResult {
   if (input.clef.authenticity >= 0.7) score += 15;
   if (input.retakeClef && input.retakeClef.relevance >= 0.7) score += 5;
   if (input.isRetake) score += 5;
+  let reasoning = 'Mock Prism heuristic score from OCR, answer overlap, and Clef signals.';
+  if (answer.length >= 8) {
+    const reference = contentTokens(`${input.extractedText} ${input.followupQuestion}`);
+    const hasOverlap = [...contentTokens(answer)].some((token) => reference.has(token));
+    if (!hasOverlap) {
+      score = Math.min(score, 45);
+      reasoning = 'Mock Prism: answer shares no content with the proof or follow-up question.';
+    }
+  }
   score = Math.max(0, Math.min(100, score));
-  return { score, reasoning: 'Mock Prism heuristic score from OCR, answer length, and Clef signals.', raw: { mock: true } };
+  return { score, reasoning, raw: { mock: true } };
 }
 
 export function mockTranscribe(): string {

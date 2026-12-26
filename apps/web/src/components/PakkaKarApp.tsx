@@ -19,6 +19,7 @@ import { detectBrowserLanguage, isSupportedLanguage } from '@/lib/languages';
 import type {
   ChatMessage,
   DemoPresetInfo,
+  EnvelopeDto,
   GoalCategory,
   GoalDto,
   LanguageCode,
@@ -85,6 +86,14 @@ export function PakkaKarApp() {
     () => goals.filter((g) => g.status === 'active'),
     [goals]
   );
+
+  const envelopesById = useMemo(() => {
+    const map = new Map<string, EnvelopeDto>();
+    for (const env of vault?.envelopes ?? []) {
+      map.set(env.id, env);
+    }
+    return map;
+  }, [vault?.envelopes]);
 
   useEffect(() => {
     if (activeGoals.length === 0) {
@@ -177,7 +186,12 @@ export function PakkaKarApp() {
           await presetsPromise;
           return;
         } catch (err) {
-          if (err instanceof ApiError && err.statusCode === 404) {
+          if (
+            err instanceof ApiError &&
+            (err.statusCode === 404 ||
+              err.code === 'SESSION_NOT_FOUND' ||
+              err.code === 'NOT_FOUND')
+          ) {
             window.localStorage.removeItem(SESSION_STORAGE_KEY);
             sid = null;
           } else {
@@ -221,7 +235,9 @@ export function PakkaKarApp() {
 
     const allStrings = collectTranslatableStrings(messages);
     const missing = allStrings.filter(
-      (text) => !translationCacheRef.current.has(translationCacheKey(language, text))
+      (text) =>
+        text.length <= 1000 &&
+        !translationCacheRef.current.has(translationCacheKey(language, text))
     );
     if (missing.length === 0) {
       setTranslating(false);
@@ -231,24 +247,35 @@ export function PakkaKarApp() {
     let cancelled = false;
     setTranslating(true);
 
-    api
-      .translate({
-        texts: missing,
-        targetLanguage: language,
-        sourceLanguage: 'en-IN',
-      })
-      .then((res) => {
-        if (cancelled) return;
-        res.translations.forEach((translated, idx) => {
-          const source = missing[idx];
-          if (source && translated) {
-            translationCacheRef.current.set(
-              translationCacheKey(language, source),
-              translated
-            );
-          }
-        });
-        setTranslationTick((n) => n + 1);
+    const chunks: string[][] = [];
+    for (let i = 0; i < missing.length; i += 50) {
+      chunks.push(missing.slice(i, i + 50));
+    }
+
+    Promise.all(
+      chunks.map((chunk) =>
+        api
+          .translate({
+            texts: chunk,
+            targetLanguage: language,
+            sourceLanguage: 'en-IN',
+          })
+          .then((res) => {
+            if (cancelled) return;
+            res.translations.forEach((translated, idx) => {
+              const source = chunk[idx];
+              if (source && translated) {
+                translationCacheRef.current.set(
+                  translationCacheKey(language, source),
+                  translated
+                );
+              }
+            });
+          })
+      )
+    )
+      .then(() => {
+        if (!cancelled) setTranslationTick((n) => n + 1);
       })
       .catch(() => {
         // Non-blocking fallback: keep original text on translation failure
@@ -289,6 +316,25 @@ export function PakkaKarApp() {
     window.localStorage.setItem(LANG_STORAGE_KEY, nextLang);
   };
 
+  const handleSearchProgress = useCallback(
+    async (query: string) => {
+      if (!session) return;
+      setProgressLoading(true);
+      setProgressError(null);
+      try {
+        const res = await api.getProgress(session.id, query);
+        setProgressCards(res.cards);
+      } catch (err) {
+        setProgressError(
+          err instanceof Error ? err.message : 'Could not load Progress Vault.'
+        );
+      } finally {
+        setProgressLoading(false);
+      }
+    },
+    [session]
+  );
+
   const handleSendText = async (text: string) => {
     if (!session) return;
     setActionError(null);
@@ -297,7 +343,7 @@ export function PakkaKarApp() {
       const res = await api.sendChat(session.id, text);
       setMessages((prev) => [...prev, res.userMessage, ...res.replies]);
       setSession(res.session);
-      void refreshVault(session.id);
+      await refreshVault(session.id);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Could not send message.';
       setActionError(msg);
@@ -332,7 +378,10 @@ export function PakkaKarApp() {
       const res = await withColdStart('proof', () => api.submitProof(goalId, payload));
       setMessages((prev) => [...prev, ...res.messages]);
       setSession(res.session);
-      void refreshVault(session.id);
+      await refreshVault(session.id);
+      if (res.messages.some((m) => m.cardType === 'verification_result')) {
+        void handleSearchProgress('');
+      }
     } catch (err) {
       setActionError(err instanceof Error ? err.message : 'Proof submission failed.');
     }
@@ -340,6 +389,7 @@ export function PakkaKarApp() {
 
   const handleSubmitPdfFirstStep = async (payload: {
     pdfBase64: string;
+    mimeType: string;
     goalTitle?: string;
   }) => {
     if (!session) return;
@@ -348,13 +398,14 @@ export function PakkaKarApp() {
       const res = await withColdStart('first_step', () =>
         api.requestFirstStep(session.id, {
           pdfBase64: payload.pdfBase64,
+          mimeType: payload.mimeType,
           goalTitle: payload.goalTitle,
           language,
         })
       );
       setMessages((prev) => [...prev, ...res.messages]);
       setSession(res.session);
-      void refreshVault(session.id);
+      await refreshVault(session.id);
     } catch (err) {
       setActionError(err instanceof Error ? err.message : 'Could not process PDF.');
     }
@@ -373,7 +424,7 @@ export function PakkaKarApp() {
       });
       setMessages((prev) => [...prev, ...res.messages]);
       setSession(res.session);
-      void refreshVault(session.id);
+      await refreshVault(session.id);
     } catch (err) {
       setActionError(err instanceof Error ? err.message : 'Could not update downscale.');
     } finally {
@@ -394,7 +445,10 @@ export function PakkaKarApp() {
       );
       setMessages((prev) => [...prev, ...res.messages]);
       setSession(res.session);
-      void refreshVault(session.id);
+      await refreshVault(session.id);
+      if (res.messages.some((m) => m.cardType === 'verification_result')) {
+        void handleSearchProgress('');
+      }
     } catch (err) {
       setActionError(err instanceof Error ? err.message : 'Follow-up check failed.');
     } finally {
@@ -415,7 +469,10 @@ export function PakkaKarApp() {
       );
       setMessages((prev) => [...prev, ...res.messages]);
       setSession(res.session);
-      void refreshVault(session.id);
+      await refreshVault(session.id);
+      if (res.messages.some((m) => m.cardType === 'verification_result')) {
+        void handleSearchProgress('');
+      }
     } catch (err) {
       setActionError(err instanceof Error ? err.message : 'Retake upload failed.');
     } finally {
@@ -444,7 +501,7 @@ export function PakkaKarApp() {
       });
       setMessages((prev) => [...prev, res.message]);
       setSession(res.session);
-      void refreshVault(session.id);
+      await refreshVault(session.id);
     } catch (err) {
       setActionError(err instanceof Error ? err.message : 'Recalibration failed.');
     } finally {
@@ -466,33 +523,19 @@ export function PakkaKarApp() {
       setDecidedEnvelopes(new Map());
       setRecalibratedMessageIds(new Set());
       setSpokenAudioUrls(new Map());
+      setDemoOpen(false);
       setVaultOpen(false);
       setProgressOpen(false);
+      void api
+        .getProgress(loaded.session.id, '')
+        .then((res) => setProgressCards(res.cards))
+        .catch(() => setProgressCards([]));
     } catch (err) {
       setActionError(err instanceof Error ? err.message : 'Failed to load demo scenario.');
     } finally {
       setLoadingPresetKey(null);
     }
   };
-
-  const handleSearchProgress = useCallback(
-    async (query: string) => {
-      if (!session) return;
-      setProgressLoading(true);
-      setProgressError(null);
-      try {
-        const res = await api.getProgress(session.id, query);
-        setProgressCards(res.cards);
-      } catch (err) {
-        setProgressError(
-          err instanceof Error ? err.message : 'Could not load Progress Vault.'
-        );
-      } finally {
-        setProgressLoading(false);
-      }
-    },
-    [session]
-  );
 
   const handleSpeakMessage = async (msg: ChatMessage) => {
     if (!msg.text) return;
@@ -611,6 +654,7 @@ export function PakkaKarApp() {
           pendingProgress={pendingProgress}
           resolvedProofMessageIds={resolvedProofMessageIds}
           decidedEnvelopes={decidedEnvelopes}
+          envelopesById={envelopesById}
           recalibratedMessageIds={recalibratedMessageIds}
           busyActionId={busyActionId}
           speakingMessageId={speakingMessageId}

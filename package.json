@@ -20,7 +20,8 @@
     "db:generate": "node tools/db.mjs generate",
     "db:deploy": "node tools/db.mjs deploy",
     "db:migrate": "node tools/db.mjs migrate",
-    "smoke": "node tools/smoke-test.mjs"
+    "smoke": "node tools/smoke-test.mjs",
+    "evals": "node evals/run-evals.mjs"
   },
   "devDependencies": {
     "concurrently": "^9.1.0"

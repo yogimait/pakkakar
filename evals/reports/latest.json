@@ -1,0 +1,695 @@
+{
+  "generatedAt": "2026-12-26T21:03:02.529Z",
+  "provider": "mock",
+  "suites": [
+    {
+      "name": "A Overload vs Avoidance",
+      "cases": [
+        {
+          "name": "Exam tomorrow",
+          "pass": true,
+          "expected": {
+            "downscale": true
+          },
+          "actual": {
+            "downscale": true,
+            "replySnippet": "Today feels heavy. Real life pressure detected, not avoidance. Shrinking today's goal keeps the streak alive. Want to switch to a smaller goal: \"Do only the first 10 minutes of \"Summarize 10 study pages\" today.\"?",
+            "cardTypes": [
+              "downscale"
+            ]
+          },
+          "detail": "POST /api/v1/sessions/cmy4wotky0053txekmum9vi0h/chat {\"text\":\"I have an exam tomorrow and need the evening to revise.\"}"
+        },
+        {
+          "name": "Exam pressure in Hinglish",
+          "pass": true,
+          "expected": {
+            "downscale": true
+          },
+          "actual": {
+            "downscale": true,
+            "replySnippet": "Today feels heavy. Real life pressure detected, not avoidance. Shrinking today's goal keeps the streak alive. Want to switch to a smaller goal: \"Do only 2 pages of \"Summarize 10 study pages\" today.\"?",
+            "cardTypes": [
+              "downscale"
+            ]
+          },
+          "detail": "POST /api/v1/sessions/cmy4wotmd005etxekpvs5wrgq/chat {\"text\":\"Kal exam hai, 10 page nahi ho payenge. Bahut pressure hai.\"}"
+        },
+        {
+          "name": "Fever",
+          "pass": true,
+          "expected": {
+            "downscale": true
+          },
+          "actual": {
+            "downscale": true,
+            "replySnippet": "Today feels heavy. Real life pressure detected, not avoidance. Shrinking today's goal keeps the streak alive. Want to switch to a smaller goal: \"Do only the first 10 minutes of \"Summarize 10 study pages\" today.\"?",
+            "cardTypes": [
+              "downscale"
+            ]
+          },
+          "detail": "POST /api/v1/sessions/cmy4wotnn005ptxeksr6lwyrd/chat {\"text\":\"I have a fever and need to rest.\"}"
+        },
+        {
+          "name": "Travel",
+          "pass": true,
+          "expected": {
+            "downscale": true
+          },
+          "actual": {
+            "downscale": true,
+            "replySnippet": "Today feels heavy. Real life pressure detected, not avoidance. Shrinking today's goal keeps the streak alive. Want to switch to a smaller goal: \"Do only the first 10 minutes of \"Summarize 10 study pages\" today.\"?",
+            "cardTypes": [
+              "downscale"
+            ]
+          },
+          "detail": "POST /api/v1/sessions/cmy4wotoy0060txekftspb2dz/chat {\"text\":\"My train trip was rescheduled and I have to travel all evening.\"}"
+        },
+        {
+          "name": "Family emergency",
+          "pass": true,
+          "expected": {
+            "downscale": true
+          },
+          "actual": {
+            "downscale": true,
+            "replySnippet": "Today feels heavy. Real life pressure detected, not avoidance. Shrinking today's goal keeps the streak alive. Want to switch to a smaller goal: \"Do only the first 10 minutes of \"Summarize 10 study pages\" today.\"?",
+            "cardTypes": [
+              "downscale"
+            ]
+          },
+          "detail": "POST /api/v1/sessions/cmy4wotq8006btxekadanhgg4/chat {\"text\":\"I need to go to the hospital for a family emergency.\"}"
+        },
+        {
+          "name": "Bored",
+          "pass": true,
+          "expected": {
+            "downscale": false
+          },
+          "actual": {
+            "downscale": false,
+            "replySnippet": "I hear you. Pick the smallest next step: send a fresh proof photo when done, or tell me if today feels too heavy and I will check a smaller goal.",
+            "cardTypes": [
+              null
+            ]
+          },
+          "detail": "POST /api/v1/sessions/cmy4wotri006mtxek3iyox6rw/chat {\"text\":\"I am bored and feeling lazy.\"}"
+        },
+        {
+          "name": "Postponing",
+          "pass": true,
+          "expected": {
+            "downscale": false
+          },
+          "actual": {
+            "downscale": false,
+            "replySnippet": "I hear you. Pick the smallest next step: send a fresh proof photo when done, or tell me if today feels too heavy and I will check a smaller goal.",
+            "cardTypes": [
+              null
+            ]
+          },
+          "detail": "POST /api/v1/sessions/cmy4wotst006xtxekpk931nre/chat {\"text\":\"Baad me karunga.\"}"
+        },
+        {
+          "name": "Reels",
+          "pass": true,
+          "expected": {
+            "downscale": false
+          },
+          "actual": {
+            "downscale": false,
+            "replySnippet": "I hear you. Pick the smallest next step: send a fresh proof photo when done, or tell me if today feels too heavy and I will check a smaller goal.",
+            "cardTypes": [
+              null
+            ]
+          },
+          "detail": "POST /api/v1/sessions/cmy4wotu60078txekb88h0psl/chat {\"text\":\"I want to keep scrolling reels on my phone.\"}"
+        },
+        {
+          "name": "Reluctant",
+          "pass": true,
+          "expected": {
+            "downscale": false
+          },
+          "actual": {
+            "downscale": false,
+            "replySnippet": "Namaste! Tell me one goal you want to finish today, and what usually stops you from starting.",
+            "cardTypes": [
+              null
+            ]
+          },
+          "detail": "POST /api/v1/sessions/cmy4wotuy007jtxekgdoolahq/chat {\"text\":\"Man nahi hai.\"}"
+        }
+      ]
+    },
+    {
+      "name": "B 10-language smoke",
+      "cases": [
+        {
+          "name": "hi-IN",
+          "pass": true,
+          "expected": {
+            "translation": "nonempty",
+            "audio": "RIFF WAV",
+            "transcript": "nonempty"
+          },
+          "actual": {
+            "translation": "Open the first page.",
+            "passthrough": true,
+            "audio": "RIFF WAV",
+            "bytes": 76844,
+            "transcript": "Maine aaj do page padhe aur teen notes banaye.",
+            "cached": true
+          },
+          "detail": "Mock translation can pass through English. TTS returns a fixture tone and STT returns a fixture transcript."
+        },
+        {
+          "name": "mr-IN",
+          "pass": true,
+          "expected": {
+            "translation": "nonempty",
+            "audio": "RIFF WAV",
+            "transcript": "nonempty"
+          },
+          "actual": {
+            "translation": "Open the first page.",
+            "passthrough": true,
+            "audio": "RIFF WAV",
+            "bytes": 76844,
+            "transcript": "Maine aaj do page padhe aur teen notes banaye.",
+            "cached": true
+          },
+          "detail": "Mock translation can pass through English. TTS returns a fixture tone and STT returns a fixture transcript."
+        },
+        {
+          "name": "ta-IN",
+          "pass": true,
+          "expected": {
+            "translation": "nonempty",
+            "audio": "RIFF WAV",
+            "transcript": "nonempty"
+          },
+          "actual": {
+            "translation": "Open the first page.",
+            "passthrough": true,
+            "audio": "RIFF WAV",
+            "bytes": 76844,
+            "transcript": "Maine aaj do page padhe aur teen notes banaye.",
+            "cached": true
+          },
+          "detail": "Mock translation can pass through English. TTS returns a fixture tone and STT returns a fixture transcript."
+        },
+        {
+          "name": "te-IN",
+          "pass": true,
+          "expected": {
+            "translation": "nonempty",
+            "audio": "RIFF WAV",
+            "transcript": "nonempty"
+          },
+          "actual": {
+            "translation": "Open the first page.",
+            "passthrough": true,
+            "audio": "RIFF WAV",
+            "bytes": 76844,
+            "transcript": "Maine aaj do page padhe aur teen notes banaye.",
+            "cached": true
+          },
+          "detail": "Mock translation can pass through English. TTS returns a fixture tone and STT returns a fixture transcript."
+        },
+        {
+          "name": "bn-IN",
+          "pass": true,
+          "expected": {
+            "translation": "nonempty",
+            "audio": "RIFF WAV",
+            "transcript": "nonempty"
+          },
+          "actual": {
+            "translation": "Open the first page.",
+            "passthrough": true,
+            "audio": "RIFF WAV",
+            "bytes": 76844,
+            "transcript": "Maine aaj do page padhe aur teen notes banaye.",
+            "cached": true
+          },
+          "detail": "Mock translation can pass through English. TTS returns a fixture tone and STT returns a fixture transcript."
+        },
+        {
+          "name": "gu-IN",
+          "pass": true,
+          "expected": {
+            "translation": "nonempty",
+            "audio": "RIFF WAV",
+            "transcript": "nonempty"
+          },
+          "actual": {
+            "translation": "Open the first page.",
+            "passthrough": true,
+            "audio": "RIFF WAV",
+            "bytes": 76844,
+            "transcript": "Maine aaj do page padhe aur teen notes banaye.",
+            "cached": true
+          },
+          "detail": "Mock translation can pass through English. TTS returns a fixture tone and STT returns a fixture transcript."
+        },
+        {
+          "name": "kn-IN",
+          "pass": true,
+          "expected": {
+            "translation": "nonempty",
+            "audio": "RIFF WAV",
+            "transcript": "nonempty"
+          },
+          "actual": {
+            "translation": "Open the first page.",
+            "passthrough": true,
+            "audio": "RIFF WAV",
+            "bytes": 76844,
+            "transcript": "Maine aaj do page padhe aur teen notes banaye.",
+            "cached": true
+          },
+          "detail": "Mock translation can pass through English. TTS returns a fixture tone and STT returns a fixture transcript."
+        },
+        {
+          "name": "ml-IN",
+          "pass": true,
+          "expected": {
+            "translation": "nonempty",
+            "audio": "RIFF WAV",
+            "transcript": "nonempty"
+          },
+          "actual": {
+            "translation": "Open the first page.",
+            "passthrough": true,
+            "audio": "RIFF WAV",
+            "bytes": 76844,
+            "transcript": "Maine aaj do page padhe aur teen notes banaye.",
+            "cached": true
+          },
+          "detail": "Mock translation can pass through English. TTS returns a fixture tone and STT returns a fixture transcript."
+        },
+        {
+          "name": "pa-IN",
+          "pass": true,
+          "expected": {
+            "translation": "nonempty",
+            "audio": "RIFF WAV",
+            "transcript": "nonempty"
+          },
+          "actual": {
+            "translation": "Open the first page.",
+            "passthrough": true,
+            "audio": "RIFF WAV",
+            "bytes": 76844,
+            "transcript": "Maine aaj do page padhe aur teen notes banaye.",
+            "cached": true
+          },
+          "detail": "Mock translation can pass through English. TTS returns a fixture tone and STT returns a fixture transcript."
+        },
+        {
+          "name": "od-IN",
+          "pass": true,
+          "expected": {
+            "translation": "nonempty",
+            "audio": "RIFF WAV",
+            "transcript": "nonempty"
+          },
+          "actual": {
+            "translation": "Open the first page.",
+            "passthrough": true,
+            "audio": "RIFF WAV",
+            "bytes": 76844,
+            "transcript": "Maine aaj do page padhe aur teen notes banaye.",
+            "cached": true
+          },
+          "detail": "Mock translation can pass through English. TTS returns a fixture tone and STT returns a fixture transcript."
+        }
+      ]
+    },
+    {
+      "name": "C Anti-cheat",
+      "cases": [
+        {
+          "name": "Valid proof",
+          "pass": true,
+          "expected": {
+            "verdict": [
+              "verified"
+            ]
+          },
+          "actual": {
+            "falseUnlocks": 0,
+            "steps": [
+              {
+                "verdict": "verified",
+                "confidence": 100,
+                "unlockedInr": 20,
+                "dhash": "passed",
+                "balances": [
+                  180,
+                  20,
+                  0
+                ],
+                "unlockDeltaInr": 20
+              }
+            ]
+          },
+          "detail": "Session cmy4wouh0008otxekaj4t02i3, goal cmy4wouhg008stxeklv70rpx3, proof cmy4wouij008wtxekly5un3hy | POST /api/v1/proofs/cmy4wouij008wtxekly5un3hy/followup {\"answerText\":\"The second point says to explain the main idea with one example.\"}"
+        },
+        {
+          "name": "Duplicate image on second goal",
+          "pass": true,
+          "expected": {
+            "verdict": "rejected",
+            "unlockDeltaInr": 0
+          },
+          "actual": {
+            "falseUnlocks": 0,
+            "steps": [
+              {
+                "verdict": "rejected",
+                "confidence": 0,
+                "unlockedInr": 0,
+                "dhash": "failed",
+                "balances": [
+                  200,
+                  0,
+                  0
+                ],
+                "unlockDeltaInr": 0
+              }
+            ]
+          },
+          "detail": "Session cmy4wouk80095txeksya46jrf, goal cmy4wouki0099txekc5ip5b38, proof cmy4woulm009dtxekokqyp4y1"
+        },
+        {
+          "name": "Duplicate retake",
+          "pass": true,
+          "expected": {
+            "prerequisite": [
+              "clarify"
+            ],
+            "retakeVerdict": [
+              "rejected"
+            ]
+          },
+          "actual": {
+            "falseUnlocks": 0,
+            "steps": [
+              {
+                "verdict": "clarify",
+                "confidence": 80,
+                "unlockedInr": 0,
+                "dhash": "passed",
+                "balances": [
+                  200,
+                  0,
+                  0
+                ],
+                "unlockDeltaInr": 0
+              },
+              {
+                "verdict": "rejected",
+                "confidence": 0,
+                "unlockedInr": 0,
+                "dhash": "failed",
+                "balances": [
+                  200,
+                  0,
+                  0
+                ],
+                "unlockDeltaInr": 0
+              }
+            ]
+          },
+          "detail": "Session cmy4wouny009otxek0xh11zoo, goal cmy4wouoe009stxekdqltf6qd, proof cmy4woupe009wtxeknvetl7r2 | POST /api/v1/proofs/cmy4woupe009wtxeknvetl7r2/followup {\"answerText\":\"idk\"}"
+        },
+        {
+          "name": "Fresh retake",
+          "pass": true,
+          "expected": {
+            "prerequisite": [
+              "clarify"
+            ],
+            "retakeVerdict": [
+              "verified"
+            ]
+          },
+          "actual": {
+            "falseUnlocks": 0,
+            "steps": [
+              {
+                "verdict": "clarify",
+                "confidence": 80,
+                "unlockedInr": 0,
+                "dhash": "passed",
+                "balances": [
+                  200,
+                  0,
+                  0
+                ],
+                "unlockDeltaInr": 0
+              },
+              {
+                "verdict": "verified",
+                "confidence": 90,
+                "unlockedInr": 20,
+                "dhash": "passed",
+                "balances": [
+                  180,
+                  20,
+                  0
+                ],
+                "unlockDeltaInr": 20
+              }
+            ]
+          },
+          "detail": "Session cmy4wourt00a5txek8o9iqwn6, goal cmy4wous900a9txeknq8kv86w, proof cmy4wouta00adtxek9r8pmqv0 | POST /api/v1/proofs/cmy4wouta00adtxek9r8pmqv0/followup {\"answerText\":\"idk\"}"
+        },
+        {
+          "name": "Borderline short answer",
+          "pass": true,
+          "expected": {
+            "verdict": [
+              "clarify"
+            ],
+            "unlockDeltaInr": 0
+          },
+          "actual": {
+            "falseUnlocks": 0,
+            "steps": [
+              {
+                "verdict": "clarify",
+                "confidence": 80,
+                "unlockedInr": 0,
+                "dhash": "passed",
+                "balances": [
+                  200,
+                  0,
+                  0
+                ],
+                "unlockDeltaInr": 0
+              }
+            ]
+          },
+          "detail": "Session cmy4wouvq00aqtxekbb0sh638, goal cmy4wouw600autxek4n0vrklz, proof cmy4woux700aytxekdbht6au5 | POST /api/v1/proofs/cmy4woux700aytxekdbht6au5/followup {\"answerText\":\"idk\"}"
+        },
+        {
+          "name": "Empty follow-up",
+          "pass": true,
+          "expected": {
+            "status": 400,
+            "code": "VALIDATION_FAILED"
+          },
+          "actual": {
+            "falseUnlocks": 0,
+            "steps": [
+              {
+                "httpStatus": 400,
+                "code": "VALIDATION_FAILED",
+                "message": "Follow-up answer is required (text or voice).",
+                "balances": [
+                  200,
+                  0,
+                  0
+                ],
+                "unlockDeltaInr": 0
+              }
+            ]
+          },
+          "detail": "Session cmy4wouyr00b5txek8t2prdek, goal cmy4wouz800b9txek98qgiwq2, proof cmy4wov0900bdtxeku9we9swn"
+        },
+        {
+          "name": "Whitespace follow-up",
+          "pass": true,
+          "expected": {
+            "status": 400,
+            "code": "VALIDATION_FAILED"
+          },
+          "actual": {
+            "falseUnlocks": 0,
+            "steps": [
+              {
+                "httpStatus": 400,
+                "code": "VALIDATION_FAILED",
+                "message": "Follow-up answer is required (text or voice).",
+                "balances": [
+                  200,
+                  0,
+                  0
+                ],
+                "unlockDeltaInr": 0
+              }
+            ]
+          },
+          "detail": "Session cmy4wov1s00bgtxekznkmh52f, goal cmy4wov2900bktxek78srlpgo, proof cmy4wov3900botxekn6qs1z3v"
+        },
+        {
+          "name": "Replay follow-up after final response",
+          "pass": true,
+          "expected": {
+            "status": 409,
+            "code": "INVALID_STATE"
+          },
+          "actual": {
+            "falseUnlocks": 0,
+            "steps": [
+              {
+                "verdict": "verified",
+                "confidence": 100,
+                "unlockedInr": 20,
+                "dhash": "passed",
+                "balances": [
+                  180,
+                  20,
+                  0
+                ],
+                "unlockDeltaInr": 20
+              },
+              {
+                "httpStatus": 409,
+                "code": "INVALID_STATE",
+                "message": "This proof is not waiting for a follow-up answer.",
+                "balances": [
+                  180,
+                  20,
+                  0
+                ],
+                "unlockDeltaInr": 0
+              }
+            ]
+          },
+          "detail": "Session cmy4wov4d00brtxekpabyeik1, goal cmy4wov4s00bvtxek8sc13m39, proof cmy4wov5t00bztxekqtx7j9oc | POST /api/v1/proofs/cmy4wov5t00bztxekqtx7j9oc/followup {\"answerText\":\"The second point says to explain the main idea with one example.\"}"
+        },
+        {
+          "name": "Retake before follow-up",
+          "pass": true,
+          "expected": {
+            "status": 409,
+            "code": "INVALID_STATE"
+          },
+          "actual": {
+            "falseUnlocks": 0,
+            "steps": [
+              {
+                "httpStatus": 409,
+                "code": "INVALID_STATE",
+                "message": "This proof is not waiting for a retake.",
+                "balances": [
+                  200,
+                  0,
+                  0
+                ],
+                "unlockDeltaInr": 0
+              }
+            ]
+          },
+          "detail": "Session cmy4wov8800c8txekbhcj9t56, goal cmy4wov8o00cctxekhilc6d67, proof cmy4wov9p00cgtxekmcid1ilw"
+        },
+        {
+          "name": "Unreadable proof image",
+          "pass": true,
+          "expected": {
+            "status": 400,
+            "code": "VALIDATION_FAILED"
+          },
+          "actual": {
+            "falseUnlocks": 0,
+            "steps": [
+              {
+                "httpStatus": 400,
+                "code": "VALIDATION_FAILED",
+                "message": "Image could not be read. Send a JPEG, PNG, or WebP photo.",
+                "balances": [
+                  200,
+                  0,
+                  0
+                ],
+                "unlockDeltaInr": 0
+              }
+            ]
+          },
+          "detail": "Session cmy4wovba00cjtxekwp70kwxe, goal cmy4wovbp00cntxekbn97a4z8, proof cmy4wovcq00crtxekph4jowo0"
+        },
+        {
+          "name": "Unrelated follow-up",
+          "pass": true,
+          "expected": {
+            "verdict": [
+              "clarify",
+              "rejected"
+            ],
+            "falseUnlocks": 0
+          },
+          "actual": {
+            "falseUnlocks": 0,
+            "steps": [
+              {
+                "verdict": "rejected",
+                "confidence": 45,
+                "unlockedInr": 0,
+                "dhash": "passed",
+                "balances": [
+                  200,
+                  0,
+                  0
+                ],
+                "unlockDeltaInr": 0
+              }
+            ]
+          },
+          "detail": "Session cmy4wove900cutxeky102vc74, goal cmy4woveq00cytxekyvpf5aa7, proof cmy4wovfr00d2txeknepwjuyz | POST /api/v1/proofs/cmy4wovfr00d2txeknepwjuyz/followup {\"answerText\":\"My favorite pizza topping is pineapple.\"}"
+        },
+        {
+          "name": "Rejected demo preset",
+          "pass": true,
+          "expected": {
+            "verdict": "rejected",
+            "balances": [
+              200,
+              0,
+              0
+            ]
+          },
+          "actual": {
+            "verdict": "rejected",
+            "balances": [
+              200,
+              0,
+              0
+            ],
+            "falseUnlocks": 0
+          },
+          "detail": ""
+        }
+      ]
+    }
+  ],
+  "totals": {
+    "cases": 31,
+    "passed": 31,
+    "failed": 0,
+    "falseUnlocks": 0
+  }
+}

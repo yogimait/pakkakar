@@ -18,11 +18,11 @@ Other meaningful files: `README.md` (setup + architecture summary), `DESIGN.md` 
 
 ## Quick start
 
-Local setup lands with the Phase 0 foundation. Commands will be listed here and in `README.md`.
-
 ```bash
 npm install
 npm run db:start
 npm run db:deploy
 npm run dev
 ```
+
+API: `http://localhost:4000` (health `/health`, Swagger `/docs`). Web: `http://localhost:3100`. Postgres: `127.0.0.1:5435`. Sarvam runs live when `SARVAM_API_KEY` is set in `.env`; otherwise deterministic mock provider. Full setup and limits: `README.md`. Verification evidence: [[Testing]].

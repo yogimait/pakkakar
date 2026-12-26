@@ -10,7 +10,7 @@ import {
   formatTimeIst,
   type ColdStartKind,
 } from '@/lib/helpers';
-import type { ChatMessage, LanguageCode } from '@/lib/types';
+import type { ChatMessage, EnvelopeDto, LanguageCode } from '@/lib/types';
 
 export interface PendingProgressState {
   kind: ColdStartKind;
@@ -26,6 +26,7 @@ interface ChatStreamProps {
   pendingProgress: PendingProgressState | null;
   resolvedProofMessageIds: ReadonlySet<string>;
   decidedEnvelopes: ReadonlyMap<string, boolean>;
+  envelopesById: ReadonlyMap<string, EnvelopeDto>;
   recalibratedMessageIds: ReadonlySet<string>;
   busyActionId: string | null;
   speakingMessageId: string | null;
@@ -50,6 +51,7 @@ export function ChatStream({
   pendingProgress,
   resolvedProofMessageIds,
   decidedEnvelopes,
+  envelopesById,
   recalibratedMessageIds,
   busyActionId,
   speakingMessageId,
@@ -132,6 +134,7 @@ export function ChatStream({
                   message={msg}
                   resolvedProofMessageIds={resolvedProofMessageIds}
                   decidedEnvelopes={decidedEnvelopes}
+                  envelopesById={envelopesById}
                   recalibratedMessageIds={recalibratedMessageIds}
                   busyActionId={busyActionId}
                   actions={cardActions}

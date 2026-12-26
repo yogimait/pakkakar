@@ -224,6 +224,7 @@ export const api = {
     sessionId: string,
     body: {
       pdfBase64?: string;
+      mimeType?: string;
       text?: string;
       goalTitle?: string;
       language?: LanguageCode;

@@ -14,7 +14,7 @@ interface ChatComposerProps {
   onSendText: (text: string) => Promise<void>;
   onTranscribeAudio: (payload: { audioBase64: string; mimeType: string }) => Promise<string>;
   onSubmitProofImage: (goalId: string, payload: { imageBase64: string; mimeType: string }) => Promise<void>;
-  onSubmitPdfFirstStep: (payload: { pdfBase64: string; goalTitle?: string }) => Promise<void>;
+  onSubmitPdfFirstStep: (payload: { pdfBase64: string; mimeType: string; goalTitle?: string }) => Promise<void>;
   onOpenCamera: () => void;
 }
 
@@ -163,6 +163,7 @@ export function ChatComposer({
       const cleanName = file.name.replace(/\.pdf$/i, '').replace(/[_-]+/g, ' ').trim();
       await onSubmitPdfFirstStep({
         pdfBase64: base64,
+        mimeType: check.mimeType,
         goalTitle: cleanName || undefined,
       });
       return;

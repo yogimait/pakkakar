@@ -27,6 +27,7 @@ import type {
   ChatMessage,
   DiagnosisCardPayload,
   DownscaleCardPayload,
+  EnvelopeDto,
   FirstStepCardPayload,
   ProcrastinationType,
   ProofRequestCardPayload,
@@ -56,6 +57,7 @@ interface MessageCardProps {
   message: ChatMessage;
   resolvedProofMessageIds: ReadonlySet<string>;
   decidedEnvelopes: ReadonlyMap<string, boolean>;
+  envelopesById: ReadonlyMap<string, EnvelopeDto>;
   recalibratedMessageIds: ReadonlySet<string>;
   busyActionId: string | null;
   actions: CardActionHandlers;
@@ -65,6 +67,7 @@ export function MessageCard({
   message,
   resolvedProofMessageIds,
   decidedEnvelopes,
+  envelopesById,
   recalibratedMessageIds,
   busyActionId,
   actions,
@@ -79,10 +82,12 @@ export function MessageCard({
     case 'downscale': {
       const p = message.cardPayload as DownscaleCardPayload;
       const decision = decidedEnvelopes.get(p.envelopeId);
+      const envelope = envelopesById.get(p.envelopeId);
       return (
         <DownscaleCard
           payload={p}
           decision={decision}
+          envelope={envelope}
           busy={busyActionId === `downscale:${p.envelopeId}`}
           onRespond={actions.onRespondDownscale}
         />
@@ -238,19 +243,25 @@ function FirstStepCard({ payload }: { payload: FirstStepCardPayload }) {
 function DownscaleCard({
   payload,
   decision,
+  envelope,
   busy,
   onRespond,
 }: {
   payload: DownscaleCardPayload;
   decision: boolean | undefined;
+  envelope: EnvelopeDto | undefined;
   busy: boolean;
   onRespond: (envelopeId: string, accept: boolean) => Promise<void>;
 }) {
   const overloadPct = Math.round(
     payload.overloadScore <= 1 ? payload.overloadScore * 100 : payload.overloadScore
   );
-  const effectiveAccepted = payload.accepted || decision === true;
-  const effectiveDeclined = !payload.accepted && decision === false;
+  const envelopeDownscaleAccepted = envelope?.downscaleAccepted === true;
+  const envelopeNonLocked = Boolean(envelope && envelope.status !== 'locked');
+  const effectiveAccepted =
+    payload.accepted || decision === true || envelopeDownscaleAccepted || envelope?.status === 'partial_downscale';
+  const effectiveDeclined = !effectiveAccepted && decision === false;
+  const effectiveSettled = !effectiveAccepted && !effectiveDeclined && envelopeNonLocked;
 
   return (
     <div className="mt-2.5 border-t border-[var(--border-hairline)] pt-2.5">
@@ -289,6 +300,11 @@ function DownscaleCard({
       ) : effectiveDeclined ? (
         <div className="mt-2.5 inline-flex items-center gap-1.5 rounded-lg bg-[var(--bg-subtle)] px-2.5 py-1 text-[12px] font-medium text-[var(--ink-secondary)]">
           <span>Full daily goal kept</span>
+        </div>
+      ) : effectiveSettled ? (
+        <div className="mt-2.5 inline-flex items-center gap-1.5 rounded-lg bg-[var(--state-verified-bg)] px-2.5 py-1 text-[12px] font-semibold text-[var(--state-verified)]">
+          <CheckCircle2 className="h-3.5 w-3.5" />
+          <span>Envelope resolved ({envelope?.status})</span>
         </div>
       ) : (
         <div className="mt-2.5 flex flex-wrap gap-2">

@@ -174,7 +174,7 @@ REST accepts 1–2,500 characters. Decode `audios[0]` as bytes. WAV and 22,050 H
 | Punjabi | `pa-IN` | `pa-IN` | `pa-IN` | `pa-IN` |
 | Odia | `od-IN` | `od-IN` | `od-IN` | `od-IN` |
 
-Map PakkaKar's `or-IN` to `od-IN` at these provider boundaries and back on language detection. Sarvam Realtime STT (`/speech-to-text-realtime/ws`), Dictate, Dubbing and Document Translation use `or-IN`. Legacy STT WebSocket and Batch use `od-IN`. [Supported languages](https://docs.sarvam.ai/api/getting-started/supported-languages) · [Parse languages](https://docs.sarvam.ai/doc-ai/parse/languages-and-handwriting)
+PakkaKar uses `od-IN` directly for Odia across its client, API and provider calls. Sarvam Realtime STT (`/speech-to-text-realtime/ws`), Dictate, Dubbing and Document Translation use `or-IN`. Legacy STT WebSocket and Batch use `od-IN`. [Supported languages](https://docs.sarvam.ai/api/getting-started/supported-languages) · [Parse languages](https://docs.sarvam.ai/doc-ai/parse/languages-and-handwriting)
 
 ## SDK coverage and REST choice
 
@@ -194,4 +194,4 @@ Map PakkaKar's `or-IN` to `od-IN` at these provider boundaries and back on langu
 - Section 5's chat, STT and TTS model names agree with the published IDs. The current TTS wire field is `language_code`, and v4 requires a v4-compatible persona if `speaker` is supplied. `target_language_code` still belongs to `/translate`.
 - Section 5 names Clef correctly. Resolve the `Cleo/Clef` ambiguity in [[Roadmap]] to `clef`. Keep JPEG normalization as the project input format. Official docs confirm inline JPEG and do not establish JPEG exclusivity. The catalog flag conflicts with the endpoint docs.
 - Section 5's OCR flow uses async Parse for both PDFs and notebook images. Budget for polling and partial results. The spec's 4–10 seconds is a UX assumption. Measure cold starts and job completion once credentials are available.
-- Section 5's Prism gate needs a probability from `probabilities` (or `noul` for a binary question). `confidence` is a different signal. Section 5's 10-language target also needs the Odia mapping from [[API]].
+- Section 5's Prism gate needs a probability from `probabilities` (or `noul` for a binary question). `confidence` is a different signal. PakkaKar's [[API]] uses `od-IN` among the 10 Indian language codes and also accepts `en-IN`.

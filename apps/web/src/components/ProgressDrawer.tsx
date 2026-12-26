@@ -23,11 +23,14 @@ export function ProgressDrawer({
   onSearch,
 }: ProgressDrawerProps) {
   const [query, setQuery] = useState('');
+  const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
   const onSearchRef = useRef(onSearch);
   onSearchRef.current = onSearch;
+  const closeButtonRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
     if (!open) return;
+    closeButtonRef.current?.focus();
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
@@ -45,8 +48,17 @@ export function ProgressDrawer({
 
   if (!open) return null;
 
+  const toggleExpand = (id: string) => {
+    setExpandedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
   return (
-    <div className="fixed inset-0 z-40 flex justify-end bg-black/30">
+    <div className="fixed inset-0 z-40 flex justify-end bg-black/35">
       <button
         type="button"
         aria-label="Close progress drawer backdrop"
@@ -56,23 +68,24 @@ export function ProgressDrawer({
       <aside
         role="dialog"
         aria-modal="true"
-        aria-label="Progress Vault"
-        className="animate-drawer-in flex h-dvh w-full max-w-[440px] flex-col border-l border-[var(--border-hairline)] bg-[var(--bg-canvas)] shadow-xl"
+        aria-label="Verified notes"
+        className="animate-drawer-in flex h-dvh w-full flex-col border-l border-[var(--border-hairline)] bg-[var(--bg-canvas)] shadow-[var(--shadow-overlay)] md:max-w-[420px]"
       >
         <div className="flex items-center justify-between border-b border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-3">
           <div>
-            <h2 className="text-[15px] font-semibold text-[var(--ink-primary)]">
-              Progress Vault
+            <h2 className="font-display text-[19px] font-semibold text-[var(--ink-primary)]">
+              Verified notes
             </h2>
             <p className="text-[12px] text-[var(--ink-muted)]">
-              Verified handwritten notes &amp; study captures
+              Searchable extracts saved from accepted proofs
             </p>
           </div>
           <button
+            ref={closeButtonRef}
             type="button"
             onClick={onClose}
             aria-label="Close Progress Vault drawer"
-            className="flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border-hairline)] text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)]"
+            className="flex h-11 w-11 items-center justify-center rounded-lg border border-[var(--border-hairline)] text-[var(--ink-secondary)] transition-colors hover:bg-[var(--bg-subtle)]"
           >
             <X className="h-4 w-4" />
           </button>
@@ -85,9 +98,9 @@ export function ProgressDrawer({
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search verified summaries..."
+              placeholder="Search verified notes…"
               aria-label="Search Progress Vault"
-              className="w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] py-2 pl-9 pr-3 text-[13px] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)]"
+              className="min-h-[44px] w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] py-2 pl-9 pr-3 text-[14px] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)]"
             />
           </div>
         </div>
@@ -99,7 +112,7 @@ export function ProgressDrawer({
               <button
                 type="button"
                 onClick={() => onSearch(query.trim())}
-                className="font-semibold underline"
+                className="min-h-[36px] font-semibold underline"
               >
                 Retry
               </button>
@@ -107,41 +120,61 @@ export function ProgressDrawer({
           )}
 
           {loading ? (
-            <p className="text-[13px] text-[var(--ink-muted)]">Searching notes...</p>
+            <p className="text-[13.5px] text-[var(--ink-muted)]">Searching verified notes…</p>
           ) : cards.length === 0 ? (
             <div className="rounded-xl border border-dashed border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 text-center">
               <BookOpen className="mx-auto mb-2 h-6 w-6 text-[var(--ink-muted)]" />
-              <p className="text-[13px] font-medium text-[var(--ink-primary)]">
-                {query.trim() ? 'No matching notes found' : 'Your Progress Vault is empty'}
+              <p className="font-display text-[16px] font-semibold text-[var(--ink-primary)]">
+                {query.trim() ? 'No matching notes found' : 'No verified notes yet'}
               </p>
-              <p className="mt-1 text-[12px] text-[var(--ink-muted)]">
-                Verified notebook photos and book highlights are saved here automatically.
+              <p className="mt-1 text-[13px] text-[var(--ink-muted)]">
+                Verified notes will appear here after a proof is accepted.
               </p>
             </div>
           ) : (
-            <ul className="space-y-2.5">
-              {cards.map((card) => (
-                <li
-                  key={card.id}
-                  className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3.5"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <h3 className="text-[13.5px] font-semibold text-[var(--ink-primary)]">
-                      {card.title}
-                    </h3>
-                    <span className="shrink-0 rounded-md bg-[var(--bg-subtle)] px-2 py-0.5 text-[11px] font-medium text-[var(--ink-secondary)]">
-                      {card.language}
-                    </span>
-                  </div>
-                  <p className="mt-2 whitespace-pre-wrap text-[13px] leading-relaxed text-[var(--ink-secondary)]">
-                    {card.extractedText}
-                  </p>
-                  <div className="mt-2 flex items-center gap-2 text-[11.5px] text-[var(--ink-muted)]">
-                    <span>{formatDateIst(card.createdAt)}</span>
-                    <span>{formatTimeIst(card.createdAt)}</span>
-                  </div>
-                </li>
-              ))}
+            <ul className="space-y-3">
+              {cards.map((card) => {
+                const expanded = expandedIds.has(card.id);
+                const longText = card.extractedText.length > 140;
+                const noteLang = card.language === 'od-IN' ? 'or-IN' : card.language;
+                return (
+                  <li
+                    key={card.id}
+                    className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3.5"
+                  >
+                    <div className="flex items-start justify-between gap-2 border-b border-[var(--border-hairline)] pb-2">
+                      <h3 className="font-display text-[15.5px] font-semibold text-[var(--ink-primary)]">
+                        {card.title}
+                      </h3>
+                      <span className="shrink-0 rounded border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2 py-0.5 text-[11.5px] font-medium text-[var(--ink-secondary)]">
+                        {card.language}
+                      </span>
+                    </div>
+                    <p
+                      lang={noteLang}
+                      className={`mt-2.5 whitespace-pre-wrap text-[13.5px] leading-[1.6] text-[var(--ink-secondary)] ${
+                        expanded ? '' : 'line-clamp-2'
+                      }`}
+                    >
+                      {card.extractedText}
+                    </p>
+                    <div className="mt-2.5 flex items-center justify-between gap-2 text-[12px] text-[var(--ink-muted)]">
+                      <span className="tabular-nums">
+                        {formatDateIst(card.createdAt)} {formatTimeIst(card.createdAt)}
+                      </span>
+                      {longText && (
+                        <button
+                          type="button"
+                          onClick={() => toggleExpand(card.id)}
+                          className="min-h-[36px] font-semibold text-[var(--accent-primary)] hover:underline"
+                        >
+                          {expanded ? 'Show less' : 'Read full note'}
+                        </button>
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
             </ul>
           )}
         </div>

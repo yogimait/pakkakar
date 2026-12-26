@@ -77,6 +77,8 @@ export function PakkaKarApp() {
 
   const [selectedGoalId, setSelectedGoalId] = useState<string | null>(null);
   const [cameraTarget, setCameraTarget] = useState<CameraTarget>(null);
+  const [prefillRequest, setPrefillRequest] = useState<{ text: string; seq: number } | null>(null);
+  const drawerOpenerRef = useRef<HTMLButtonElement | null>(null);
 
   const [decidedEnvelopes, setDecidedEnvelopes] = useState<Map<string, boolean>>(new Map());
   const [recalibratedMessageIds, setRecalibratedMessageIds] = useState<Set<string>>(new Set());
@@ -328,7 +330,26 @@ export function PakkaKarApp() {
   const handleLanguageChange = (nextLang: LanguageCode) => {
     setLanguage(nextLang);
     window.localStorage.setItem(LANG_STORAGE_KEY, nextLang);
+    if (typeof document !== 'undefined') {
+      document.documentElement.lang = nextLang === 'od-IN' ? 'or-IN' : nextLang;
+    }
   };
+
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      document.documentElement.lang = language === 'od-IN' ? 'or-IN' : language;
+    }
+  }, [language]);
+
+  const handleMutationError = useCallback(
+    (err: unknown, fallback: string) => {
+      setActionError(err instanceof Error ? err.message : fallback);
+      if (err instanceof ApiError && err.statusCode === 409 && session) {
+        void refreshVault(session.id);
+      }
+    },
+    [refreshVault, session]
+  );
 
   const handleSearchProgress = useCallback(
     async (query: string) => {
@@ -401,7 +422,7 @@ export function PakkaKarApp() {
         void handleSearchProgress('');
       }
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Proof submission failed.');
+      handleMutationError(err, 'Proof submission failed.');
     }
   };
 
@@ -444,7 +465,7 @@ export function PakkaKarApp() {
       setSession(res.session);
       await refreshVault(session.id);
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Could not update downscale.');
+      handleMutationError(err, 'Could not update downscale.');
     } finally {
       setBusyActionId(null);
     }
@@ -468,7 +489,7 @@ export function PakkaKarApp() {
         void handleSearchProgress('');
       }
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Follow-up check failed.');
+      handleMutationError(err, 'Follow-up check failed.');
     } finally {
       setBusyActionId(null);
     }
@@ -492,7 +513,7 @@ export function PakkaKarApp() {
         void handleSearchProgress('');
       }
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Retake upload failed.');
+      handleMutationError(err, 'Retake upload failed.');
     } finally {
       setBusyActionId(null);
     }
@@ -607,17 +628,20 @@ export function PakkaKarApp() {
 
   return (
     <div className="flex min-h-dvh w-full justify-center bg-[var(--bg-desktop)]">
-      <div className="relative flex h-dvh w-full max-w-[480px] flex-col border-x border-[var(--border-hairline)] bg-[var(--bg-canvas)] shadow-[0_0_24px_rgba(24,22,19,0.06)]">
+      <div className="relative flex h-dvh w-full flex-col bg-[var(--bg-canvas)] md:max-w-[760px] md:border-x md:border-[var(--border-hairline)]">
         <VaultHeader
           session={session}
+          bootLoading={bootLoading}
           language={language}
           onChangeLanguage={handleLanguageChange}
           translating={translating}
-          onOpenVault={() => {
+          onOpenVault={(trigger) => {
+            drawerOpenerRef.current = trigger;
             setVaultOpen(true);
             if (session) void refreshVault(session.id);
           }}
-          onOpenProgress={() => {
+          onOpenProgress={(trigger) => {
+            drawerOpenerRef.current = trigger;
             setProgressOpen(true);
           }}
           demoOpen={demoOpen}
@@ -668,6 +692,7 @@ export function PakkaKarApp() {
 
         <ChatStream
           messages={messages}
+          isDemoSession={activePresetKey !== null}
           language={language}
           translationCache={translationCacheRef.current}
           bootLoading={bootLoading}
@@ -681,7 +706,9 @@ export function PakkaKarApp() {
           speakingMessageId={speakingMessageId}
           spokenAudioUrls={spokenAudioUrls}
           onSpeakMessage={(msg) => void handleSpeakMessage(msg)}
-          onSendStarter={(text) => void handleSendText(text)}
+          onPrefillComposer={(text) =>
+            setPrefillRequest((prev) => ({ text, seq: (prev?.seq ?? 0) + 1 }))
+          }
           cardActions={{
             onRespondDownscale: handleRespondDownscale,
             onSubmitFollowup: handleSubmitFollowup,
@@ -699,6 +726,7 @@ export function PakkaKarApp() {
           hasActiveGoals={activeGoals.length > 0}
           proofBlockedHint={proofBlockedHint}
           selectedGoalId={selectedGoalId}
+          prefillRequest={prefillRequest}
           onSelectGoal={setSelectedGoalId}
           onSendText={handleSendText}
           onTranscribeAudio={handleTranscribeAudio}
@@ -710,7 +738,10 @@ export function PakkaKarApp() {
 
       <VaultDrawer
         open={vaultOpen}
-        onClose={() => setVaultOpen(false)}
+        onClose={() => {
+          setVaultOpen(false);
+          drawerOpenerRef.current?.focus();
+        }}
         vault={vault}
         loading={vaultLoading}
         error={vaultError}
@@ -722,7 +753,10 @@ export function PakkaKarApp() {
 
       <ProgressDrawer
         open={progressOpen}
-        onClose={() => setProgressOpen(false)}
+        onClose={() => {
+          setProgressOpen(false);
+          drawerOpenerRef.current?.focus();
+        }}
         cards={progressCards}
         loading={progressLoading}
         error={progressError}

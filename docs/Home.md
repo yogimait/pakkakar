@@ -11,7 +11,10 @@ PakkaKar is a chat-first anti-procrastination and micro-stake accountability age
 - [[Ledger]] — deterministic escrow rules and edge cases
 - [[Proof-Pipeline]] — 5-layer verification, dHash, Cleo/Prism signals, verdict gate
 - [[Sarvam-API]] — verified Sarvam endpoints, model IDs, request/response shapes
-- [[Testing]] — commands, test map, eval suites, verification evidence
+- [[Design-Research]] — UI/UX research, three design directions, Passbook Ledger spec, tokens, accessibility
+- [[Testing]] — commands, test map, eval suites, live verification evidence
+- [[Deployment]] — Render API + Postgres, Vercel web, env vars, post-deploy checklist
+- [[Demo-Script]] — 90-second demo walkthrough, assets, hackathon submission checklist
 - [[Roadmap]] — planned phases and open work (plans live here, not in other docs)
 
 Other meaningful files: `README.md` (setup + architecture summary), `DESIGN.md` (frontend visual system), `AGENTS.md`, `GEMINI.md`, `docs/initial-Building-and-idea.md` (original spec), `docs/sarvam_year_end_hackathon_complete_guide.md` (hackathon rules).

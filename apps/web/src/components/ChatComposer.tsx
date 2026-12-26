@@ -11,6 +11,7 @@ interface ChatComposerProps {
   hasActiveGoals: boolean;
   proofBlockedHint: string | null;
   selectedGoalId: string | null;
+  prefillRequest: { text: string; seq: number } | null;
   onSelectGoal: (goalId: string) => void;
   onSendText: (text: string) => Promise<void>;
   onTranscribeAudio: (payload: { audioBase64: string; mimeType: string }) => Promise<string>;
@@ -26,6 +27,7 @@ export function ChatComposer({
   hasActiveGoals,
   proofBlockedHint,
   selectedGoalId,
+  prefillRequest,
   onSelectGoal,
   onSendText,
   onTranscribeAudio,
@@ -36,6 +38,7 @@ export function ChatComposer({
   const [text, setText] = useState('');
   const [attachOpen, setAttachOpen] = useState(false);
   const [recording, setRecording] = useState(false);
+  const [transcribing, setTranscribing] = useState(false);
   const [recordSeconds, setRecordSeconds] = useState(0);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -44,6 +47,22 @@ export function ChatComposer({
   const pdfInputRef = useRef<HTMLInputElement | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
+  const cancelledRecordRef = useRef(false);
+
+  const adjustTextareaHeight = (el: HTMLTextAreaElement | null) => {
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(el.scrollHeight, 108)}px`;
+  };
+
+  useEffect(() => {
+    if (!prefillRequest) return;
+    setText(prefillRequest.text);
+    window.setTimeout(() => {
+      adjustTextareaHeight(textareaRef.current);
+      textareaRef.current?.focus();
+    }, 0);
+  }, [prefillRequest]);
 
   useEffect(() => {
     if (!recording) {
@@ -55,12 +74,6 @@ export function ChatComposer({
     }, 1000);
     return () => window.clearInterval(timer);
   }, [recording]);
-
-  const adjustTextareaHeight = (el: HTMLTextAreaElement | null) => {
-    if (!el) return;
-    el.style.height = 'auto';
-    el.style.height = `${Math.min(el.scrollHeight, 96)}px`;
-  };
 
   const handleSend = async () => {
     const trimmed = text.trim();
@@ -83,11 +96,16 @@ export function ChatComposer({
     }
   };
 
+  const stopRecording = (cancel: boolean) => {
+    cancelledRecordRef.current = cancel;
+    recorderRef.current?.stop();
+    setRecording(false);
+  };
+
   const handleToggleMic = async () => {
     if (disabled || busy) return;
     if (recording) {
-      recorderRef.current?.stop();
-      setRecording(false);
+      stopRecording(false);
       return;
     }
 
@@ -102,6 +120,7 @@ export function ChatComposer({
 
     try {
       setNotice(null);
+      cancelledRecordRef.current = false;
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       const recorder = new MediaRecorder(stream);
       chunksRef.current = [];
@@ -110,9 +129,11 @@ export function ChatComposer({
       };
       recorder.onstop = async () => {
         stream.getTracks().forEach((t) => t.stop());
+        if (cancelledRecordRef.current) return;
         const mimeType = recorder.mimeType || 'audio/webm';
         const blob = new Blob(chunksRef.current, { type: mimeType });
         if (blob.size === 0) return;
+        setTranscribing(true);
         try {
           const audioBase64 = await blobToBase64(blob);
           const transcript = await onTranscribeAudio({ audioBase64, mimeType });
@@ -125,6 +146,8 @@ export function ChatComposer({
           }
         } catch (err) {
           setNotice(err instanceof Error ? err.message : 'Voice transcription failed.');
+        } finally {
+          setTranscribing(false);
         }
       };
       recorderRef.current = recorder;
@@ -188,10 +211,10 @@ export function ChatComposer({
   };
 
   const canUploadProof = fundedGoals.length > 0;
+  const activeTarget = fundedGoals.find((fg) => fg.goal.id === selectedGoalId) ?? fundedGoals[0];
 
   return (
-    <footer className="relative border-t border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-2.5">
-      {/* Hidden file inputs */}
+    <footer className="relative border-t border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:px-6">
       <input
         ref={imageInputRef}
         type="file"
@@ -207,20 +230,30 @@ export function ChatComposer({
         className="hidden"
       />
 
-      {/* Multi-goal selector (funded today only) */}
+      {fundedGoals.length === 1 && activeTarget && (
+        <div className="mb-2 flex items-center justify-between rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-1.5 text-[12px]">
+          <span className="truncate text-[var(--ink-secondary)]">
+            Proof for: <strong className="text-[var(--ink-primary)]">{activeTarget.goal.title}</strong>
+          </span>
+          <span className="tabular-nums shrink-0 font-semibold text-[var(--accent-primary)]">
+            {formatInr(activeTarget.envelope.amountInr)}
+          </span>
+        </div>
+      )}
+
       {fundedGoals.length > 1 && (
         <div className="no-scrollbar mb-2 flex items-center gap-1.5 overflow-x-auto">
-          <span className="shrink-0 text-[11px] font-medium text-[var(--ink-muted)]">
+          <span className="shrink-0 text-[12px] font-medium text-[var(--ink-muted)]">
             Proof for:
           </span>
           {fundedGoals.map(({ goal, envelope }) => {
-            const active = goal.id === (selectedGoalId ?? fundedGoals[0]?.goal.id);
+            const active = goal.id === activeTarget?.goal.id;
             return (
               <button
                 key={goal.id}
                 type="button"
                 onClick={() => onSelectGoal(goal.id)}
-                className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[11.5px] font-medium transition-colors ${
+                className={`min-h-[36px] shrink-0 rounded-full border px-3 py-1 text-[12px] font-medium transition-colors ${
                   active
                     ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)] text-[var(--accent-primary)]'
                     : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--ink-secondary)]'
@@ -233,57 +266,66 @@ export function ChatComposer({
         </div>
       )}
 
-      {/* Clear inline hint when active goals exist but today's envelope is settled */}
       {hasActiveGoals && !canUploadProof && proofBlockedHint && (
-        <p className="mb-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-1.5 text-[11.5px] text-[var(--ink-secondary)]">
+        <p className="mb-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-1.5 text-[12px] text-[var(--ink-secondary)]">
           {proofBlockedHint}
         </p>
       )}
 
-      {/* Validation / mic notice */}
       {notice && (
-        <div className="mb-2 flex items-center justify-between gap-2 rounded-xl border border-[var(--state-danger)]/30 bg-[var(--state-danger-bg)] px-3 py-1.5 text-[12px] text-[var(--state-danger)]">
+        <div className="mb-2 flex items-center justify-between gap-2 rounded-xl border border-[var(--state-danger)]/30 bg-[var(--state-danger-bg)] px-3 py-2 text-[12.5px] text-[var(--state-danger)]">
           <span>{notice}</span>
           <button
             type="button"
             onClick={() => setNotice(null)}
             aria-label="Dismiss notice"
-            className="shrink-0"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md"
           >
-            <X className="h-3.5 w-3.5" />
+            <X className="h-4 w-4" />
           </button>
         </div>
       )}
 
-      {/* Voice recording indicator */}
       {recording && (
-        <div className="mb-2 flex items-center justify-between rounded-xl border border-[var(--state-danger)]/30 bg-[var(--state-danger-bg)] px-3 py-1.5 text-[12px] text-[var(--state-danger)]">
-          <span className="tabular-nums font-medium">
-            Recording voice note ({recordSeconds}s)...
-          </span>
-          <button
-            type="button"
-            onClick={() => void handleToggleMic()}
-            className="font-semibold underline"
-          >
-            Stop &amp; transcribe
-          </button>
+        <div className="mb-2 flex items-center justify-between gap-2 rounded-xl border border-[var(--state-danger)]/30 bg-[var(--state-danger-bg)] px-3 py-2 text-[12.5px] text-[var(--state-danger)]">
+          <span className="tabular-nums font-medium">Recording ({recordSeconds}s)…</span>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => stopRecording(true)}
+              className="min-h-[36px] font-medium text-[var(--ink-secondary)] underline"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={() => stopRecording(false)}
+              className="min-h-[36px] font-semibold underline"
+            >
+              Stop
+            </button>
+          </div>
         </div>
       )}
 
-      {/* Attach popover */}
+      {transcribing && (
+        <p className="mb-2 text-[12.5px] font-medium text-[var(--accent-primary)]">
+          Transcribing…
+        </p>
+      )}
+
       {attachOpen && (
-        <div className="mb-2 space-y-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-1.5">
-          <div className="grid grid-cols-3 gap-1.5">
+        <div className="mb-2 space-y-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2">
+          <div className="grid grid-cols-3 gap-2">
             <button
               type="button"
               disabled={!canUploadProof}
-              title={proofBlockedHint ?? 'Take live proof photo'}
+              title={proofBlockedHint ?? 'Take proof photo'}
               onClick={() => {
                 setAttachOpen(false);
                 onOpenCamera();
               }}
-              className="flex flex-col items-center gap-1 rounded-lg bg-[var(--bg-surface)] px-2 py-2 text-[11.5px] font-medium text-[var(--ink-primary)] hover:bg-[var(--accent-soft)] disabled:cursor-not-allowed disabled:opacity-45"
+              className="flex min-h-[56px] flex-col items-center justify-center gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2 py-2 text-[12px] font-medium text-[var(--ink-primary)] transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--accent-soft)] disabled:cursor-not-allowed disabled:opacity-45"
             >
               <Camera className="h-4 w-4 text-[var(--accent-primary)]" />
               <span>Camera</span>
@@ -293,7 +335,7 @@ export function ChatComposer({
               disabled={!canUploadProof}
               title={proofBlockedHint ?? 'Upload proof photo'}
               onClick={() => imageInputRef.current?.click()}
-              className="flex flex-col items-center gap-1 rounded-lg bg-[var(--bg-surface)] px-2 py-2 text-[11.5px] font-medium text-[var(--ink-primary)] hover:bg-[var(--accent-soft)] disabled:cursor-not-allowed disabled:opacity-45"
+              className="flex min-h-[56px] flex-col items-center justify-center gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2 py-2 text-[12px] font-medium text-[var(--ink-primary)] transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--accent-soft)] disabled:cursor-not-allowed disabled:opacity-45"
             >
               <ImageIcon className="h-4 w-4 text-[var(--state-verified)]" />
               <span>Proof photo</span>
@@ -301,14 +343,14 @@ export function ChatComposer({
             <button
               type="button"
               onClick={() => pdfInputRef.current?.click()}
-              className="flex flex-col items-center gap-1 rounded-lg bg-[var(--bg-surface)] px-2 py-2 text-[11.5px] font-medium text-[var(--ink-primary)] hover:bg-[var(--accent-soft)]"
+              className="flex min-h-[56px] flex-col items-center justify-center gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2 py-2 text-[12px] font-medium text-[var(--ink-primary)] transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--accent-soft)]"
             >
               <FileText className="h-4 w-4 text-[var(--state-warn)]" />
               <span>PDF starter</span>
             </button>
           </div>
           {!canUploadProof && proofBlockedHint && (
-            <p className="px-1.5 pb-0.5 text-[11px] text-[var(--ink-secondary)]">
+            <p className="px-1 text-[11.5px] text-[var(--ink-secondary)]">
               {proofBlockedHint}
             </p>
           )}
@@ -322,10 +364,10 @@ export function ChatComposer({
           onClick={() => setAttachOpen((prev) => !prev)}
           aria-expanded={attachOpen}
           aria-label="Attach photo or PDF"
-          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border transition-colors disabled:opacity-50 ${
+          className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border transition-colors disabled:opacity-50 ${
             attachOpen
               ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)] text-[var(--accent-primary)]'
-              : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)]'
+              : 'border-[var(--border-strong)] bg-[var(--bg-canvas)] text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)]'
           }`}
         >
           <Paperclip className="h-4 w-4" />
@@ -341,9 +383,9 @@ export function ChatComposer({
             adjustTextareaHeight(e.target);
           }}
           onKeyDown={handleKeyDown}
-          placeholder="Set a goal, explain an excuse, or ask for help..."
+          placeholder="Set a goal, explain an excuse, or ask for help…"
           aria-label="Message PakkaKar"
-          className="max-h-24 min-h-[40px] flex-1 resize-none rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 text-[14px] leading-snug text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] disabled:opacity-60"
+          className="max-h-[108px] min-h-[44px] flex-1 resize-none rounded-xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] px-3.5 py-2.5 text-[15px] leading-snug text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] disabled:opacity-60"
         />
 
         <button
@@ -351,10 +393,10 @@ export function ChatComposer({
           disabled={disabled || busy}
           onClick={() => void handleToggleMic()}
           aria-label={recording ? 'Stop recording' : 'Record voice note'}
-          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border transition-colors disabled:opacity-50 ${
+          className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border transition-colors disabled:opacity-50 ${
             recording
               ? 'border-[var(--state-danger)] bg-[var(--state-danger-bg)] text-[var(--state-danger)]'
-              : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)]'
+              : 'border-[var(--border-strong)] bg-[var(--bg-canvas)] text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)]'
           }`}
         >
           {recording ? <Square className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
@@ -365,7 +407,7 @@ export function ChatComposer({
           disabled={disabled || busy || !text.trim()}
           onClick={() => void handleSend()}
           aria-label="Send message"
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-primary)] text-white transition-colors hover:bg-[var(--accent-primary-hover)] disabled:opacity-45"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-primary)] text-white transition-colors hover:bg-[var(--accent-primary-hover)] disabled:opacity-45"
         >
           <Send className="h-4 w-4" />
         </button>

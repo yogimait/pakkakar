@@ -3,7 +3,6 @@
 import { useRef, useState } from 'react';
 import {
   AlertTriangle,
-  Brain,
   Camera,
   CheckCircle2,
   ChevronDown,
@@ -11,11 +10,7 @@ import {
   Info,
   Mic,
   MinusCircle,
-  RefreshCw,
   Send,
-  ShieldAlert,
-  SlidersHorizontal,
-  Sparkles,
   Square,
   Upload,
   XCircle,
@@ -55,6 +50,8 @@ export interface CardActionHandlers {
 
 interface MessageCardProps {
   message: ChatMessage;
+  isLatestVerification: boolean;
+  isDemoSession: boolean;
   resolvedProofMessageIds: ReadonlySet<string>;
   decidedEnvelopes: ReadonlyMap<string, boolean>;
   envelopesById: ReadonlyMap<string, EnvelopeDto>;
@@ -63,8 +60,17 @@ interface MessageCardProps {
   actions: CardActionHandlers;
 }
 
+const COACHING_STYLES: { value: ProcrastinationType; label: string }[] = [
+  { value: 'blank_page_freeze', label: 'Blank-page freeze' },
+  { value: 'overwhelm', label: 'Overwhelm' },
+  { value: 'distraction_loop', label: 'Distraction loop' },
+  { value: 'perfectionism', label: 'Perfectionism' },
+];
+
 export function MessageCard({
   message,
+  isLatestVerification,
+  isDemoSession,
   resolvedProofMessageIds,
   decidedEnvelopes,
   envelopesById,
@@ -78,7 +84,12 @@ export function MessageCard({
     case 'diagnosis':
       return <DiagnosisCard payload={message.cardPayload as DiagnosisCardPayload} />;
     case 'first_step':
-      return <FirstStepCard payload={message.cardPayload as FirstStepCardPayload} />;
+      return (
+        <FirstStepCard
+          payload={message.cardPayload as FirstStepCardPayload}
+          isDemoSession={isDemoSession}
+        />
+      );
     case 'downscale': {
       const p = message.cardPayload as DownscaleCardPayload;
       const decision = decidedEnvelopes.get(p.envelopeId);
@@ -110,6 +121,7 @@ export function MessageCard({
       return (
         <VerificationResultCard
           payload={message.cardPayload as VerificationResultCardPayload}
+          defaultChecksOpen={isLatestVerification}
         />
       );
     case 'recalibrate':
@@ -131,70 +143,78 @@ function DiagnosisCard({ payload }: { payload: DiagnosisCardPayload }) {
   const pct = Math.round(payload.confidence <= 1 ? payload.confidence * 100 : payload.confidence);
 
   return (
-    <div className="mt-2.5 border-t border-[var(--border-hairline)] pt-2.5">
-      <div className="flex items-start justify-between gap-2">
-        <div className="flex items-center gap-1.5 text-[13.5px] font-semibold text-[var(--ink-primary)]">
-          <Brain className="h-4 w-4 shrink-0 text-[var(--accent-primary)]" />
-          <span>{payload.title}</span>
-        </div>
-        <span className="tabular-nums shrink-0 rounded-md bg-[var(--accent-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--accent-primary)]">
-          {pct}% match
-        </span>
-      </div>
-
-      <div className="mt-1.5 inline-block rounded-md bg-[var(--bg-subtle)] px-2 py-0.5 text-[11.5px] font-medium text-[var(--ink-secondary)]">
-        Pattern: {formatProcrastinationType(payload.procrastinationType)}
-      </div>
-
-      <p className="mt-2 text-[13px] leading-relaxed text-[var(--ink-secondary)]">
+    <div className="mt-3 border-t border-[var(--border-hairline)] pt-3">
+      <h3 className="font-display text-[18px] font-semibold leading-snug text-[var(--ink-primary)]">
+        {payload.title}
+      </h3>
+      <p className="mt-1.5 text-[14px] leading-relaxed text-[var(--ink-secondary)]">
         {payload.summary}
       </p>
 
-      <div className="mt-2.5 rounded-xl bg-[var(--bg-canvas)] px-3 py-2 text-[12.5px]">
-        <span className="font-semibold text-[var(--ink-primary)]">Daily coaching: </span>
+      <div className="mt-3 border-t border-[var(--border-hairline)] pt-2.5 text-[13.5px]">
+        <span className="font-semibold text-[var(--ink-primary)]">Recommended approach: </span>
         <span className="text-[var(--ink-secondary)]">{payload.dailyBehavior}</span>
       </div>
+
+      <details className="mt-2.5 text-[12px] text-[var(--ink-muted)]">
+        <summary className="cursor-pointer font-medium hover:text-[var(--accent-primary)]">
+          Pattern details
+        </summary>
+        <p className="mt-1 rounded-lg bg-[var(--bg-canvas)] px-2.5 py-1.5">
+          {formatProcrastinationType(payload.procrastinationType)} · model estimate {pct}%
+        </p>
+      </details>
     </div>
   );
 }
 
-function FirstStepCard({ payload }: { payload: FirstStepCardPayload }) {
+function FirstStepCard({
+  payload,
+  isDemoSession,
+}: {
+  payload: FirstStepCardPayload;
+  isDemoSession: boolean;
+}) {
   const [showScript, setShowScript] = useState(false);
 
   return (
-    <div className="mt-2.5 border-t border-[var(--border-hairline)] pt-2.5">
-      <div className="flex items-start justify-between gap-2">
-        <div className="flex items-center gap-1.5 text-[13.5px] font-semibold text-[var(--ink-primary)]">
-          <Sparkles className="h-4 w-4 shrink-0 text-[var(--accent-primary)]" />
-          <span>{payload.goalTitle}</span>
-        </div>
-        {payload.durationSeconds > 0 && (
-          <span className="tabular-nums shrink-0 rounded-md bg-[var(--bg-subtle)] px-2 py-0.5 text-[11px] font-medium text-[var(--ink-secondary)]">
-            {payload.durationSeconds}s brief
-          </span>
-        )}
-      </div>
-
+    <div className="mt-3 border-t border-[var(--border-hairline)] pt-3">
+      <h3 className="font-display text-[18px] font-semibold leading-snug text-[var(--ink-primary)]">
+        {payload.goalTitle}
+      </h3>
       {payload.extractedSummary && (
-        <p className="mt-1.5 text-[12.5px] leading-relaxed text-[var(--ink-secondary)]">
+        <p className="mt-1.5 text-[13.5px] leading-relaxed text-[var(--ink-secondary)]">
           {payload.extractedSummary}
         </p>
       )}
 
+      {payload.audioUrl && (
+        <AudioPlayer
+          audioUrl={payload.audioUrl}
+          label="Play brief"
+          durationHintSeconds={payload.durationSeconds}
+          isDemoTone={isDemoSession}
+        />
+      )}
+
       {payload.steps.length > 0 && (
-        <ol className="mt-2.5 space-y-1.5">
+        <ol className="mt-3 space-y-2">
           {payload.steps.map((step, idx) => (
             <li
               key={`${idx}-${step.title}`}
-              className="flex items-start justify-between gap-2 rounded-xl bg-[var(--bg-canvas)] px-2.5 py-2 text-[12.5px]"
+              className="flex items-start justify-between gap-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2.5 text-[13.5px]"
             >
-              <span className="flex items-start gap-2 text-[var(--ink-primary)]">
-                <span className="tabular-nums mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[var(--accent-primary)] text-[10.5px] font-bold text-white">
+              <span
+                className={`flex items-start gap-2.5 text-[var(--ink-primary)] ${
+                  idx === 0 ? 'font-semibold' : 'font-normal'
+                }`}
+              >
+                <span className="tabular-nums mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--accent-primary)] text-[11px] font-semibold text-white">
                   {idx + 1}
                 </span>
                 <span>{step.title}</span>
               </span>
-              <span className="tabular-nums shrink-0 text-[11.5px] font-medium text-[var(--ink-muted)]">
+              <span className="tabular-nums shrink-0 text-[12px] font-medium text-[var(--ink-muted)]">
                 {step.minutes}m
               </span>
             </li>
@@ -202,35 +222,27 @@ function FirstStepCard({ payload }: { payload: FirstStepCardPayload }) {
         </ol>
       )}
 
-      {payload.audioUrl && (
-        <AudioPlayer
-          audioUrl={payload.audioUrl}
-          label="First-step audio brief"
-          durationHintSeconds={payload.durationSeconds}
-        />
-      )}
-
       {payload.briefScript && (
-        <div className="mt-2">
+        <div className="mt-2.5">
           <button
             type="button"
             onClick={() => setShowScript((prev) => !prev)}
-            className="flex items-center gap-1 text-[11.5px] font-medium text-[var(--accent-primary)] hover:underline"
+            className="flex min-h-[36px] items-center gap-1 text-[12.5px] font-semibold text-[var(--accent-primary)] hover:underline"
           >
             {showScript ? (
               <>
-                <ChevronUp className="h-3.5 w-3.5" />
-                <span>Hide audio script</span>
+                <ChevronUp className="h-4 w-4" />
+                <span>Hide brief script</span>
               </>
             ) : (
               <>
-                <ChevronDown className="h-3.5 w-3.5" />
-                <span>Read audio script</span>
+                <ChevronDown className="h-4 w-4" />
+                <span>Read brief</span>
               </>
             )}
           </button>
           {showScript && (
-            <p className="mt-1.5 rounded-xl bg-[var(--bg-canvas)] p-2.5 text-[12px] leading-relaxed text-[var(--ink-secondary)]">
+            <p className="mt-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3 text-[13px] leading-relaxed text-[var(--ink-secondary)]">
               {payload.briefScript}
             </p>
           )}
@@ -253,76 +265,71 @@ function DownscaleCard({
   busy: boolean;
   onRespond: (envelopeId: string, accept: boolean) => Promise<void>;
 }) {
-  const overloadPct = Math.round(
-    payload.overloadScore <= 1 ? payload.overloadScore * 100 : payload.overloadScore
-  );
   const envelopeDownscaleAccepted = envelope?.downscaleAccepted === true;
   const envelopeNonLocked = Boolean(envelope && envelope.status !== 'locked');
   const effectiveAccepted =
-    payload.accepted || decision === true || envelopeDownscaleAccepted || envelope?.status === 'partial_downscale';
+    payload.accepted ||
+    decision === true ||
+    envelopeDownscaleAccepted ||
+    envelope?.status === 'partial_downscale';
   const effectiveDeclined = !effectiveAccepted && decision === false;
   const effectiveSettled = !effectiveAccepted && !effectiveDeclined && envelopeNonLocked;
 
   return (
-    <div className="mt-2.5 border-t border-[var(--border-hairline)] pt-2.5">
-      <div className="flex items-start justify-between gap-2">
-        <div className="flex items-center gap-1.5 text-[13.5px] font-semibold text-[var(--ink-primary)]">
-          <SlidersHorizontal className="h-4 w-4 shrink-0 text-[var(--state-warn)]" />
-          <span>Smart Downscale Offer</span>
-        </div>
-        <span className="tabular-nums shrink-0 rounded-md bg-[var(--state-warn-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--state-warn)]">
-          {overloadPct}% overload
-        </span>
+    <div className="mt-3 border-t border-[var(--border-hairline)] pt-3">
+      <div className="text-[12.5px] text-[var(--ink-muted)] line-through">
+        {payload.originalGoal}
       </div>
-
-      <p className="mt-1.5 text-[12.5px] leading-relaxed text-[var(--ink-secondary)]">
+      <h3 className="font-display mt-1 text-[18px] font-semibold leading-snug text-[var(--ink-primary)]">
+        {payload.miniGoal}
+      </h3>
+      <p className="mt-1.5 text-[13.5px] leading-relaxed text-[var(--ink-secondary)]">
         {payload.reason}
       </p>
 
-      <div className="mt-2.5 space-y-1.5 rounded-xl bg-[var(--bg-canvas)] p-2.5 text-[12.5px]">
-        <div className="text-[var(--ink-muted)] line-through">{payload.originalGoal}</div>
-        <div className="font-semibold text-[var(--ink-primary)]">{payload.miniGoal}</div>
-        <div className="tabular-nums flex flex-wrap gap-2 pt-1 text-[11.5px] font-medium">
-          <span className="rounded bg-[var(--state-verified-bg)] px-2 py-0.5 text-[var(--state-verified)]">
-            Unlock +{formatInr(payload.unlockInr)}
-          </span>
-          <span className="rounded bg-[var(--state-warn-bg)] px-2 py-0.5 text-[var(--state-warn)]">
-            Rollover {formatInr(payload.rolloverInr)} buffer
-          </span>
-        </div>
+      <div className="mt-2.5 flex flex-wrap items-center gap-2 border-t border-[var(--border-hairline)] pt-2.5 text-[12.5px]">
+        <span className="font-semibold text-[var(--ink-primary)]">If verified:</span>
+        <span className="tabular-nums rounded border border-[var(--state-verified)]/30 bg-[var(--state-verified-bg)] px-2 py-0.5 font-semibold text-[var(--state-verified)]">
+          {formatInr(payload.unlockInr)} unlock
+        </span>
+        <span className="tabular-nums rounded border border-[var(--state-warn)]/30 bg-[var(--state-warn-bg)] px-2 py-0.5 font-semibold text-[var(--state-warn)]">
+          {payload.rolloverInr > 0
+            ? `${formatInr(payload.rolloverInr)} to buffer`
+            : 'No rollover'}
+        </span>
       </div>
 
       {effectiveAccepted ? (
-        <div className="mt-2.5 inline-flex items-center gap-1.5 rounded-lg bg-[var(--state-verified-bg)] px-2.5 py-1 text-[12px] font-semibold text-[var(--state-verified)]">
-          <CheckCircle2 className="h-3.5 w-3.5" />
-          <span>Mini-goal accepted — send proof when done</span>
+        <div className="mt-3 inline-flex items-center gap-1.5 rounded border border-[var(--state-verified)]/30 bg-[var(--state-verified-bg)] px-3 py-1.5 text-[12.5px] font-semibold text-[var(--state-verified)]">
+          <CheckCircle2 className="h-4 w-4" />
+          <span>Smaller goal accepted — reward pending proof</span>
         </div>
       ) : effectiveDeclined ? (
-        <div className="mt-2.5 inline-flex items-center gap-1.5 rounded-lg bg-[var(--bg-subtle)] px-2.5 py-1 text-[12px] font-medium text-[var(--ink-secondary)]">
-          <span>Full daily goal kept</span>
+        <div className="mt-3 inline-flex items-center gap-1.5 rounded border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 py-1.5 text-[12.5px] font-medium text-[var(--ink-secondary)]">
+          <span>Kept original goal</span>
         </div>
       ) : effectiveSettled ? (
-        <div className="mt-2.5 inline-flex items-center gap-1.5 rounded-lg bg-[var(--state-verified-bg)] px-2.5 py-1 text-[12px] font-semibold text-[var(--state-verified)]">
-          <CheckCircle2 className="h-3.5 w-3.5" />
-          <span>Envelope resolved ({envelope?.status})</span>
+        <div className="mt-3 inline-flex items-center gap-1.5 rounded border border-[var(--state-verified)]/30 bg-[var(--state-verified-bg)] px-3 py-1.5 text-[12.5px] font-semibold text-[var(--state-verified)]">
+          <CheckCircle2 className="h-4 w-4" />
+          <span>Smaller goal accepted ({envelope?.status})</span>
         </div>
       ) : (
-        <div className="mt-2.5 flex flex-wrap gap-2">
+        <div className="mt-3 flex flex-wrap gap-2">
           <button
             type="button"
             disabled={busy}
             onClick={() => onRespond(payload.envelopeId, true)}
-            className="rounded-lg bg-[var(--accent-primary)] px-3 py-1.5 text-[12.5px] font-semibold text-white hover:bg-[var(--accent-primary-hover)] disabled:opacity-60"
+            className="min-h-[44px] rounded-lg bg-[var(--accent-primary)] px-4 py-2 text-[13.5px] font-semibold text-white transition-colors hover:bg-[var(--accent-primary-hover)] disabled:opacity-60"
           >
-            {busy ? 'Saving...' : `Accept mini-goal (+${formatInr(payload.unlockInr)})`}
+            {busy ? 'Saving…' : 'Accept smaller goal'}
           </button>
           <button
             type="button"
             disabled={busy}
             onClick={() => onRespond(payload.envelopeId, false)}
-            className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-1.5 text-[12.5px] font-medium text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] disabled:opacity-60"
+            className="min-h-[44px] rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-4 py-2 text-[13.5px] font-medium text-[var(--ink-primary)] transition-colors hover:bg-[var(--bg-subtle)] disabled:opacity-60"
           >
-            Keep full goal
+            Keep original
           </button>
         </div>
       )}
@@ -420,76 +427,67 @@ function ProofRequestCard({
   };
 
   return (
-    <div className="mt-2.5 border-t border-[var(--border-hairline)] pt-2.5">
-      <div className="flex items-center justify-between gap-2">
-        <span className="flex items-center gap-1.5 text-[13px] font-semibold text-[var(--ink-primary)]">
-          <ShieldAlert className="h-4 w-4 shrink-0 text-[var(--accent-primary)]" />
-          <span>{payload.mode === 'followup' ? 'Content Cross-Check' : 'Borderline Retake Check'}</span>
-        </span>
-        <span className="rounded-md bg-[var(--accent-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--accent-primary)]">
-          {payload.mode === 'followup' ? '1 quick answer' : '1 photo retry'}
-        </span>
-      </div>
-
-      <p className="mt-2 text-[13.5px] font-medium text-[var(--ink-primary)]">
+    <div className="mt-3 border-l-2 border-l-[var(--accent-primary)] pl-3">
+      <p className="font-display text-[17px] font-semibold leading-snug text-[var(--ink-primary)]">
         {payload.question}
       </p>
       {payload.instruction && (
-        <p className="mt-1 text-[12px] text-[var(--ink-secondary)]">{payload.instruction}</p>
+        <p className="mt-1 text-[13px] text-[var(--ink-secondary)]">{payload.instruction}</p>
       )}
 
       {resolved ? (
-        <div className="mt-2.5 inline-flex items-center gap-1.5 rounded-lg bg-[var(--state-verified-bg)] px-2.5 py-1 text-[12px] font-semibold text-[var(--state-verified)]">
+        <div className="mt-2.5 inline-flex items-center gap-1.5 rounded border border-[var(--state-verified)]/30 bg-[var(--state-verified-bg)] px-2.5 py-1 text-[12px] font-semibold text-[var(--state-verified)]">
           <CheckCircle2 className="h-3.5 w-3.5" />
           <span>Response submitted</span>
         </div>
       ) : payload.mode === 'followup' ? (
-        <form onSubmit={handleAnswerSubmit} className="mt-2.5 space-y-2">
-          <div className="flex gap-1.5">
+        <form onSubmit={handleAnswerSubmit} className="mt-3 space-y-2">
+          <div className="flex flex-wrap gap-1.5">
             <input
               type="text"
               value={answer}
               onChange={(e) => setAnswer(e.target.value)}
               disabled={busy || recording}
-              placeholder="Answer in one line..."
+              placeholder="Write one line…"
               aria-label="Follow-up answer"
-              className="min-w-0 flex-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 py-1.5 text-[13px] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)]"
+              className="min-h-[44px] min-w-[180px] flex-1 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] px-3 py-2 text-[14px] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)]"
             />
             <button
               type="button"
               disabled={busy}
               onClick={toggleVoiceAnswer}
               aria-label={recording ? 'Stop voice answer' : 'Record voice answer'}
-              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border transition-colors ${
+              className={`flex min-h-[44px] items-center gap-1.5 rounded-xl border px-3 text-[13px] font-medium transition-colors ${
                 recording
                   ? 'border-[var(--state-danger)] bg-[var(--state-danger-bg)] text-[var(--state-danger)]'
-                  : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)]'
+                  : 'border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)]'
               }`}
             >
               {recording ? <Square className="h-3.5 w-3.5" /> : <Mic className="h-4 w-4" />}
+              <span>{recording ? 'Stop' : 'Voice'}</span>
             </button>
             <button
               type="submit"
               disabled={busy || recording}
               aria-label="Submit follow-up answer"
-              className="flex h-9 items-center gap-1 rounded-lg bg-[var(--accent-primary)] px-3 text-[12.5px] font-semibold text-white hover:bg-[var(--accent-primary-hover)] disabled:opacity-60"
+              className="flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[var(--accent-primary)] px-4 text-[13.5px] font-semibold text-white transition-colors hover:bg-[var(--accent-primary-hover)] disabled:opacity-60"
             >
               <Send className="h-3.5 w-3.5" />
-              <span>{busy ? 'Checking...' : 'Reply'}</span>
+              <span>{busy ? 'Checking…' : 'Reply'}</span>
             </button>
           </div>
           {recording && (
-            <p className="text-[11.5px] font-medium text-[var(--state-danger)]">
-              Recording voice answer... tap stop to submit.
+            <p className="text-[12px] font-medium text-[var(--state-danger)]">
+              Recording… tap Stop to submit.
             </p>
           )}
         </form>
       ) : !payload.retryAllowed ? (
-        <p className="mt-2.5 text-[12px] font-medium text-[var(--state-danger)]">
+        <p className="mt-2.5 text-[12.5px] font-medium text-[var(--state-danger)]">
           Daily retake limit (1 per goal per day) already used.
         </p>
       ) : (
-        <div className="mt-2.5 flex flex-wrap gap-2">
+        <div className="mt-3 flex flex-wrap gap-2">
           <input
             ref={fileInputRef}
             type="file"
@@ -501,46 +499,56 @@ function ProofRequestCard({
             type="button"
             disabled={busy}
             onClick={onOpenCamera}
-            className="flex items-center gap-1.5 rounded-lg bg-[var(--accent-primary)] px-3 py-1.5 text-[12.5px] font-semibold text-white hover:bg-[var(--accent-primary-hover)] disabled:opacity-60"
+            className="flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[var(--accent-primary)] px-4 py-2 text-[13.5px] font-semibold text-white transition-colors hover:bg-[var(--accent-primary-hover)] disabled:opacity-60"
           >
-            <Camera className="h-3.5 w-3.5" />
-            <span>{busy ? 'Uploading...' : 'Take live photo'}</span>
+            <Camera className="h-4 w-4" />
+            <span>{busy ? 'Uploading…' : 'Take photo'}</span>
           </button>
           <button
             type="button"
             disabled={busy}
             onClick={() => fileInputRef.current?.click()}
-            className="flex items-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-1.5 text-[12.5px] font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)] disabled:opacity-60"
+            className="flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-4 py-2 text-[13.5px] font-medium text-[var(--ink-primary)] transition-colors hover:bg-[var(--bg-subtle)] disabled:opacity-60"
           >
-            <Upload className="h-3.5 w-3.5" />
-            <span>Upload retake</span>
+            <Upload className="h-4 w-4" />
+            <span>Upload photo</span>
           </button>
         </div>
       )}
 
-      {localError && <p className="mt-1.5 text-[12px] text-[var(--state-danger)]">{localError}</p>}
+      {localError && <p className="mt-1.5 text-[12.5px] text-[var(--state-danger)]">{localError}</p>}
     </div>
   );
 }
 
-function VerificationResultCard({ payload }: { payload: VerificationResultCardPayload }) {
+function VerificationResultCard({
+  payload,
+  defaultChecksOpen,
+}: {
+  payload: VerificationResultCardPayload;
+  defaultChecksOpen: boolean;
+}) {
   const pct = Math.max(0, Math.min(100, Math.round(payload.confidence)));
   const isVerified = payload.verdict === 'verified';
   const isClarify = payload.verdict === 'clarify';
+  const isDhashReject =
+    payload.verdict === 'rejected' &&
+    pct === 0 &&
+    payload.steps.some((s) => s.key === 'dhash' && s.status === 'failed');
 
-  const stampLabel = isVerified
-    ? payload.rolledOverInr > 0
-      ? `Partial +${formatInr(payload.unlockedInr)}`
-      : `Verified +${formatInr(payload.unlockedInr)}`
+  const outcomeHeadline = isVerified
+    ? `${formatInr(payload.unlockedInr)} unlocked`
     : isClarify
-      ? 'Needs Check'
-      : 'Rejected';
+      ? 'Another check needed'
+      : 'Proof rejected';
+
+  const sealText = isVerified ? 'Verified' : isClarify ? 'Clarify' : 'Rejected';
 
   const stampStyle = isVerified
-    ? 'border-[var(--state-verified)]/30 bg-[var(--state-verified-bg)] text-[var(--state-verified)]'
+    ? 'border-[var(--state-verified)] bg-[var(--state-verified-bg)] text-[var(--state-verified)]'
     : isClarify
-      ? 'border-[var(--state-warn)]/30 bg-[var(--state-warn-bg)] text-[var(--state-warn)]'
-      : 'border-[var(--state-danger)]/30 bg-[var(--state-danger-bg)] text-[var(--state-danger)]';
+      ? 'border-[var(--state-warn)] bg-[var(--state-warn-bg)] text-[var(--state-warn)]'
+      : 'border-[var(--state-danger)] bg-[var(--state-danger-bg)] text-[var(--state-danger)]';
 
   const barColor = isVerified
     ? 'bg-[var(--state-verified)]'
@@ -548,15 +556,28 @@ function VerificationResultCard({ payload }: { payload: VerificationResultCardPa
       ? 'bg-[var(--state-warn)]'
       : 'bg-[var(--state-danger)]';
 
+  const pctColor = isVerified
+    ? 'text-[var(--state-verified)]'
+    : isClarify
+      ? 'text-[var(--state-warn)]'
+      : 'text-[var(--state-danger)]';
+
+  const refCode = payload.submissionId.slice(-8).toUpperCase();
+
   return (
-    <div className="mt-2.5 border-t border-[var(--border-hairline)] pt-2.5">
-      <div className="flex items-start justify-between gap-2">
-        <div>
-          <h4 className="text-[13.5px] font-semibold text-[var(--ink-primary)]">{payload.title}</h4>
-          <p className="mt-0.5 text-[12.5px] text-[var(--ink-secondary)]">{payload.reason}</p>
+    <div className="mt-3 border-t border-[var(--border-hairline)] pt-3">
+      {/* Receipt Row */}
+      <div className="flex items-start justify-between gap-2.5 border-b border-dashed border-[var(--border-hairline)] pb-3">
+        <div className="min-w-0">
+          <div className="tabular-nums text-[12px] font-semibold text-[var(--ink-muted)]">
+            {outcomeHeadline}
+          </div>
+          <h3 className="font-display mt-0.5 text-[18px] font-semibold leading-snug text-[var(--ink-primary)]">
+            {payload.title}
+          </h3>
         </div>
         <span
-          className={`tabular-nums inline-flex shrink-0 items-center gap-1 rounded-lg border px-2.5 py-1 text-[12px] font-bold ${stampStyle}`}
+          className={`animate-stamp-pop inline-flex shrink-0 items-center gap-1 rounded border px-2.5 py-1 text-[11.5px] font-semibold ${stampStyle}`}
         >
           {isVerified ? (
             <CheckCircle2 className="h-3.5 w-3.5" />
@@ -565,61 +586,112 @@ function VerificationResultCard({ payload }: { payload: VerificationResultCardPa
           ) : (
             <XCircle className="h-3.5 w-3.5" />
           )}
-          <span>{stampLabel}</span>
+          <span>{sealText}</span>
         </span>
       </div>
 
+      <p className="mt-2.5 text-[13.5px] leading-relaxed text-[var(--ink-secondary)]">
+        {payload.reason}
+      </p>
+
       {payload.rolledOverInr > 0 && (
-        <p className="tabular-nums mt-1.5 text-[11.5px] font-medium text-[var(--state-warn)]">
-          +{formatInr(payload.rolledOverInr)} rolled over into buffer envelope
+        <p className="tabular-nums mt-1.5 text-[12.5px] font-semibold text-[var(--state-warn)]">
+          +{formatInr(payload.rolledOverInr)} rolled over to buffer
         </p>
       )}
 
-      {/* Prism confidence meter */}
-      <div className="mt-2.5 rounded-xl bg-[var(--bg-canvas)] p-2.5">
-        <div className="mb-1 flex items-center justify-between text-[11.5px] font-medium">
-          <span className="text-[var(--ink-secondary)]">Prism confidence</span>
-          <span className="tabular-nums font-bold text-[var(--ink-primary)]">{pct}%</span>
-        </div>
-        <div
-          role="progressbar"
-          aria-label="Prism verification confidence"
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={pct}
-          className="h-2 w-full overflow-hidden rounded-full bg-[var(--border-hairline)]"
-        >
-          <div
-            className={`h-full w-full origin-left ${barColor}`}
-            style={{ transform: `scaleX(${pct / 100})` }}
-          />
-        </div>
+      {/* Proof score */}
+      <div className="mt-3 border-b border-dashed border-[var(--border-hairline)] pb-3">
+        {isDhashReject ? (
+          <p className="text-[12.5px] font-medium text-[var(--ink-muted)]">
+            Proof score unavailable (duplicate photo stopped early)
+          </p>
+        ) : (
+          <>
+            <div className="mb-1.5 flex items-baseline justify-between gap-2">
+              <span className="text-[12.5px] font-medium text-[var(--ink-secondary)]">
+                Proof score
+              </span>
+              <span className={`tabular-nums text-[16px] font-semibold ${pctColor}`}>
+                {pct}%
+              </span>
+            </div>
+            <div
+              role="progressbar"
+              aria-label="Proof verification score"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={pct}
+              className="h-2 w-full overflow-hidden rounded-full border border-[var(--border-hairline)] bg-[var(--bg-subtle)]"
+            >
+              <div
+                className={`h-full w-full origin-left ${barColor}`}
+                style={{ transform: `scaleX(${pct / 100})` }}
+              />
+            </div>
+            <p className="mt-1 text-[11.5px] text-[var(--ink-muted)]">
+              85-point verification threshold
+            </p>
+          </>
+        )}
       </div>
 
-      {/* 5-layer checklist */}
+      {/* Expandable 5 checks */}
       {payload.steps.length > 0 && (
-        <ul className="mt-2.5 space-y-1.5">
-          {payload.steps.map((step) => (
-            <li
-              key={step.key}
-              className="flex items-start gap-2 text-[12px] leading-snug"
-            >
-              {step.status === 'passed' ? (
-                <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--state-verified)]" />
-              ) : step.status === 'failed' ? (
-                <XCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--state-danger)]" />
-              ) : step.status === 'skipped' ? (
-                <MinusCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--ink-muted)]" />
-              ) : (
-                <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)]" />
-              )}
-              <div className="min-w-0">
-                <span className="font-semibold text-[var(--ink-primary)]">{step.label}: </span>
-                <span className="text-[var(--ink-secondary)]">{step.detail}</span>
-              </div>
-            </li>
-          ))}
-        </ul>
+        <details open={defaultChecksOpen} className="mt-2.5">
+          <summary className="cursor-pointer py-1 text-[12.5px] font-semibold text-[var(--accent-primary)] hover:underline">
+            View 5 checks
+          </summary>
+          <ul className="mt-1.5 divide-y divide-[var(--border-hairline)]/60">
+            {payload.steps.map((step, index) => {
+              const statusText =
+                step.status === 'passed'
+                  ? 'Passed'
+                  : step.status === 'failed'
+                    ? 'Failed'
+                    : step.status === 'skipped'
+                      ? 'Skipped'
+                      : 'Info';
+              const statusTone =
+                step.status === 'passed'
+                  ? 'text-[var(--state-verified)]'
+                  : step.status === 'failed'
+                    ? 'text-[var(--state-danger)]'
+                    : 'text-[var(--ink-muted)]';
+
+              return (
+                <li
+                  key={step.key}
+                  className="flex items-start justify-between gap-2 py-1.5 text-[12.5px] leading-snug"
+                >
+                  <div className="flex min-w-0 items-start gap-2">
+                    {step.status === 'passed' ? (
+                      <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--state-verified)]" />
+                    ) : step.status === 'failed' ? (
+                      <XCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--state-danger)]" />
+                    ) : step.status === 'skipped' ? (
+                      <MinusCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--ink-muted)]" />
+                    ) : (
+                      <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)]" />
+                    )}
+                    <div className="min-w-0">
+                      <span className="font-semibold text-[var(--ink-primary)]">
+                        {index + 1}. {step.label}:{' '}
+                      </span>
+                      <span className="text-[var(--ink-secondary)]">{step.detail}</span>
+                    </div>
+                  </div>
+                  <span className={`shrink-0 text-[11.5px] font-semibold ${statusTone}`}>
+                    {statusText}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+          <p className="font-mono-tabular mt-2 border-t border-[var(--border-hairline)] pt-2 text-[11px] text-[var(--ink-muted)]">
+            Ref: PK-{refCode}
+          </p>
+        </details>
       )}
     </div>
   );
@@ -638,58 +710,107 @@ function RecalibrateCard({
   busy: boolean;
   onRecalibrate: CardActionHandlers['onRecalibrate'];
 }) {
-  return (
-    <div className="mt-2.5 border-t border-[var(--border-hairline)] pt-2.5">
-      <div className="flex items-start justify-between gap-2">
-        <div className="flex items-center gap-1.5 text-[13.5px] font-semibold text-[var(--ink-primary)]">
-          <RefreshCw className="h-4 w-4 shrink-0 text-[var(--state-warn)]" />
-          <span>{payload.title}</span>
-        </div>
-        <span className="tabular-nums shrink-0 rounded-md bg-[var(--state-warn-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--state-warn)]">
-          {payload.consecutiveMisses} missed
-        </span>
-      </div>
+  const [pickingStyle, setPickingStyle] = useState(false);
+  const [chosenStyle, setChosenStyle] = useState<ProcrastinationType>('overwhelm');
 
-      <p className="mt-1.5 text-[12.5px] leading-relaxed text-[var(--ink-secondary)]">
+  return (
+    <div className="mt-3 border-t border-[var(--border-hairline)] pt-3">
+      <h3 className="font-display text-[18px] font-semibold leading-snug text-[var(--ink-primary)]">
+        Let&apos;s make the next step easier
+      </h3>
+      <p className="mt-1.5 text-[13.5px] leading-relaxed text-[var(--ink-secondary)]">
         {payload.message}
       </p>
 
-      <div className="tabular-nums mt-2 rounded-lg bg-[var(--bg-canvas)] px-2.5 py-1.5 text-[12px] text-[var(--ink-secondary)]">
-        Daily budget: {formatInr(payload.currentDailyBudgetInr)}/day → suggested{' '}
-        <span className="font-semibold text-[var(--ink-primary)]">
-          {formatInr(payload.suggestedDailyBudgetInr)}/day
+      <div className="tabular-nums mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 text-[13px] text-[var(--ink-secondary)]">
+        <span>
+          {formatInr(payload.currentDailyBudgetInr)}/day →{' '}
+          <strong className="text-[var(--ink-primary)]">
+            {formatInr(payload.suggestedDailyBudgetInr)}/day
+          </strong>
+        </span>
+        <span className="text-[12px] text-[var(--ink-muted)]">
+          {payload.consecutiveMisses} missed days
         </span>
       </div>
 
       {completed ? (
-        <div className="mt-2.5 inline-flex items-center gap-1.5 rounded-lg bg-[var(--state-verified-bg)] px-2.5 py-1 text-[12px] font-semibold text-[var(--state-verified)]">
-          <CheckCircle2 className="h-3.5 w-3.5" />
-          <span>Strategy updated</span>
+        <div className="mt-3 inline-flex items-center gap-1.5 rounded border border-[var(--state-verified)]/30 bg-[var(--state-verified-bg)] px-3 py-1.5 text-[12.5px] font-semibold text-[var(--state-verified)]">
+          <CheckCircle2 className="h-4 w-4" />
+          <span>Plan updated</span>
         </div>
       ) : (
-        <div className="mt-2.5 space-y-1.5">
-          {payload.options.map((opt) => (
+        <div className="mt-3 space-y-2">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() =>
+              onRecalibrate(messageId, 'shrink_goal', {
+                newDailyBudgetInr: payload.suggestedDailyBudgetInr,
+              })
+            }
+            className="min-h-[44px] w-full rounded-xl bg-[var(--accent-primary)] px-4 py-2.5 text-left text-[13.5px] font-semibold text-white transition-colors hover:bg-[var(--accent-primary-hover)] disabled:opacity-60"
+          >
+            Try the smaller target ({formatInr(payload.suggestedDailyBudgetInr)}/day)
+          </button>
+
+          {pickingStyle ? (
+            <div className="space-y-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3">
+              <label className="block text-[12.5px] font-medium text-[var(--ink-primary)]">
+                Choose coaching style
+              </label>
+              <select
+                value={chosenStyle}
+                onChange={(e) => setChosenStyle(e.target.value as ProcrastinationType)}
+                className="min-h-[44px] w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 text-[13.5px] text-[var(--ink-primary)]"
+              >
+                {COACHING_STYLES.map((st) => (
+                  <option key={st.value} value={st.value}>
+                    {st.label}
+                  </option>
+                ))}
+              </select>
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setPickingStyle(false)}
+                  className="min-h-[40px] rounded-lg px-3 text-[13px] text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)]"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() =>
+                    onRecalibrate(messageId, 'update_diagnosis', {
+                      procrastinationType: chosenStyle,
+                    })
+                  }
+                  className="min-h-[40px] rounded-lg bg-[var(--accent-primary)] px-3.5 text-[13px] font-semibold text-white hover:bg-[var(--accent-primary-hover)]"
+                >
+                  Apply style
+                </button>
+              </div>
+            </div>
+          ) : (
             <button
-              key={opt.key}
               type="button"
               disabled={busy}
-              onClick={() =>
-                onRecalibrate(
-                  messageId,
-                  opt.key,
-                  opt.key === 'shrink_goal'
-                    ? { newDailyBudgetInr: payload.suggestedDailyBudgetInr }
-                    : undefined
-                )
-              }
-              className="w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 text-left transition-colors hover:border-[var(--accent-primary)] hover:bg-[var(--accent-soft)] disabled:opacity-60"
+              onClick={() => setPickingStyle(true)}
+              className="min-h-[44px] w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-4 py-2 text-left text-[13.5px] font-medium text-[var(--ink-primary)] transition-colors hover:bg-[var(--bg-subtle)] disabled:opacity-60"
             >
-              <div className="text-[12.5px] font-semibold text-[var(--ink-primary)]">
-                {opt.label}
-              </div>
-              <div className="text-[11.5px] text-[var(--ink-secondary)]">{opt.description}</div>
+              Change coaching style
             </button>
-          ))}
+          )}
+
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => onRecalibrate(messageId, 'keep_going')}
+            className="min-h-[44px] w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-4 py-2 text-left text-[13.5px] font-medium text-[var(--ink-secondary)] transition-colors hover:bg-[var(--bg-subtle)] disabled:opacity-60"
+          >
+            Keep current plan
+          </button>
         </div>
       )}
     </div>

@@ -1,9 +1,13 @@
 import type { Metadata, Viewport } from 'next';
+import '@fontsource/source-serif-4/latin-600.css';
+import '@fontsource/ibm-plex-sans/latin-400.css';
+import '@fontsource/ibm-plex-sans/latin-500.css';
+import '@fontsource/ibm-plex-sans/latin-600.css';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'PakkaKar — Anti-Procrastination Accountability',
-  description: 'Set daily goals, lock micro-stakes, kickstart avoided tasks, and verify real progress.',
+  title: 'PakkaKar — Passbook Ledger Accountability',
+  description: 'Set daily goals, lock simulated micro-stakes, kickstart avoided tasks, and verify real progress.',
   applicationName: 'PakkaKar',
   appleWebApp: {
     capable: true,
@@ -18,9 +22,8 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
-  maximumScale: 1,
   viewportFit: 'cover',
-  themeColor: '#f8f4ec',
+  themeColor: '#f7f3ea',
 };
 
 export default function RootLayout({
@@ -30,7 +33,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body className="min-h-dvh antialiased selection:bg-[#155778] selection:text-white">
+      <body className="min-h-dvh antialiased selection:bg-[#243d73] selection:text-white">
         {children}
       </body>
     </html>

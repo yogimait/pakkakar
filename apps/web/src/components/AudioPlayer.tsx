@@ -8,6 +8,7 @@ interface AudioPlayerProps {
   audioUrl: string;
   label?: string;
   durationHintSeconds?: number;
+  isDemoTone?: boolean;
 }
 
 function formatSeconds(sec: number): string {
@@ -18,7 +19,12 @@ function formatSeconds(sec: number): string {
   return `${mins}:${rem.toString().padStart(2, '0')}`;
 }
 
-export function AudioPlayer({ audioUrl, label = 'Audio brief', durationHintSeconds }: AudioPlayerProps) {
+export function AudioPlayer({
+  audioUrl,
+  label = 'Play brief',
+  durationHintSeconds,
+  isDemoTone = false,
+}: AudioPlayerProps) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [playing, setPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
@@ -66,7 +72,7 @@ export function AudioPlayer({ audioUrl, label = 'Audio brief', durationHintSecon
   const maxDuration = duration > 0 ? duration : 1;
 
   return (
-    <div className="mt-2.5 flex items-center gap-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-2.5 py-2">
+    <div className="mt-2.5 flex items-center gap-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2.5">
       <audio
         ref={audioRef}
         src={src}
@@ -90,17 +96,22 @@ export function AudioPlayer({ audioUrl, label = 'Audio brief', durationHintSecon
         type="button"
         onClick={togglePlay}
         aria-label={playing ? `Pause ${label}` : `Play ${label}`}
-        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--accent-primary)] text-white transition-colors hover:bg-[var(--accent-primary-hover)]"
+        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--accent-primary)] text-white transition-colors hover:bg-[var(--accent-primary-hover)]"
       >
-        {playing ? <Pause className="h-3.5 w-3.5" /> : <Play className="ml-0.5 h-3.5 w-3.5" />}
+        {playing ? <Pause className="h-4 w-4" /> : <Play className="ml-0.5 h-4 w-4" />}
       </button>
       <div className="min-w-0 flex-1">
-        <div className="mb-1 flex items-center justify-between gap-2 text-[11.5px] font-medium text-[var(--ink-secondary)]">
-          <span className="flex items-center gap-1 truncate">
-            <Volume2 className="h-3 w-3 shrink-0" />
-            <span className="truncate">{error ? 'Audio unavailable' : label}</span>
+        <div className="mb-1 flex items-center justify-between gap-2 text-[12.5px] font-medium text-[var(--ink-primary)]">
+          <span className="flex items-center gap-1.5 truncate">
+            <Volume2 className="h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)]" />
+            <span className="truncate">{error ? 'Audio unavailable — read brief below' : label}</span>
+            {isDemoTone && !error && (
+              <span className="shrink-0 rounded border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-1.5 py-0.5 text-[10.5px] font-medium text-[var(--ink-muted)]">
+                Sample audio
+              </span>
+            )}
           </span>
-          <span className="tabular-nums shrink-0 text-[var(--ink-muted)]">
+          <span className="tabular-nums shrink-0 text-[12px] text-[var(--ink-muted)]">
             {formatSeconds(currentTime)} / {formatSeconds(duration)}
           </span>
         </div>
@@ -111,9 +122,9 @@ export function AudioPlayer({ audioUrl, label = 'Audio brief', durationHintSecon
           step={0.2}
           value={Math.min(currentTime, maxDuration)}
           onChange={handleSeek}
-          aria-label={`${label} progress`}
+          aria-label={`${label} seek`}
           disabled={error}
-          className="h-1.5 w-full cursor-pointer accent-[var(--accent-primary)]"
+          className="h-2 w-full cursor-pointer accent-[var(--accent-primary)]"
         />
       </div>
     </div>

@@ -1,76 +1,79 @@
-# PakkaKar Design System
+# PakkaKar Design System ("Passbook Ledger")
 
-## 1. Visual Direction
+## 1. Visual Direction, Stitch Concepts & Design Research
 
-**Concept:** Warm-neutral mobile-first accountability chat ("WhatsApp meets GPay"). Trustworthy, calm, tactile ledger clarity on paper-warm surfaces—never dark gambling UI or decorative clutter.
+**Direction:** **Passbook Ledger** — synthesizes the Stitch concepts (**Niyam Passbook**, **Kagaz Studio**, **Dastavez Modern**, **Vault Ledger & Goals**) with the product research in `docs/Design-Research.md`. Warm paper surfaces, quiet ink-indigo primary accents, thin `1px` rules, tabular rupee alignment, and a restrained verification receipt seal—built to feel like a calm Indian study companion and ledger, never a dark gambling UI or noisy chatbot.
 
-**Viewport & Shell:**
-- Mobile-first single-column app shell: `100dvh` height, `max-width: 480px` centered on desktop over a warm stone outer canvas (`--bg-desktop`), full width edge-to-edge on viewports `<= 480px`.
-- Internal scroll restricted to the chat message stream and slide-over drawers; top vault strip and bottom composer stay pinned.
+**Stitch MCP Reference (`PakkaKar Mobile Accountability Redesign`, Project `3791390151067423629`):**
+- `009a5e17c1084dc0be8fc639ad6ef659` (**Niyam Passbook Chat**): passbook balance strip, dashed receipt dividers, 5-step audit list, 2×2 demo tray.
+- `5d4ad5cc421c41a8a5e8dffd6af786c4` (**Kagaz Studio**): composer target-goal pill, clean inline audio brief player.
+- `3f3b7e2267ce48d29c99dcee0692f8eb` (**Dastavez Modern**): ink-indigo trust anchor (`#1D3557` / `#243D73`) and segmented ledger bar in header.
+- `674367f3af994b81b682c9a2f19282bb` (**Vault Ledger & Goals**): 10-day segmented progress bar, stamped envelope chips, SHA-256 hash chain drill-down.
+
+**Viewport & Responsive Shell:**
+- Edge-to-edge full width on mobile (`< 768px`), `100dvh` height, `env(safe-area-inset-bottom)` composer padding, unrestricted pinch-zoom.
+- Roomy `max-width: 760px` centered column on desktop (`>= 768px`) over `--bg-desktop` (`#EAE3D7`), `~64ch` reading measure on messages.
+- Side drawers open full-width sheet on mobile and `max-width: 420px` on `>= 768px`.
 - `overflow-x: clip` on `html` and `body`.
 
-## 2. Color Tokens (`:root`)
+## 2. Color Tokens (`:root`, WCAG 2.2 AA Checked)
 
-| Token | Hex | Role |
+| Token | Hex | Contrast / Role |
 |---|---|---|
-| `--bg-desktop` | `#EAE3D5` | Outer desktop viewport surround |
-| `--bg-canvas` | `#F8F4EC` | Main chat stream canvas |
-| `--bg-surface` | `#FFFFFF` | Cards, assistant bubbles, drawers, header |
-| `--bg-subtle` | `#EFE9DD` | Secondary pills, demo strip, input well |
-| `--bg-user-bubble` | `#E4EFE9` | User chat bubble (soft sage-cream) |
-| `--border-hairline` | `#E2DACB` | Card and header dividers |
-| `--border-strong` | `#C9BFA9` | Focus / interactive borders |
-| `--ink-primary` | `#181613` | Primary copy and rupee amounts |
-| `--ink-secondary` | `#575046` | Supporting copy, metadata, timestamps |
-| `--ink-muted` | `#7A7164` | Subtle placeholders and secondary labels |
-| `--accent-primary` | `#155778` | Primary buttons, focus rings, active tabs |
-| `--accent-primary-hover` | `#10445E` | Primary button hover state |
-| `--accent-soft` | `#E6F0F5` | Selected pill / active highlight wash |
-| `--state-verified` | `#157A4C` | Verified stamp, unlocked reward, passed steps |
-| `--state-verified-bg` | `#E8F5EE` | Verified badge and reward pill surface |
-| `--state-warn` | `#9A5B13` | Borderline clarify / downscale / buffer |
-| `--state-warn-bg` | `#FDF2E2` | Clarify / downscale badge surface |
-| `--state-danger` | `#B82828` | Rejected stamp, forfeited amount, failed steps |
-| `--state-danger-bg` | `#FDECEC` | Rejected badge surface |
+| `--bg-desktop` | `#EAE3D7` | Quiet warm surround on desktop |
+| `--bg-canvas` | `#F7F3EA` | Warm paper chat canvas |
+| `--bg-surface` | `#FFFCF7` | Active cards, assistant bubbles, drawers, sticky header |
+| `--bg-subtle` | `#ECE5D8` | Secondary panels and demo tray |
+| `--bg-user-bubble` | `#E4E9F2` | Soft ink-blue wash for user bubbles |
+| `--border-user-bubble` | `#C5D1E3` | User bubble hairline border |
+| `--border-hairline` | `#DED4C3` | Decorative 1px structural rules |
+| `--border-strong` | `#8E7F70` | Interactive control outlines (`>= 3.09:1` on paper/canvas/subtle) |
+| `--ink-primary` | `#222018` | Primary ink (`14.73:1` on canvas) |
+| `--ink-secondary` | `#5E5650` | Secondary prose (`6.49:1` on canvas) |
+| `--ink-muted` | `#6D6258` | Muted metadata & timestamps (`5.36:1` on canvas) |
+| `--accent-primary` | `#243D73` | Ink indigo primary actions & focus ring (`10.55:1` with white) |
+| `--accent-primary-hover` | `#1D305C` | Primary hover state |
+| `--accent-soft` | `#EAF0FC` | Selected fill (`9.23:1` with `--accent-primary`) |
+| `--state-verified` | `#1F6845` | Verified seal & unlocked balances (`5.80:1` on wash) |
+| `--state-verified-bg` | `#E6F1E8` | Verified wash |
+| `--state-warn` | `#815313` | Clarify, downscale, streak & buffer (`5.74:1` on wash) |
+| `--state-warn-bg` | `#F8EEDB` | Clarify / buffer wash |
+| `--state-danger` | `#96332C` | Rejected stamp & forfeited balances (`6.37:1` on wash) |
+| `--state-danger-bg` | `#F8EAE5` | Rejected wash |
 
-## 3. Typography
+## 3. Typography (Self-Hosted Offline Stack)
 
-- **Primary UI Stack:** `'Plus Jakarta Sans', 'Segoe UI', 'Nirmala UI', 'Noto Sans', 'Noto Sans Devanagari', system-ui, -apple-system, sans-serif` (system/self-hosted fallback ensures zero build-time network reliance and full Indic glyph support across all 10 languages).
-- **Monospace Stack:** `'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace` for hash chains and verification telemetry keys.
-- **Scale:**
-  - Vault Rupee Figures: `15px`–`18px`, weight `700`, `font-variant-numeric: tabular-nums`.
-  - Card Title: `15px`, weight `600`, line-height `1.35`.
-  - Body / Chat Message: `14.5px`, weight `400`, line-height `1.5`.
-  - Secondary / Step Detail: `13px`, weight `400`–`500`, line-height `1.45`.
-  - Micro Labels / Timestamps / Hashes: `11.5px`–`12px`, weight `500`, sentence case (no tracked uppercase spam).
+- **Display Serif (`--font-display`):** Self-hosted `@fontsource/source-serif-4` (`600`) with `Georgia`, `'Nirmala UI'`, `'Noto Sans Devanagari'`, serif fallback for first-run headline (`28px` mobile / `32px` desktop), wordmark, card titles (`18px`), and drawer headings.
+- **Interface Sans (`--font-ui`):** Self-hosted `@fontsource/ibm-plex-sans` (`400`, `500`, `600`) with `'Segoe UI'`, `'Nirmala UI'`, and per-script Noto Sans fallbacks (Devanagari, Tamil, Telugu, Bengali, Gujarati, Kannada, Malayalam, Gurmukhi, Oriya) for zero build-time network reliance and clean Indic rendering (`15px`–`16px` body, `1.58–1.6` line-height).
+- **Monospace (`--font-mono`):** `'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace` strictly for expanded SHA-256 ledger hashes and receipt reference codes (`Ref: PK-...`).
+- **Tabular Figures:** All rupee balances (`₹`), scores, durations, and `<time>` stamps use `font-variant-numeric: tabular-nums`.
 
 ## 4. Component Anatomy
 
-1. **Sticky Top Vault Strip (`VaultHeader`)**:
-   - Row 1: Brand mark ("PakkaKar"), Language selector (10 Indian languages + English in native script), Drawer triggers (`Vault`, `Notes`).
-   - Row 2: Compact 4-metric balance bar (`Locked`, `Unlocked`, `Forfeited`, `Streak`) with semantic colors and tabular rupee values.
-   - Row 3 (collapsible): "Try Live Demo" horizontal quick-preset bar displaying the 4 judge scenarios.
+1. **Sticky Header (`VaultHeader`)**:
+   - Row 1: `PakkaKar` wordmark (`Source Serif 4`), 11-language switcher (`hi-IN`..`od-IN`, `en-IN`, native name + English alias, updates `<html lang>`), `Vault`, `Notes`, and pinned `Demo` toggle (`44px` minimum height, wraps cleanly on narrow screens).
+   - Row 2 (`Simulated vault`): `Unlocked` as primary `24px` tabular anchor, quieter `Locked` / `Forfeited` values, plain `N-day streak` text when `streak > 0` (neutral `—` placeholders during boot), and thin `3px` segmented ledger progress track.
+   - Collapsible `Try Live Demo` (`Sample sessions · simulated amounts`): `2×2` grid on mobile (`340px`+), `4`-column on desktop (`md:`), auto-collapses on selection.
 2. **Chat Stream (`ChatStream`)**:
-   - User bubbles right-aligned (`--bg-user-bubble`), assistant bubbles left-aligned (`--bg-surface` with hairline border).
-   - Inline structured cards (`cardType`) anchored inside assistant message groups; never nested double-cards.
-   - Cold-start progress indicator rendered inside a pending assistant bubble with sequential step ticks.
-3. **6 Inline Interactive Card Layouts**:
-   - `diagnosis`: Pattern badge, confidence %, summary, and highlighted "Daily approach" callout.
-   - `first_step`: Goal header + duration chip, extracted summary, 3 numbered timed micro-steps, inline audio player, expandable script.
-   - `downscale`: Overload indicator, struck original goal -> highlighted mini-goal, ₹10 unlock + ₹10 buffer split, Accept / Keep full goal buttons.
-   - `proof_request`: Mode-aware (`followup` shows question + inline text answer + voice recorder; `retake` shows instruction + photo/camera retake upload).
-   - `verification_result`: Verdict stamp (`Verified +₹20`, `Partial +₹10`, `Borderline`, `Rejected`), Prism confidence bar (`0–100%`), reason, 5-step pipeline checklist (`dhash`, `clef`, `document_ai`, `followup`, `prism`).
-   - `recalibrate`: Consecutive misses summary, budget shift (`current -> suggested`), and single-tap option buttons (`shrink_goal`, `update_diagnosis`, `keep_going`).
+   - First-run card: `Source Serif 4` headline *"What's one thing you want to finish today?"* + two editable prefill chips (`Read 10 pages`, `Clear my desk`).
+   - Message grouping: consecutive turns grouped by sender; `PakkaKar` label on first assistant item only; `<time>` at end of each group.
+   - Smart scroll: auto-scrolls only when near bottom; shows `"New message"` jump pill when reading history.
+   - Honest pending row: single `aria-busy="true"` status row without fake checkmarks.
+3. **6 Inline Cards (`MessageCard`) — One Surface Per Card**:
+   - `verification_result`: Outcome line (`Verified · ₹20 unlocked`, `Another check needed`, `Proof rejected`), restrained rectangular seal (`animate-stamp-pop`), reason immediately below, numeric `Proof score` meter (`85-point verification threshold`, or `"Proof score unavailable"` on dHash early reject), and `<details>` (`View 5 checks`) expanded on latest receipt and collapsed on older cards.
+   - `diagnosis`: `18px` display title, plain observation, `Recommended approach` ruled row, and expandable `Pattern details`.
+   - `first_step`: Goal heading, summary, `Play brief` audio player (keyboard-seekable, `44px` play/pause, `Sample audio` indicator on demo fixtures), 3 timed steps (step 1 weighted), and `Read brief` script toggle.
+   - `downscale`: Struck original goal, smaller goal heading, `If verified` split (`₹10 unlock` + `₹10 to buffer` or `No rollover`), primary `Accept smaller goal` / secondary `Keep original`, locked via `payload.accepted` or vault envelope (`downscaleAccepted` / non-`locked`).
+   - `proof_request`: Left indigo border focus accent; follow-up puts exact question first with inline input + `44px` Voice + `44px` Reply; retake puts framing instruction first with `Take photo` / `Upload photo`.
+   - `recalibrate`: `"Let's make the next step easier"`, daily budget shift row, primary `"Try the smaller target"`, `"Change coaching style"` (inline 4-style picker), and `"Keep current plan"`.
 4. **Bottom Composer (`ChatComposer`)**:
-   - Multi-goal selector pill bar when `> 1` active goal exists.
-   - Attachment popover (`Camera photo`, `Upload image`, `Upload PDF`), Voice Mic toggle (Saaras v4 transcription), auto-resizing text input, Send button.
-5. **Slide-Over Drawers**:
-   - **Drawer 1 (Vault & Goals):** Deposit summary, active goals + quick goal creator, daily/buffer envelopes with status chips, hash-chained ledger entries.
-   - **Drawer 2 (Progress Vault):** Debounced search input + extracted note cards with title, language tag, and timestamp.
+   - Shows `Proof for: <Goal> (₹...)` when funded, multi-goal selector when `> 1` funded goal, or `"Today's envelope is settled. No funded goal left today."` while disabling proof actions and keeping PDF starter, mic (`Record` / `Stop` / `Cancel` / `Transcribing…`), and text chat active. `44×44px` control targets.
+5. **Drawers**:
+   - **Vault Ledger & Goals (`VaultDrawer`)**: Plan summary + 10-day segments, active goals (`No stake today` when unfunded), envelopes (`Buffer · still locked`), and ledger grouped by IST date with expandable SHA-256 `Receipt hash`.
+   - **Verified notes (`ProgressDrawer`)**: Searchable cards with 2-line preview, `Read full note` toggle, and distinct loading / no-match / empty states.
 
 ## 5. Motion & Accessibility Rules
 
 - Animate only `transform` and `opacity` (no `transition: all`, no `width`/`height`/`top`/`left` transitions).
-- Micro-enter duration: `180ms cubic-bezier(0.2, 0.8, 0.2, 1)`; drawer slide: `220ms cubic-bezier(0.2, 0.8, 0.2, 1)`.
-- Respect `@media (prefers-reduced-motion: reduce)` by disabling entrance and spinner animations.
-- Every interactive control provides visible `:focus-visible` outlines (`2px solid var(--accent-primary)`), `>= 44px` or comfortable touch targets, explicit `aria-label`s, and `aria-live="polite"` on the chat stream and cold-start status block.
+- Timings: `160ms` message enter, `180ms` stamp pop, `220ms` drawer slide (`cubic-bezier(0.2, 0.8, 0.2, 1)`), disabled under `@media (prefers-reduced-motion: reduce)`.
+- WCAG 2.2 AA: `>= 4.5:1` text contrast, `>= 3:1` control outlines, `44×44px` targets, unrestricted zoom, `2px` `:focus-visible` outlines, dialog focus management with Escape & focus restoration, `aria-live="polite"` chat stream & pending status.

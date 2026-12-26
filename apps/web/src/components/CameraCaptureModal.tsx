@@ -108,14 +108,14 @@ export function CameraCaptureModal({
       />
       <div className="w-full max-w-[420px] overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] shadow-2xl">
         <div className="flex items-center justify-between border-b border-[var(--border-hairline)] px-4 py-3">
-          <h2 className="text-[14px] font-semibold text-[var(--ink-primary)]">
+          <h2 className="font-display text-[17px] font-semibold text-[var(--ink-primary)]">
             Live Proof Photo
           </h2>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close camera modal"
-            className="flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border-hairline)] text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)]"
+            className="flex h-10 w-10 items-center justify-center rounded-lg border border-[var(--border-hairline)] text-[var(--ink-secondary)] transition-colors hover:bg-[var(--bg-subtle)]"
           >
             <X className="h-4 w-4" />
           </button>
@@ -149,7 +149,7 @@ export function CameraCaptureModal({
                 <button
                   type="button"
                   onClick={() => fallbackInputRef.current?.click()}
-                  className="rounded-lg border border-[var(--border-hairline)] px-3 py-2 text-[12.5px] font-medium text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)]"
+                  className="min-h-[40px] rounded-lg border border-[var(--border-hairline)] px-3.5 py-2 text-[12.5px] font-medium text-[var(--ink-secondary)] transition-colors hover:bg-[var(--bg-subtle)]"
                 >
                   Choose file
                 </button>
@@ -157,7 +157,7 @@ export function CameraCaptureModal({
                   type="button"
                   disabled={!ready}
                   onClick={handleCapture}
-                  className="flex items-center gap-1.5 rounded-lg bg-[var(--accent-primary)] px-4 py-2 text-[13px] font-semibold text-white hover:bg-[var(--accent-primary-hover)] disabled:opacity-50"
+                  className="flex min-h-[40px] items-center gap-1.5 rounded-lg bg-[var(--accent-primary)] px-4 py-2 text-[13px] font-semibold text-white transition-colors hover:bg-[var(--accent-primary-hover)] disabled:opacity-50"
                 >
                   <Camera className="h-4 w-4" />
                   <span>Capture proof</span>

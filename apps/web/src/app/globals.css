@@ -1,26 +1,29 @@
 @import "tailwindcss";
 
 :root {
-  --bg-desktop: #eae3d5;
-  --bg-canvas: #f8f4ec;
-  --bg-surface: #ffffff;
-  --bg-subtle: #efe9dd;
-  --bg-user-bubble: #e4efe9;
-  --border-hairline: #e2dacb;
-  --border-strong: #c9bfa9;
-  --ink-primary: #181613;
-  --ink-secondary: #575046;
-  --ink-muted: #756c5f;
-  --accent-primary: #155778;
-  --accent-primary-hover: #10445e;
-  --accent-soft: #e6f0f5;
-  --state-verified: #157a4c;
-  --state-verified-bg: #e8f5ee;
-  --state-warn: #9a5b13;
-  --state-warn-bg: #fdf2e2;
-  --state-danger: #b82828;
-  --state-danger-bg: #fdecec;
-  --font-ui: 'Plus Jakarta Sans', 'Segoe UI', 'Nirmala UI', 'Noto Sans', 'Noto Sans Devanagari', system-ui, -apple-system, sans-serif;
+  --bg-desktop: #eae3d7;
+  --bg-canvas: #f7f3ea;
+  --bg-surface: #fffcf7;
+  --bg-subtle: #ece5d8;
+  --bg-user-bubble: #e4e9f2;
+  --border-user-bubble: #c5d1e3;
+  --border-hairline: #ded4c3;
+  --border-strong: #8e7f70;
+  --ink-primary: #222018;
+  --ink-secondary: #5e5650;
+  --ink-muted: #6d6258;
+  --accent-primary: #243d73;
+  --accent-primary-hover: #1d305c;
+  --accent-soft: #eaf0fc;
+  --state-verified: #1f6845;
+  --state-verified-bg: #e6f1e8;
+  --state-warn: #815313;
+  --state-warn-bg: #f8eedb;
+  --state-danger: #96332c;
+  --state-danger-bg: #f8eae5;
+  --shadow-overlay: 0 12px 32px rgba(34, 32, 24, 0.12);
+  --font-display: 'Source Serif 4', Georgia, 'Nirmala UI', 'Noto Sans Devanagari', serif;
+  --font-ui: 'IBM Plex Sans', 'Segoe UI', 'Nirmala UI', 'Noto Sans Devanagari', 'Noto Sans Tamil', 'Noto Sans Telugu', 'Noto Sans Bengali', 'Noto Sans Gujarati', 'Noto Sans Kannada', 'Noto Sans Malayalam', 'Noto Sans Gurmukhi', 'Noto Sans Oriya', system-ui, -apple-system, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
@@ -35,6 +38,10 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+.font-display {
+  font-family: var(--font-display);
+}
+
 .font-mono-tabular {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
@@ -42,6 +49,10 @@ body {
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+.passbook-rule {
+  border-top: 1px solid var(--border-hairline);
 }
 
 :focus-visible {
@@ -52,7 +63,18 @@ body {
 @keyframes msg-enter {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes stamp-pop {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
   }
   to {
     opacity: 1;
@@ -63,7 +85,7 @@ body {
 @keyframes drawer-in-right {
   from {
     opacity: 0;
-    transform: translateX(20px);
+    transform: translateX(18px);
   }
   to {
     opacity: 1;
@@ -77,12 +99,16 @@ body {
     opacity: 1;
   }
   50% {
-    opacity: 0.45;
+    opacity: 0.48;
   }
 }
 
 .animate-msg-enter {
-  animation: msg-enter 180ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation: msg-enter 160ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.animate-stamp-pop {
+  animation: stamp-pop 180ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 
 .animate-drawer-in {
@@ -103,6 +129,7 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
   .animate-msg-enter,
+  .animate-stamp-pop,
   .animate-drawer-in,
   .animate-pulse-soft {
     animation: none !important;

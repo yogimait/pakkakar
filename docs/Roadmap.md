@@ -23,12 +23,14 @@
 - [x] Saaras STT, Bulbul TTS SHA-1 cache, Mayura translation across 10 Indian languages (od-IN)
 - [x] Eval Suites A/B/C runner + mock report (31/31, 0 false unlocks)
 
-## Phase 3 — Judge demo and hardening (remaining: live key, deploy, real mobile check)
+## Phase 3 — Judge demo and hardening (remaining: deploy, real mobile check)
 - [x] 60-second zero-login demo bar with 4 bundled presets (seeded, no live AI calls)
 - [x] Cold-start step progress UI
 - [x] Mobile camera/mic components (MediaRecorder + capture modal); HTTPS real-device check pending deploy
-- [x] Impeccable detector clean, smoke 15/15, README, Swagger, evals JSON report
-- [x] Restart API with `SARVAM_API_KEY`; targeted live check verified all 7 Sarvam products (105B, Clef inline JPEG, Document AI Parse, Prism verdict + overload, Bulbul TTS 23.5 s WAV, Saaras STT round-trip, Mayura translate) — see [[Testing]]
+- [x] Impeccable detector clean, smoke 19/19, evals 31/31 (mock), README, Swagger, evals JSON report
+- [x] Restart API with `SARVAM_API_KEY`; targeted live check verified all 7 Sarvam products (105B, Clef inline JPEG, Document AI Parse, Prism verdict + overload, Bulbul TTS 23.5 s WAV, Saaras STT round-trip, Mayura translate) and live PDF First-Step (4.4 s, 32.2 s WAV) — see [[Testing]]
+- [x] Sample assets `apps/web/public/samples/sample-chapter.pdf` + `sample-notes.jpg`; [[Deployment]] guide; [[Demo-Script]] + submission checklist
+- [x] UI/UX redesign: Codex `docs/Design-Research.md` + Antigravity Stitch concepts + Passbook Ledger implementation in `apps/web` + `DESIGN.md` + `docs/screenshots/` (Impeccable exit 0, Vitest 9/9, Edge E2E pass)
 - [ ] Observe a live verified unlock with a real handwritten/live camera photo; run full `evals --live` only if credits allow (₹1000 pool, use sparingly; demo presets are free)
 - [ ] Deploy: Render API + PostgreSQL, Vercel web, set `WEB_ORIGIN`/`NEXT_PUBLIC_API_URL`, verify live URL over HTTPS
 

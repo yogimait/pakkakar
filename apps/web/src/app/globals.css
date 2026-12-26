@@ -1,0 +1,114 @@
+@import "tailwindcss";
+
+:root {
+  --bg-desktop: #eae3d5;
+  --bg-canvas: #f8f4ec;
+  --bg-surface: #ffffff;
+  --bg-subtle: #efe9dd;
+  --bg-user-bubble: #e4efe9;
+  --border-hairline: #e2dacb;
+  --border-strong: #c9bfa9;
+  --ink-primary: #181613;
+  --ink-secondary: #575046;
+  --ink-muted: #756c5f;
+  --accent-primary: #155778;
+  --accent-primary-hover: #10445e;
+  --accent-soft: #e6f0f5;
+  --state-verified: #157a4c;
+  --state-verified-bg: #e8f5ee;
+  --state-warn: #9a5b13;
+  --state-warn-bg: #fdf2e2;
+  --state-danger: #b82828;
+  --state-danger-bg: #fdecec;
+  --font-ui: 'Plus Jakarta Sans', 'Segoe UI', 'Nirmala UI', 'Noto Sans', 'Noto Sans Devanagari', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  overflow-x: clip;
+  background-color: var(--bg-desktop);
+  color: var(--ink-primary);
+  font-family: var(--font-ui);
+  -webkit-font-smoothing: antialiased;
+}
+
+.font-mono-tabular {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 2px;
+}
+
+@keyframes msg-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes drawer-in-right {
+  from {
+    opacity: 0;
+    transform: translateX(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes pulse-soft {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+.animate-msg-enter {
+  animation: msg-enter 180ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.animate-drawer-in {
+  animation: drawer-in-right 220ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.animate-pulse-soft {
+  animation: pulse-soft 1.4s ease-in-out infinite;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-msg-enter,
+  .animate-drawer-in,
+  .animate-pulse-soft {
+    animation: none !important;
+  }
+  * {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -1,0 +1,206 @@
+import {
+  ClefResult,
+  DiagnosisResult,
+  FirstStepPlan,
+  GoalCategory,
+  GoalExtraction,
+  OverloadResult,
+  PrismInput,
+  PrismVerdictResult,
+  ProcrastinationType,
+} from './sarvam.types';
+
+export const MOCK_HANDWRITTEN_TEXT =
+  'Handwritten notes: Today I studied the first two pages and wrote three key points. Point 1: define the main idea. Point 2: explain it with one example. Point 3: revise it once before sleeping.';
+
+export const MOCK_PDF_TEXT =
+  'Chapter summary: The chapter explains how small daily habits compound over time. It covers the cue-routine-reward loop, the two-minute rule for starting, and why environment design beats motivation. Key terms: habit loop, micro-start, consistency.';
+
+export function mockDiagnose(turns: string[]): DiagnosisResult {
+  const text = turns.join(' ').toLowerCase();
+  const rules: { type: ProcrastinationType; title: string; behavior: string; keywords: string[] }[] = [
+    {
+      type: 'overwhelm',
+      title: 'Overwhelm',
+      behavior: 'I will slice your goal into a 10-minute checkpoint every day.',
+      keywords: ['overwhelm', 'too much', 'bahut', 'huge', 'big', 'syllabus', 'pressure', "can't start", 'cant start'],
+    },
+    {
+      type: 'distraction_loop',
+      title: 'Distraction Loop',
+      behavior: 'I will run short timed sprints with live-proof check-ins.',
+      keywords: ['phone', 'instagram', 'reels', 'scroll', 'distract', 'youtube', 'notification', 'tv'],
+    },
+    {
+      type: 'perfectionism',
+      title: 'Perfectionism',
+      behavior: 'I will reward rough drafts. Three messy bullet points are enough.',
+      keywords: ['perfect', 'best', 'flawless', 'messy', 'not good enough', 'fear', 'sharma'],
+    },
+    {
+      type: 'blank_page_freeze',
+      title: 'Blank-Page Freeze',
+      behavior: 'I will draft the first micro-step for you every day.',
+      keywords: ['blank', 'empty', 'stuck', 'where to start', 'kahan se', 'confus', "don't know"],
+    },
+  ];
+  const matched = rules.find((rule) => rule.keywords.some((keyword) => text.includes(keyword)));
+  const picked = matched ?? rules[3];
+  return {
+    procrastinationType: picked.type,
+    title: picked.title,
+    summary: `Your answers point to ${picked.title.toLowerCase()}: starting feels heavy until the first step is tiny and clear.`,
+    dailyBehavior: picked.behavior,
+    confidence: matched ? 0.84 : 0.68,
+  };
+}
+
+export function mockExtractGoal(turns: string[]): GoalExtraction {
+  const combined = turns.join(' ').replace(/\s+/g, ' ').trim();
+  const firstSentence = combined.split(/[.!?\n]/).map((part) => part.trim()).find(Boolean) ?? 'Daily goal';
+  const title = firstSentence.length > 72 ? `${firstSentence.slice(0, 69)}...` : firstSentence;
+  const lower = combined.toLowerCase();
+  let category: GoalCategory = 'custom';
+  if (/(read|book|pdf|chapter|page)/.test(lower)) category = 'reading';
+  else if (/(clean|room|desk|tidy|laundry|dish)/.test(lower)) category = 'cleaning';
+  else if (/(gym|workout|run|walk|exercise|fitness|yoga)/.test(lower)) category = 'fitness';
+  else if (/(study|assignment|exam|homework|revise|revision|notes|code|project)/.test(lower)) category = 'study';
+  return {
+    title,
+    category,
+    proofRule: 'A fresh photo or short voice note showing the finished work.',
+  };
+}
+
+export function mockOverloadCheck(text: string, goalTitle: string): OverloadResult {
+  const lower = text.toLowerCase();
+  const genuineKeywords = [
+    'exam', 'fever', 'sick', 'ill', 'bimar', 'hospital', 'travel', 'trip',
+    'wedding', 'shaadi', 'emergency', 'overwhelmed', 'too much', 'pressure',
+    'not able', 'nahi ho paye', 'nahi ho payenge', 'cant', "can't", 'family',
+  ];
+  const avoidanceKeywords = [
+    'lazy', 'bored', 'boring', 'mood', 'baad me', 'later', 'abhi nahi',
+    'not feeling', 'scroll', 'reels', 'instagram', 'game', 'netflix',
+    'tomorrow', 'kal karta', 'kal karunga', 'man nahi',
+  ];
+  const genuine = genuineKeywords.some((keyword) => lower.includes(keyword));
+  const avoidance = avoidanceKeywords.some((keyword) => lower.includes(keyword));
+  const isGenuine = genuine && !avoidance;
+  const numbers = `${text} ${goalTitle}`.match(/(\d+)\s*(page|pages|chapter|chapters|sum|sums|problem|problems)/i);
+  let miniGoal = `Do only the first 10 minutes of "${goalTitle}" today.`;
+  if (numbers) {
+    const count = Number(numbers[1]);
+    const unit = numbers[2].toLowerCase();
+    const unitLabel = unit.startsWith('chapter') ? 'chapters' : unit.startsWith('sum') ? 'sums' : unit.startsWith('problem') ? 'problems' : 'pages';
+    const reduced = count >= 8 ? 2 : Math.max(1, Math.floor(count / 2));
+    miniGoal = `Do only ${reduced} ${unitLabel} of "${goalTitle}" today.`;
+  }
+  return {
+    verdict: isGenuine ? 'genuine_overload' : 'avoidance',
+    score: isGenuine ? 0.82 : 0.2,
+    miniGoal,
+    reason: isGenuine
+      ? 'Real life pressure detected, not avoidance. Shrinking today\'s goal keeps the streak alive.'
+      : 'This reads more like avoidance than overload. A tiny start still counts today.',
+  };
+}
+
+export function mockFirstStep(sourceText: string, goalTitle: string): FirstStepPlan {
+  const clean = sourceText.replace(/\s+/g, ' ').trim();
+  const summary = clean.length > 240 ? `${clean.slice(0, 237)}...` : clean || `Quick start plan for ${goalTitle}.`;
+  const topic = goalTitle || 'this task';
+  const steps = [
+    { title: `Open the material for "${topic}" and read only the first page or slide.`, minutes: 10 },
+    { title: 'Write three rough bullet points in your own words. Messy is fine.', minutes: 10 },
+    { title: 'Say one line out loud explaining the main idea, then mark today done.', minutes: 5 },
+  ];
+  const briefScript = `Here is your quick start for ${topic}. Do not try to finish everything right now. Step one: open the material and read only the first page. Step two: write three rough bullet points in your own words. Step three: explain the main idea in one line. That is enough to break the freeze. Start with step one now.`;
+  return { summary, briefScript, steps };
+}
+
+export function mockFollowupQuestion(ocrText: string): string {
+  if (ocrText.trim().length >= 12) {
+    return 'Explain the second point you wrote in your own words in one line.';
+  }
+  return 'Tell me one concrete thing you finished for this goal, in one line.';
+}
+
+export function mockChatReply(userText: string, hasGoal: boolean): string {
+  const lower = userText.toLowerCase();
+  if (/(hi|hello|hey|namaste|namaskar)\b/.test(lower) && userText.length < 30) {
+    return 'Namaste! Tell me one goal you want to finish today, and what usually stops you from starting.';
+  }
+  if (!hasGoal) {
+    return 'Got it. What usually happens when you sit down to start: blank mind, too much pressure, phone distraction, or wanting it perfect?';
+  }
+  if (/(done|finished|kar liya|ho gaya)/.test(lower)) {
+    return 'Great. Send a fresh photo as proof, or tap the proof button so I can verify and unlock today\'s reward.';
+  }
+  return 'I hear you. Pick the smallest next step: send a fresh proof photo when done, or tell me if today feels too heavy and I will check a smaller goal.';
+}
+
+export function mockClef(): ClefResult {
+  return { relevance: 0.86, authenticity: 0.9, raw: { mock: true } };
+}
+
+export function mockPrismVerdict(input: PrismInput): PrismVerdictResult {
+  const ocrLength = input.extractedText.trim().length;
+  const answer = input.followupAnswer.trim();
+  let score = 30;
+  if (ocrLength >= 8) score += 15;
+  if (answer.length >= 8) score += 25;
+  else if (answer.length >= 3) score += 5;
+  if (input.clef.relevance >= 0.7) score += 15;
+  if (input.clef.authenticity >= 0.7) score += 15;
+  if (input.retakeClef && input.retakeClef.relevance >= 0.7) score += 5;
+  if (input.isRetake) score += 5;
+  score = Math.max(0, Math.min(100, score));
+  return { score, reasoning: 'Mock Prism heuristic score from OCR, answer length, and Clef signals.', raw: { mock: true } };
+}
+
+export function mockTranscribe(): string {
+  return 'Maine aaj do page padhe aur teen notes banaye.';
+}
+
+function synthesizeToneWav(): Buffer {
+  const sampleRate = 16000;
+  const seconds = 2.4;
+  const sampleCount = Math.floor(sampleRate * seconds);
+  const dataSize = sampleCount * 2;
+  const buffer = Buffer.alloc(44 + dataSize);
+  buffer.write('RIFF', 0);
+  buffer.writeUInt32LE(36 + dataSize, 4);
+  buffer.write('WAVE', 8);
+  buffer.write('fmt ', 12);
+  buffer.writeUInt32LE(16, 16);
+  buffer.writeUInt16LE(1, 20);
+  buffer.writeUInt16LE(1, 22);
+  buffer.writeUInt32LE(sampleRate, 24);
+  buffer.writeUInt32LE(sampleRate * 2, 28);
+  buffer.writeUInt16LE(2, 32);
+  buffer.writeUInt16LE(16, 34);
+  buffer.write('data', 36);
+  buffer.writeUInt32LE(dataSize, 40);
+  const notes = [523.25, 659.25, 783.99, 659.25];
+  for (let i = 0; i < sampleCount; i += 1) {
+    const t = i / sampleRate;
+    const noteIndex = Math.min(notes.length - 1, Math.floor(t / 0.6));
+    const local = t - noteIndex * 0.6;
+    const envelope = Math.min(1, local * 12) * Math.max(0, 1 - local / 0.62);
+    const sample = Math.sin(2 * Math.PI * notes[noteIndex] * t) * 0.22 * envelope;
+    buffer.writeInt16LE(Math.round(sample * 32767), 44 + i * 2);
+  }
+  return buffer;
+}
+
+let cachedToneWav: Buffer | null = null;
+
+export function mockToneWav(): Buffer {
+  if (!cachedToneWav) cachedToneWav = synthesizeToneWav();
+  return cachedToneWav;
+}
+
+export function mockDocumentText(mimeType: string): string {
+  return mimeType.includes('pdf') ? MOCK_PDF_TEXT : MOCK_HANDWRITTEN_TEXT;
+}

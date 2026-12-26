@@ -1,0 +1,25 @@
+# Dependencies / builds
+node_modules/
+dist/
+.next/
+out/
+coverage/
+*.tsbuildinfo
+
+# Secrets / local env
+.env
+.env.local
+.env.*.local
+
+# Local services / runtime data
+.pgdata/
+storage/
+tools/data/
+*.log
+herdr-shot.png
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

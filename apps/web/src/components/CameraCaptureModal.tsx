@@ -1,0 +1,172 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
+import { Camera, Upload, X } from 'lucide-react';
+import { blobToBase64, extractBase64FromDataUrl, validateUploadFile } from '@/lib/helpers';
+
+interface CameraCaptureModalProps {
+  open: boolean;
+  onClose: () => void;
+  onCapture: (payload: { imageBase64: string; mimeType: string }) => void;
+}
+
+export function CameraCaptureModal({
+  open,
+  onClose,
+  onCapture,
+}: CameraCaptureModalProps) {
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const fallbackInputRef = useRef<HTMLInputElement | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    let active = true;
+    setError(null);
+    setReady(false);
+
+    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
+      setError('Live camera is unavailable here. Choose a photo file instead.');
+      return;
+    }
+
+    navigator.mediaDevices
+      .getUserMedia({ video: { facingMode: 'environment' }, audio: false })
+      .then((stream) => {
+        if (!active) {
+          stream.getTracks().forEach((t) => t.stop());
+          return;
+        }
+        streamRef.current = stream;
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+          setReady(true);
+        }
+      })
+      .catch(() => {
+        if (!active) return;
+        setError('Camera permission denied or no camera found. Upload a photo file instead.');
+      });
+
+    return () => {
+      active = false;
+      streamRef.current?.getTracks().forEach((t) => t.stop());
+      streamRef.current = null;
+    };
+  }, [open]);
+
+  if (!open) return null;
+
+  const handleCapture = () => {
+    const video = videoRef.current;
+    if (!video || !ready) return;
+    const width = video.videoWidth || 1280;
+    const height = video.videoHeight || 720;
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.drawImage(video, 0, 0, width, height);
+    const dataUrl = canvas.toDataURL('image/jpeg', 0.88);
+    onCapture({
+      imageBase64: extractBase64FromDataUrl(dataUrl),
+      mimeType: 'image/jpeg',
+    });
+    onClose();
+  };
+
+  const handleFallbackFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    const check = validateUploadFile(file);
+    if (!check.ok || check.kind !== 'image') {
+      setError(check.ok ? 'Choose a JPG, PNG, or WebP photo.' : check.error);
+      return;
+    }
+    const imageBase64 = await blobToBase64(file);
+    onCapture({ imageBase64, mimeType: check.mimeType });
+    onClose();
+  };
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Live camera capture"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+    >
+      <input
+        ref={fallbackInputRef}
+        type="file"
+        accept="image/jpeg,image/png,image/webp"
+        onChange={(e) => void handleFallbackFile(e)}
+        className="hidden"
+      />
+      <div className="w-full max-w-[420px] overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] shadow-2xl">
+        <div className="flex items-center justify-between border-b border-[var(--border-hairline)] px-4 py-3">
+          <h2 className="text-[14px] font-semibold text-[var(--ink-primary)]">
+            Live Proof Photo
+          </h2>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close camera modal"
+            className="flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border-hairline)] text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)]"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        <div className="p-4">
+          {error ? (
+            <div className="space-y-3 rounded-xl bg-[var(--bg-canvas)] p-4 text-center">
+              <p className="text-[13px] text-[var(--ink-secondary)]">{error}</p>
+              <button
+                type="button"
+                onClick={() => fallbackInputRef.current?.click()}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-primary)] px-3.5 py-2 text-[13px] font-semibold text-white hover:bg-[var(--accent-primary-hover)]"
+              >
+                <Upload className="h-4 w-4" />
+                <span>Choose photo file</span>
+              </button>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              <div className="overflow-hidden rounded-xl bg-black">
+                <video
+                  ref={videoRef}
+                  autoPlay
+                  playsInline
+                  muted
+                  className="aspect-[4/3] w-full object-cover"
+                />
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => fallbackInputRef.current?.click()}
+                  className="rounded-lg border border-[var(--border-hairline)] px-3 py-2 text-[12.5px] font-medium text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)]"
+                >
+                  Choose file
+                </button>
+                <button
+                  type="button"
+                  disabled={!ready}
+                  onClick={handleCapture}
+                  className="flex items-center gap-1.5 rounded-lg bg-[var(--accent-primary)] px-4 py-2 text-[13px] font-semibold text-white hover:bg-[var(--accent-primary-hover)] disabled:opacity-50"
+                >
+                  <Camera className="h-4 w-4" />
+                  <span>Capture proof</span>
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

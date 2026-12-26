@@ -1,0 +1,348 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
+import { Camera, FileText, Image as ImageIcon, Mic, Paperclip, Send, Square, X } from 'lucide-react';
+import { blobToBase64, formatInr, validateUploadFile } from '@/lib/helpers';
+import type { GoalDto } from '@/lib/types';
+
+interface ChatComposerProps {
+  disabled: boolean;
+  busy: boolean;
+  activeGoals: GoalDto[];
+  selectedGoalId: string | null;
+  onSelectGoal: (goalId: string) => void;
+  onSendText: (text: string) => Promise<void>;
+  onTranscribeAudio: (payload: { audioBase64: string; mimeType: string }) => Promise<string>;
+  onSubmitProofImage: (goalId: string, payload: { imageBase64: string; mimeType: string }) => Promise<void>;
+  onSubmitPdfFirstStep: (payload: { pdfBase64: string; goalTitle?: string }) => Promise<void>;
+  onOpenCamera: () => void;
+}
+
+export function ChatComposer({
+  disabled,
+  busy,
+  activeGoals,
+  selectedGoalId,
+  onSelectGoal,
+  onSendText,
+  onTranscribeAudio,
+  onSubmitProofImage,
+  onSubmitPdfFirstStep,
+  onOpenCamera,
+}: ChatComposerProps) {
+  const [text, setText] = useState('');
+  const [attachOpen, setAttachOpen] = useState(false);
+  const [recording, setRecording] = useState(false);
+  const [recordSeconds, setRecordSeconds] = useState(0);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const imageInputRef = useRef<HTMLInputElement | null>(null);
+  const pdfInputRef = useRef<HTMLInputElement | null>(null);
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const chunksRef = useRef<Blob[]>([]);
+
+  useEffect(() => {
+    if (!recording) {
+      setRecordSeconds(0);
+      return;
+    }
+    const timer = window.setInterval(() => {
+      setRecordSeconds((s) => s + 1);
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [recording]);
+
+  const adjustTextareaHeight = (el: HTMLTextAreaElement | null) => {
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(el.scrollHeight, 96)}px`;
+  };
+
+  const handleSend = async () => {
+    const trimmed = text.trim();
+    if (!trimmed || disabled || busy) return;
+    setNotice(null);
+    setText('');
+    if (textareaRef.current) textareaRef.current.style.height = 'auto';
+    try {
+      await onSendText(trimmed);
+    } catch (err) {
+      setText(trimmed);
+      setNotice(err instanceof Error ? err.message : 'Message failed to send.');
+    }
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      void handleSend();
+    }
+  };
+
+  const handleToggleMic = async () => {
+    if (disabled || busy) return;
+    if (recording) {
+      recorderRef.current?.stop();
+      setRecording(false);
+      return;
+    }
+
+    if (
+      typeof navigator === 'undefined' ||
+      !navigator.mediaDevices?.getUserMedia ||
+      typeof MediaRecorder === 'undefined'
+    ) {
+      setNotice('Voice recording is not supported in this browser. Type your message instead.');
+      return;
+    }
+
+    try {
+      setNotice(null);
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const recorder = new MediaRecorder(stream);
+      chunksRef.current = [];
+      recorder.ondataavailable = (ev) => {
+        if (ev.data.size > 0) chunksRef.current.push(ev.data);
+      };
+      recorder.onstop = async () => {
+        stream.getTracks().forEach((t) => t.stop());
+        const mimeType = recorder.mimeType || 'audio/webm';
+        const blob = new Blob(chunksRef.current, { type: mimeType });
+        if (blob.size === 0) return;
+        try {
+          const audioBase64 = await blobToBase64(blob);
+          const transcript = await onTranscribeAudio({ audioBase64, mimeType });
+          if (transcript) {
+            setText((prev) => (prev.trim() ? `${prev.trim()} ${transcript}` : transcript));
+            window.setTimeout(() => {
+              adjustTextareaHeight(textareaRef.current);
+              textareaRef.current?.focus();
+            }, 0);
+          }
+        } catch (err) {
+          setNotice(err instanceof Error ? err.message : 'Voice transcription failed.');
+        }
+      };
+      recorderRef.current = recorder;
+      recorder.start();
+      setRecording(true);
+    } catch {
+      setNotice('Microphone access was denied or unavailable. Type your message instead.');
+    }
+  };
+
+  const handleFileChange = async (
+    e: React.ChangeEvent<HTMLInputElement>,
+    expected: 'image' | 'pdf'
+  ) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    setAttachOpen(false);
+    if (!file) return;
+
+    const check = validateUploadFile(file);
+    if (!check.ok) {
+      setNotice(check.error);
+      return;
+    }
+
+    if (check.kind !== expected) {
+      setNotice(
+        expected === 'image'
+          ? 'Please select a JPG, PNG, or WebP proof photo.'
+          : 'Please select a PDF document.'
+      );
+      return;
+    }
+
+    setNotice(null);
+    const base64 = await blobToBase64(file);
+
+    if (check.kind === 'pdf') {
+      const cleanName = file.name.replace(/\.pdf$/i, '').replace(/[_-]+/g, ' ').trim();
+      await onSubmitPdfFirstStep({
+        pdfBase64: base64,
+        goalTitle: cleanName || undefined,
+      });
+      return;
+    }
+
+    const targetGoalId = selectedGoalId ?? activeGoals[0]?.id ?? null;
+    if (!targetGoalId) {
+      setNotice('Create or set an active daily goal first before uploading proof.');
+      return;
+    }
+
+    await onSubmitProofImage(targetGoalId, {
+      imageBase64: base64,
+      mimeType: check.mimeType,
+    });
+  };
+
+  return (
+    <footer className="relative border-t border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-2.5">
+      {/* Hidden file inputs */}
+      <input
+        ref={imageInputRef}
+        type="file"
+        accept="image/jpeg,image/png,image/webp"
+        onChange={(e) => void handleFileChange(e, 'image')}
+        className="hidden"
+      />
+      <input
+        ref={pdfInputRef}
+        type="file"
+        accept="application/pdf"
+        onChange={(e) => void handleFileChange(e, 'pdf')}
+        className="hidden"
+      />
+
+      {/* Multi-goal selector */}
+      {activeGoals.length > 1 && (
+        <div className="no-scrollbar mb-2 flex items-center gap-1.5 overflow-x-auto">
+          <span className="shrink-0 text-[11px] font-medium text-[var(--ink-muted)]">
+            Proof for:
+          </span>
+          {activeGoals.map((goal) => {
+            const active = goal.id === (selectedGoalId ?? activeGoals[0]?.id);
+            return (
+              <button
+                key={goal.id}
+                type="button"
+                onClick={() => onSelectGoal(goal.id)}
+                className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[11.5px] font-medium transition-colors ${
+                  active
+                    ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)] text-[var(--accent-primary)]'
+                    : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--ink-secondary)]'
+                }`}
+              >
+                {goal.title} ({formatInr(goal.dailyStakeInr)})
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Validation / mic notice */}
+      {notice && (
+        <div className="mb-2 flex items-center justify-between gap-2 rounded-xl border border-[var(--state-danger)]/30 bg-[var(--state-danger-bg)] px-3 py-1.5 text-[12px] text-[var(--state-danger)]">
+          <span>{notice}</span>
+          <button
+            type="button"
+            onClick={() => setNotice(null)}
+            aria-label="Dismiss notice"
+            className="shrink-0"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
+
+      {/* Voice recording indicator */}
+      {recording && (
+        <div className="mb-2 flex items-center justify-between rounded-xl border border-[var(--state-danger)]/30 bg-[var(--state-danger-bg)] px-3 py-1.5 text-[12px] text-[var(--state-danger)]">
+          <span className="tabular-nums font-medium">
+            Recording voice note ({recordSeconds}s)...
+          </span>
+          <button
+            type="button"
+            onClick={() => void handleToggleMic()}
+            className="font-semibold underline"
+          >
+            Stop &amp; transcribe
+          </button>
+        </div>
+      )}
+
+      {/* Attach popover */}
+      {attachOpen && (
+        <div className="mb-2 grid grid-cols-3 gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-1.5">
+          <button
+            type="button"
+            onClick={() => {
+              setAttachOpen(false);
+              onOpenCamera();
+            }}
+            className="flex flex-col items-center gap-1 rounded-lg bg-[var(--bg-surface)] px-2 py-2 text-[11.5px] font-medium text-[var(--ink-primary)] hover:bg-[var(--accent-soft)]"
+          >
+            <Camera className="h-4 w-4 text-[var(--accent-primary)]" />
+            <span>Camera</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => imageInputRef.current?.click()}
+            className="flex flex-col items-center gap-1 rounded-lg bg-[var(--bg-surface)] px-2 py-2 text-[11.5px] font-medium text-[var(--ink-primary)] hover:bg-[var(--accent-soft)]"
+          >
+            <ImageIcon className="h-4 w-4 text-[var(--state-verified)]" />
+            <span>Proof photo</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => pdfInputRef.current?.click()}
+            className="flex flex-col items-center gap-1 rounded-lg bg-[var(--bg-surface)] px-2 py-2 text-[11.5px] font-medium text-[var(--ink-primary)] hover:bg-[var(--accent-soft)]"
+          >
+            <FileText className="h-4 w-4 text-[var(--state-warn)]" />
+            <span>PDF starter</span>
+          </button>
+        </div>
+      )}
+
+      <div className="flex items-end gap-1.5">
+        <button
+          type="button"
+          disabled={disabled || busy}
+          onClick={() => setAttachOpen((prev) => !prev)}
+          aria-expanded={attachOpen}
+          aria-label="Attach photo or PDF"
+          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border transition-colors disabled:opacity-50 ${
+            attachOpen
+              ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)] text-[var(--accent-primary)]'
+              : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)]'
+          }`}
+        >
+          <Paperclip className="h-4 w-4" />
+        </button>
+
+        <textarea
+          ref={textareaRef}
+          rows={1}
+          value={text}
+          disabled={disabled}
+          onChange={(e) => {
+            setText(e.target.value);
+            adjustTextareaHeight(e.target);
+          }}
+          onKeyDown={handleKeyDown}
+          placeholder="Set a goal, explain an excuse, or ask for help..."
+          aria-label="Message PakkaKar"
+          className="max-h-24 min-h-[40px] flex-1 resize-none rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 text-[14px] leading-snug text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] disabled:opacity-60"
+        />
+
+        <button
+          type="button"
+          disabled={disabled || busy}
+          onClick={() => void handleToggleMic()}
+          aria-label={recording ? 'Stop recording' : 'Record voice note'}
+          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border transition-colors disabled:opacity-50 ${
+            recording
+              ? 'border-[var(--state-danger)] bg-[var(--state-danger-bg)] text-[var(--state-danger)]'
+              : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)]'
+          }`}
+        >
+          {recording ? <Square className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+        </button>
+
+        <button
+          type="button"
+          disabled={disabled || busy || !text.trim()}
+          onClick={() => void handleSend()}
+          aria-label="Send message"
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-primary)] text-white transition-colors hover:bg-[var(--accent-primary-hover)] disabled:opacity-45"
+        >
+          <Send className="h-4 w-4" />
+        </button>
+      </div>
+    </footer>
+  );
+}

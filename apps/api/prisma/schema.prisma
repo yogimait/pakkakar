@@ -1,0 +1,204 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum MessageRole {
+  USER
+  ASSISTANT
+}
+
+enum GoalCategory {
+  READING
+  CLEANING
+  FITNESS
+  STUDY
+  CUSTOM
+}
+
+enum GoalStatus {
+  ACTIVE
+  ARCHIVED
+  COMPLETED
+}
+
+enum EnvelopeStatus {
+  LOCKED
+  UNLOCKED
+  PARTIAL_DOWNSCALE
+  FORFEITED
+  ROLLED_OVER
+}
+
+enum EnvelopeKind {
+  DAILY
+  BUFFER
+}
+
+enum LedgerEntryType {
+  DEPOSIT
+  UNLOCK
+  DOWNSCALE_UNLOCK
+  ROLLOVER
+  FORFEIT
+}
+
+enum ProofFinalStatus {
+  PENDING
+  CLARIFY
+  VERIFIED
+  REJECTED
+}
+
+model Session {
+  id                        String    @id @default(cuid())
+  name                      String?
+  preferredLanguage         String    @default("hi-IN")
+  procrastinationType       String?
+  vaultLockedInr            Int       @default(0)
+  vaultUnlockedInr          Int       @default(0)
+  vaultForfeitedInr         Int       @default(0)
+  currentStreak             Int       @default(0)
+  consecutiveMisses         Int       @default(0)
+  depositInr                Int       @default(200)
+  dailyBudgetInr            Int       @default(20)
+  durationDays              Int       @default(10)
+  onboardingTurns           Int       @default(0)
+  onboardingComplete        Boolean   @default(false)
+  isDemo                    Boolean   @default(false)
+  ledgerHeadHash            String?
+  createdAt                 DateTime  @default(now())
+  updatedAt                 DateTime  @updatedAt
+
+  goals         Goal[]
+  envelopes     DailyEnvelope[]
+  messages      Message[]
+  proofs        ProofSubmission[]
+  ledgerEntries VaultLedgerEntry[]
+  progressCards ProgressCard[]
+}
+
+model Goal {
+  id             String       @id @default(cuid())
+  sessionId      String
+  title          String
+  category       GoalCategory @default(CUSTOM)
+  dailyStakeInr  Int          @default(20)
+  proofRule      String       @default("")
+  status         GoalStatus   @default(ACTIVE)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  session   Session          @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  envelopes DailyEnvelope[]
+  proofs    ProofSubmission[]
+
+  @@index([sessionId])
+}
+
+model DailyEnvelope {
+  id                 String         @id @default(cuid())
+  sessionId          String
+  goalId             String?
+  dateIst            String
+  amountInr          Int
+  status             EnvelopeStatus @default(LOCKED)
+  kind               EnvelopeKind   @default(DAILY)
+  miniGoal           String?
+  downscaleAccepted  Boolean        @default(false)
+  settledAt          DateTime?
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
+
+  session Session           @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  goal    Goal?             @relation(fields: [goalId], references: [id], onDelete: Cascade)
+  proofs  ProofSubmission[]
+  ledger  VaultLedgerEntry[]
+
+  @@unique([goalId, dateIst, kind])
+  @@index([sessionId, dateIst])
+}
+
+model Message {
+  id              String      @id @default(cuid())
+  sessionId       String
+  role            MessageRole
+  text            String      @db.Text
+  audioUrl        String?
+  cardType        String?
+  cardPayloadJson Json?
+  createdAt       DateTime    @default(now())
+
+  session Session @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId, createdAt])
+}
+
+model ProofSubmission {
+  id                String           @id @default(cuid())
+  sessionId         String
+  goalId            String
+  envelopeId        String
+  imageDhash        String
+  retakeDhash       String?
+  extractedText     String?          @db.Text
+  clefScoresJson    Json?
+  followupQuestion  String?
+  followupAnswer    String?          @db.Text
+  retryCount        Int              @default(0)
+  prismVerdictJson  Json?
+  finalStatus       ProofFinalStatus @default(PENDING)
+  confidence        Int?
+  failureReason     String?          @db.Text
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+
+  session    Session       @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  goal       Goal          @relation(fields: [goalId], references: [id], onDelete: Cascade)
+  envelope   DailyEnvelope @relation(fields: [envelopeId], references: [id], onDelete: Cascade)
+  progress   ProgressCard?
+
+  @@index([sessionId, imageDhash])
+  @@index([goalId])
+}
+
+model VaultLedgerEntry {
+  id                String          @id @default(cuid())
+  sessionId         String
+  goalId            String?
+  envelopeId        String?
+  type              LedgerEntryType
+  amountInr         Int
+  lockedAfterInr    Int
+  unlockedAfterInr  Int
+  forfeitedAfterInr Int
+  prevHash          String
+  entryHash         String
+  note              String?
+  createdAt         DateTime        @default(now())
+
+  session  Session        @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  envelope DailyEnvelope? @relation(fields: [envelopeId], references: [id], onDelete: SetNull)
+
+  @@index([sessionId, createdAt])
+}
+
+model ProgressCard {
+  id            String   @id @default(cuid())
+  sessionId     String
+  goalId        String?
+  proofId       String?  @unique
+  title         String
+  extractedText String   @db.Text
+  language      String   @default("en-IN")
+  createdAt     DateTime @default(now())
+
+  session Session          @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  proof   ProofSubmission? @relation(fields: [proofId], references: [id], onDelete: SetNull)
+
+  @@index([sessionId, createdAt])
+}

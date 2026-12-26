@@ -1,0 +1,31 @@
+{
+  "name": "pakkakar",
+  "version": "0.1.0",
+  "private": true,
+  "description": "PakkaKar — chat-first anti-procrastination and micro-stake accountability agent (Sarvam Year-End Hackathon, Track 05).",
+  "workspaces": [
+    "apps/api",
+    "apps/web"
+  ],
+  "scripts": {
+    "dev": "concurrently -n api,web -c blue,green \"npm run dev:api\" \"npm run dev:web\"",
+    "dev:api": "npm run dev --workspace @pakkakar/api",
+    "dev:web": "npm run dev --workspace @pakkakar/web",
+    "build": "npm run build --workspace @pakkakar/api && npm run build --workspace @pakkakar/web",
+    "typecheck": "npm run typecheck --workspace @pakkakar/api && npm run typecheck --workspace @pakkakar/web",
+    "lint": "npm run lint --workspace @pakkakar/api && npm run lint --workspace @pakkakar/web",
+    "test": "npm run test --workspace @pakkakar/api",
+    "db:start": "powershell -NoProfile -ExecutionPolicy Bypass -File tools/local-db.ps1",
+    "db:stop": "powershell -NoProfile -ExecutionPolicy Bypass -File tools/local-db.ps1 -Stop",
+    "db:generate": "node tools/db.mjs generate",
+    "db:deploy": "node tools/db.mjs deploy",
+    "db:migrate": "node tools/db.mjs migrate",
+    "smoke": "node tools/smoke-test.mjs"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.0"
+  },
+  "engines": {
+    "node": ">=20.12"
+  }
+}

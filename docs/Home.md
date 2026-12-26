@@ -1,0 +1,28 @@
+# PakkaKar Docs
+
+PakkaKar is a chat-first anti-procrastination and micro-stake accountability agent for the Sarvam Year-End Hackathon (Track 05: Stop Procrastinating). Users set daily goals by text or voice, lock a simulated deposit (₹100–₹200), get a proactive first-step push, and verify completion through a 5-layer anti-cheat pipeline before unlocking a daily ₹10–₹20 reward.
+
+## Map
+
+- [[Team]] — agent ownership, task loop, reporting protocol, role changes
+- [[Architecture]] — system shape, modules, Sarvam integration, storage, deployment
+- [[API]] — `/api/v1` endpoints, chat card contract, envelope, error codes
+- [[Data-Model]] — Prisma tables, ledger and proof fields, state rules
+- [[Ledger]] — deterministic escrow rules and edge cases
+- [[Proof-Pipeline]] — 5-layer verification, dHash, Cleo/Prism signals, verdict gate
+- [[Sarvam-API]] — verified Sarvam endpoints, model IDs, request/response shapes
+- [[Testing]] — commands, test map, eval suites, verification evidence
+- [[Roadmap]] — planned phases and open work (plans live here, not in other docs)
+
+Other meaningful files: `README.md` (setup + architecture summary), `DESIGN.md` (frontend visual system), `AGENTS.md`, `GEMINI.md`, `docs/initial-Building-and-idea.md` (original spec), `docs/sarvam_year_end_hackathon_complete_guide.md` (hackathon rules).
+
+## Quick start
+
+Local setup lands with the Phase 0 foundation. Commands will be listed here and in `README.md`.
+
+```bash
+npm install
+npm run db:start
+npm run db:deploy
+npm run dev
+```

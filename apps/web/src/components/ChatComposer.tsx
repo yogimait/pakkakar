@@ -2,13 +2,14 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Camera, FileText, Image as ImageIcon, Mic, Paperclip, Send, Square, X } from 'lucide-react';
-import { blobToBase64, formatInr, validateUploadFile } from '@/lib/helpers';
-import type { GoalDto } from '@/lib/types';
+import { blobToBase64, formatInr, validateUploadFile, type FundedGoalOption } from '@/lib/helpers';
 
 interface ChatComposerProps {
   disabled: boolean;
   busy: boolean;
-  activeGoals: GoalDto[];
+  fundedGoals: FundedGoalOption[];
+  hasActiveGoals: boolean;
+  proofBlockedHint: string | null;
   selectedGoalId: string | null;
   onSelectGoal: (goalId: string) => void;
   onSendText: (text: string) => Promise<void>;
@@ -21,7 +22,9 @@ interface ChatComposerProps {
 export function ChatComposer({
   disabled,
   busy,
-  activeGoals,
+  fundedGoals,
+  hasActiveGoals,
+  proofBlockedHint,
   selectedGoalId,
   onSelectGoal,
   onSendText,
@@ -169,9 +172,12 @@ export function ChatComposer({
       return;
     }
 
-    const targetGoalId = selectedGoalId ?? activeGoals[0]?.id ?? null;
+    const targetGoalId =
+      fundedGoals.find((fg) => fg.goal.id === selectedGoalId)?.goal.id ??
+      fundedGoals[0]?.goal.id ??
+      null;
     if (!targetGoalId) {
-      setNotice('Create or set an active daily goal first before uploading proof.');
+      setNotice(proofBlockedHint ?? "Today's envelope is settled. No funded goal left today.");
       return;
     }
 
@@ -180,6 +186,8 @@ export function ChatComposer({
       mimeType: check.mimeType,
     });
   };
+
+  const canUploadProof = fundedGoals.length > 0;
 
   return (
     <footer className="relative border-t border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-2.5">
@@ -199,14 +207,14 @@ export function ChatComposer({
         className="hidden"
       />
 
-      {/* Multi-goal selector */}
-      {activeGoals.length > 1 && (
+      {/* Multi-goal selector (funded today only) */}
+      {fundedGoals.length > 1 && (
         <div className="no-scrollbar mb-2 flex items-center gap-1.5 overflow-x-auto">
           <span className="shrink-0 text-[11px] font-medium text-[var(--ink-muted)]">
             Proof for:
           </span>
-          {activeGoals.map((goal) => {
-            const active = goal.id === (selectedGoalId ?? activeGoals[0]?.id);
+          {fundedGoals.map(({ goal, envelope }) => {
+            const active = goal.id === (selectedGoalId ?? fundedGoals[0]?.goal.id);
             return (
               <button
                 key={goal.id}
@@ -218,11 +226,18 @@ export function ChatComposer({
                     : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--ink-secondary)]'
                 }`}
               >
-                {goal.title} ({formatInr(goal.dailyStakeInr)})
+                {goal.title} ({formatInr(envelope.amountInr)})
               </button>
             );
           })}
         </div>
+      )}
+
+      {/* Clear inline hint when active goals exist but today's envelope is settled */}
+      {hasActiveGoals && !canUploadProof && proofBlockedHint && (
+        <p className="mb-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-1.5 text-[11.5px] text-[var(--ink-secondary)]">
+          {proofBlockedHint}
+        </p>
       )}
 
       {/* Validation / mic notice */}
@@ -258,34 +273,45 @@ export function ChatComposer({
 
       {/* Attach popover */}
       {attachOpen && (
-        <div className="mb-2 grid grid-cols-3 gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-1.5">
-          <button
-            type="button"
-            onClick={() => {
-              setAttachOpen(false);
-              onOpenCamera();
-            }}
-            className="flex flex-col items-center gap-1 rounded-lg bg-[var(--bg-surface)] px-2 py-2 text-[11.5px] font-medium text-[var(--ink-primary)] hover:bg-[var(--accent-soft)]"
-          >
-            <Camera className="h-4 w-4 text-[var(--accent-primary)]" />
-            <span>Camera</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => imageInputRef.current?.click()}
-            className="flex flex-col items-center gap-1 rounded-lg bg-[var(--bg-surface)] px-2 py-2 text-[11.5px] font-medium text-[var(--ink-primary)] hover:bg-[var(--accent-soft)]"
-          >
-            <ImageIcon className="h-4 w-4 text-[var(--state-verified)]" />
-            <span>Proof photo</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => pdfInputRef.current?.click()}
-            className="flex flex-col items-center gap-1 rounded-lg bg-[var(--bg-surface)] px-2 py-2 text-[11.5px] font-medium text-[var(--ink-primary)] hover:bg-[var(--accent-soft)]"
-          >
-            <FileText className="h-4 w-4 text-[var(--state-warn)]" />
-            <span>PDF starter</span>
-          </button>
+        <div className="mb-2 space-y-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-1.5">
+          <div className="grid grid-cols-3 gap-1.5">
+            <button
+              type="button"
+              disabled={!canUploadProof}
+              title={proofBlockedHint ?? 'Take live proof photo'}
+              onClick={() => {
+                setAttachOpen(false);
+                onOpenCamera();
+              }}
+              className="flex flex-col items-center gap-1 rounded-lg bg-[var(--bg-surface)] px-2 py-2 text-[11.5px] font-medium text-[var(--ink-primary)] hover:bg-[var(--accent-soft)] disabled:cursor-not-allowed disabled:opacity-45"
+            >
+              <Camera className="h-4 w-4 text-[var(--accent-primary)]" />
+              <span>Camera</span>
+            </button>
+            <button
+              type="button"
+              disabled={!canUploadProof}
+              title={proofBlockedHint ?? 'Upload proof photo'}
+              onClick={() => imageInputRef.current?.click()}
+              className="flex flex-col items-center gap-1 rounded-lg bg-[var(--bg-surface)] px-2 py-2 text-[11.5px] font-medium text-[var(--ink-primary)] hover:bg-[var(--accent-soft)] disabled:cursor-not-allowed disabled:opacity-45"
+            >
+              <ImageIcon className="h-4 w-4 text-[var(--state-verified)]" />
+              <span>Proof photo</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => pdfInputRef.current?.click()}
+              className="flex flex-col items-center gap-1 rounded-lg bg-[var(--bg-surface)] px-2 py-2 text-[11.5px] font-medium text-[var(--ink-primary)] hover:bg-[var(--accent-soft)]"
+            >
+              <FileText className="h-4 w-4 text-[var(--state-warn)]" />
+              <span>PDF starter</span>
+            </button>
+          </div>
+          {!canUploadProof && proofBlockedHint && (
+            <p className="px-1.5 pb-0.5 text-[11px] text-[var(--ink-secondary)]">
+              {proofBlockedHint}
+            </p>
+          )}
         </div>
       )}
 

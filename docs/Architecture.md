@@ -102,8 +102,15 @@ Adapted from `D:\Projects\chat-image-pipeline` (see DevVault `Chat-Image-Pipelin
 
 - No auth, user accounts, or per-user rate limiting; sessions are anonymous capabilities.
 - Duplicate detection is per session, not global.
-- Retry cap is tracked per proof submission (`retryCount < 1`), not across all submissions for the goal in a day.
+- Retry cap is one retake per proof submission and one retake per envelope per day; a rejected proof leaves its envelope locked until settlement.
+- Buffer envelopes accumulate rollover money but there is no redemption path yet (bonus-day spending is a planned feature).
 - Storage is local disk; no object storage yet.
 - Live Sarvam paths (Clef images, Document AI parse, Prism Gate, TTS/STT/translate) are implemented per docs but unverified until `SARVAM_API_KEY` is provided.
+
+## Concurrency and settlement hardening (from T04 review)
+
+- Per-session Postgres advisory lock (`pg_advisory_xact_lock(hashtext(sessionId))`) serializes ledger writers before their first read; envelope claims use conditional `updateMany where status = LOCKED` so one envelope settles once; duplicate retake slots are claimed atomically and released if an upstream failure leaves no final verdict.
+- Proof status transitions are guarded (`PENDING`/`CLARIFY` expected state) inside the same transaction that unlocks the envelope and creates the progress card.
+- Plan window: daily envelopes exist only for `durationDays` business dates from the first envelope date; zero-share envelopes are never created; settlement materializes skipped days inside the window, forfeits due envelopes in date order, recomputes trailing consecutive misses, isolates per-session failures, and counts streak once per business day (not per goal).
 
 Related: [[API]], [[Data-Model]], [[Ledger]], [[Proof-Pipeline]], [[Sarvam-API]], [[Testing]]

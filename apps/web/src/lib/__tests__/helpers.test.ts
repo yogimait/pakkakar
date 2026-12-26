@@ -4,11 +4,13 @@ import {
   applyTranslations,
   collectTranslatableStrings,
   extractBase64FromDataUrl,
+  getFundedGoals,
+  istDateKey,
   translationCacheKey,
   validateUploadFile,
 } from '../helpers';
 import { detectBrowserLanguage } from '../languages';
-import type { ChatMessage } from '../types';
+import type { ChatMessage, EnvelopeDto, GoalDto } from '../types';
 
 describe('API envelope and media helpers', () => {
   it('unwraps success envelope', () => {
@@ -103,5 +105,34 @@ describe('File validation and translation helpers', () => {
     const translated = applyTranslations(msg, 'hi-IN', cache);
     expect(translated.text).toBe('नमस्ते');
     expect((translated.cardPayload as { title: string }).title).toBe('अधिक भार पैटर्न');
+  });
+});
+
+describe('Funded goal selection and IST cutoff', () => {
+  it('applies 3:00 AM IST business-day cutoff', () => {
+    const before3am = new Date('2026-12-27T02:30:00+05:30');
+    const after3am = new Date('2026-12-27T03:05:00+05:30');
+    expect(istDateKey(before3am)).toBe('2026-12-26');
+    expect(istDateKey(after3am)).toBe('2026-12-27');
+  });
+
+  it('filters to active goals with today locked daily amountInr > 0 envelopes', () => {
+    const now = new Date('2026-12-27T12:00:00+05:30');
+    const today = istDateKey(now);
+    const goals: GoalDto[] = [
+      { id: 'g1', sessionId: 's1', title: 'Settled', category: 'reading', dailyStakeInr: 20, proofRule: '', status: 'active', createdAt: today },
+      { id: 'g2', sessionId: 's1', title: 'Funded', category: 'study', dailyStakeInr: 10, proofRule: '', status: 'active', createdAt: today },
+      { id: 'g3', sessionId: 's1', title: 'Unfunded', category: 'custom', dailyStakeInr: 0, proofRule: '', status: 'active', createdAt: today },
+      { id: 'g4', sessionId: 's1', title: 'Archived', category: 'custom', dailyStakeInr: 10, proofRule: '', status: 'archived', createdAt: today },
+    ];
+    const envelopes: EnvelopeDto[] = [
+      { id: 'e1', goalId: 'g1', dateIst: today, amountInr: 20, status: 'unlocked', kind: 'daily', miniGoal: null, downscaleAccepted: false },
+      { id: 'e2', goalId: 'g2', dateIst: today, amountInr: 10, status: 'locked', kind: 'daily', miniGoal: null, downscaleAccepted: false },
+      { id: 'e3', goalId: 'g2', dateIst: today, amountInr: 10, status: 'locked', kind: 'buffer', miniGoal: null, downscaleAccepted: false },
+      { id: 'e4', goalId: 'g3', dateIst: today, amountInr: 0, status: 'locked', kind: 'daily', miniGoal: null, downscaleAccepted: false },
+      { id: 'e5', goalId: 'g4', dateIst: today, amountInr: 10, status: 'locked', kind: 'daily', miniGoal: null, downscaleAccepted: false },
+    ];
+    const funded = getFundedGoals(goals, envelopes, now);
+    expect(funded.map((f) => f.goal.id)).toEqual(['g2']);
   });
 });

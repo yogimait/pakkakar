@@ -12,6 +12,7 @@ import { api, ApiError } from '@/lib/api';
 import {
   COLD_START_STEPS,
   collectTranslatableStrings,
+  getFundedGoals,
   translationCacheKey,
   type ColdStartKind,
 } from '@/lib/helpers';
@@ -87,6 +88,19 @@ export function PakkaKarApp() {
     [goals]
   );
 
+  const fundedGoals = useMemo(
+    () => getFundedGoals(goals, vault?.envelopes ?? []),
+    [goals, vault?.envelopes]
+  );
+
+  const proofBlockedHint = useMemo(() => {
+    if (fundedGoals.length > 0) return null;
+    if (activeGoals.length > 0) {
+      return "Today's envelope is settled. No funded goal left today.";
+    }
+    return 'Set an active daily goal first to submit proof.';
+  }, [activeGoals.length, fundedGoals.length]);
+
   const envelopesById = useMemo(() => {
     const map = new Map<string, EnvelopeDto>();
     for (const env of vault?.envelopes ?? []) {
@@ -96,14 +110,14 @@ export function PakkaKarApp() {
   }, [vault?.envelopes]);
 
   useEffect(() => {
-    if (activeGoals.length === 0) {
+    if (fundedGoals.length === 0) {
       setSelectedGoalId(null);
       return;
     }
-    if (!selectedGoalId || !activeGoals.some((g) => g.id === selectedGoalId)) {
-      setSelectedGoalId(activeGoals[0].id);
+    if (!selectedGoalId || !fundedGoals.some((fg) => fg.goal.id === selectedGoalId)) {
+      setSelectedGoalId(fundedGoals[0].goal.id);
     }
-  }, [activeGoals, selectedGoalId]);
+  }, [fundedGoals, selectedGoalId]);
 
   // Mark proof_request cards as resolved whenever a later verification_result (or follow-up retake) exists for the same submissionId
   const resolvedProofMessageIds = useMemo(() => {
@@ -373,6 +387,10 @@ export function PakkaKarApp() {
     payload: { imageBase64: string; mimeType: string }
   ) => {
     if (!session) return;
+    if (!fundedGoals.some((fg) => fg.goal.id === goalId)) {
+      setActionError(proofBlockedHint ?? "Today's envelope is settled. No funded goal left today.");
+      return;
+    }
     setActionError(null);
     try {
       const res = await withColdStart('proof', () => api.submitProof(goalId, payload));
@@ -566,9 +584,12 @@ export function PakkaKarApp() {
   };
 
   const handleOpenComposerCamera = () => {
-    const targetGoalId = selectedGoalId ?? activeGoals[0]?.id ?? null;
+    const targetGoalId =
+      fundedGoals.find((fg) => fg.goal.id === selectedGoalId)?.goal.id ??
+      fundedGoals[0]?.goal.id ??
+      null;
     if (!targetGoalId) {
-      setActionError('Set an active daily goal in chat or Vault before capturing proof.');
+      setActionError(proofBlockedHint ?? "Today's envelope is settled. No funded goal left today.");
       return;
     }
     setCameraTarget({ mode: 'new_proof', goalId: targetGoalId });
@@ -674,7 +695,9 @@ export function PakkaKarApp() {
         <ChatComposer
           disabled={!session || bootLoading}
           busy={sendingChat || pendingProgress !== null}
-          activeGoals={activeGoals}
+          fundedGoals={fundedGoals}
+          hasActiveGoals={activeGoals.length > 0}
+          proofBlockedHint={proofBlockedHint}
           selectedGoalId={selectedGoalId}
           onSelectGoal={setSelectedGoalId}
           onSendText={handleSendText}

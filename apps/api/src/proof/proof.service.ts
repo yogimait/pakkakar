@@ -13,7 +13,7 @@ import {
   verdictFromScore,
 } from '../vault/ledger.logic';
 import { ChatService } from '../chat/chat.service';
-import { computeDhash, decodeBase64Payload, toJpegDataUri } from './dhash';
+import { computeDhash, decodeBase64Payload, toJpeg } from './dhash';
 
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
 
@@ -74,6 +74,13 @@ export class ProofService {
     return proof;
   }
 
+  /** Accepted downscale changes the task under verification to the persisted mini-goal. */
+  private taskFor(proof: Pick<ProofWithRelations, 'goal' | 'envelope'>): string {
+    return proof.envelope.downscaleAccepted && proof.envelope.miniGoal
+      ? proof.envelope.miniGoal
+      : proof.goal.title;
+  }
+
   private async knownHashes(sessionId: string): Promise<string[]> {
     const proofs = await this.prisma.proofSubmission.findMany({
       where: { sessionId },
@@ -120,18 +127,21 @@ export class ProofService {
   async submitProof(goalId: string, dto: { imageBase64: string; mimeType?: string }) {
     const buffer = this.decodeImage(dto.imageBase64);
     let dhash: string;
+    let jpegBuffer: Buffer;
     let jpegDataUri: string;
     try {
       dhash = await computeDhash(buffer);
-      jpegDataUri = await toJpegDataUri(buffer);
+      jpegBuffer = await toJpeg(buffer);
+      jpegDataUri = `data:image/jpeg;base64,${jpegBuffer.toString('base64')}`;
     } catch {
       throw new AppException('VALIDATION_FAILED', 'Image could not be read. Send a JPEG, PNG, or WebP photo.');
     }
     const target = await this.vault.getTodayLockedEnvelope(goalId);
     if (!target) {
-      throw new AppException('INVALID_STATE', 'Today\'s envelope for this goal is already settled.');
+      throw new AppException('INVALID_STATE', 'Today\'s envelope for this goal is already settled or has no funds.');
     }
     const { envelope, goalTitle, proofRule, session } = target;
+    const effectiveTask = envelope.downscaleAccepted && envelope.miniGoal ? envelope.miniGoal : goalTitle;
 
     const hashes = await this.knownHashes(session.id);
     if (isDuplicateDhash(dhash, hashes)) {
@@ -151,11 +161,12 @@ export class ProofService {
 
     const language = session.preferredLanguage || 'hi-IN';
     const [clef, parsed] = await Promise.all([
-      this.sarvam.clefCheck(jpegDataUri, `${goalTitle}. Proof rule: ${proofRule}`, 'proof'),
-      this.sarvam.documentParse(buffer, dto.mimeType?.trim() || 'image/jpeg', language),
+      this.sarvam.clefCheck(jpegDataUri, `${effectiveTask}. Proof rule: ${proofRule}`, 'proof'),
+      // Document AI receives normalized JPEG bytes (never WebP) with a matching filename extension.
+      this.sarvam.documentParse(jpegBuffer, 'image/jpeg', language),
     ]);
     const extractedText = (parsed.text ?? '').trim();
-    const question = await this.sarvam.generateFollowup(extractedText, goalTitle);
+    const question = await this.sarvam.generateFollowup(extractedText, effectiveTask);
 
     const proof = await this.prisma.proofSubmission.create({
       data: {
@@ -191,13 +202,13 @@ export class ProofService {
     reasoning: string,
     answer: string,
     isRetake: boolean,
-    retakeClef?: ClefResult,
+    retakeClef: ClefResult | undefined,
+    expectedStatus: 'PENDING' | 'CLARIFY',
   ) {
     const alreadyHasCard = await this.prisma.progressCard.findUnique({ where: { proofId: proof.id } });
     const { session, unlockedInr, rolledOverInr } = await this.prisma.$transaction(async (tx) => {
-      const result = await this.vault.unlockForVerifiedProof(tx, proof.sessionId, proof.envelopeId);
-      await tx.proofSubmission.update({
-        where: { id: proof.id },
+      const claim = await tx.proofSubmission.updateMany({
+        where: { id: proof.id, finalStatus: expectedStatus },
         data: {
           finalStatus: 'VERIFIED',
           confidence: score,
@@ -205,6 +216,10 @@ export class ProofService {
           failureReason: null,
         },
       });
+      if (claim.count !== 1) {
+        throw new AppException('INVALID_STATE', 'This proof was already processed.');
+      }
+      const result = await this.vault.unlockForVerifiedProof(tx, proof.sessionId, proof.envelopeId);
       if (!alreadyHasCard) {
         const cardText = (proof.extractedText ?? '').trim() || answer.trim() || 'Verified proof';
         await tx.progressCard.create({
@@ -212,7 +227,7 @@ export class ProofService {
             sessionId: proof.sessionId,
             goalId: proof.goalId,
             proofId: proof.id,
-            title: `${proof.goal.title} — ${istDateKey()}`,
+            title: `${this.taskFor(proof)} — ${istDateKey()}`,
             extractedText: cardText.slice(0, 4000),
             language: proof.session.preferredLanguage,
           },
@@ -337,8 +352,9 @@ export class ProofService {
     }
 
     const clef = readClef(proof.clefScoresJson);
+    const task = this.taskFor(proof);
     const verdictResult = await this.sarvam.prismVerdict({
-      goalTitle: proof.goal.title,
+      goalTitle: task,
       proofRule: proof.goal.proofRule,
       extractedText: proof.extractedText ?? '',
       followupQuestion: proof.followupQuestion ?? '',
@@ -349,31 +365,40 @@ export class ProofService {
     });
     const score = verdictResult.score;
     const verdict = verdictFromScore(score);
-    await this.prisma.proofSubmission.update({
-      where: { id: proof.id },
+    const claimed = await this.prisma.proofSubmission.updateMany({
+      where: { id: proof.id, finalStatus: 'PENDING' },
       data: {
         followupAnswer: answer,
         confidence: score,
         prismVerdictJson: { score, reasoning: verdictResult.reasoning },
       },
     });
+    if (claimed.count !== 1) {
+      throw new AppException('INVALID_STATE', 'This proof is already being processed.');
+    }
 
     if (verdict === 'verified') {
-      const result = await this.finalizeVerified(proof, score, verdictResult.reasoning, answer, false);
+      const result = await this.finalizeVerified(proof, score, verdictResult.reasoning, answer, false, undefined, 'PENDING');
       return { messages: [result.message], session: result.session };
     }
 
     if (verdict === 'clarify') {
-      const retryUsed =
-        proof.retryCount >= 1 ||
-        (await this.prisma.proofSubmission.count({
-          where: { envelopeId: proof.envelopeId, retryCount: { gte: 1 }, id: { not: proof.id } },
-        })) > 0;
-      if (!retryUsed) {
-        await this.prisma.proofSubmission.update({
-          where: { id: proof.id },
+      const otherRetry = await this.prisma.proofSubmission.count({
+        where: {
+          envelopeId: proof.envelopeId,
+          id: { not: proof.id },
+          OR: [{ finalStatus: 'CLARIFY' }, { retryCount: { gte: 1 } }],
+        },
+      });
+      const retryAvailable = proof.retryCount < 1 && otherRetry === 0;
+      if (retryAvailable) {
+        const clarified = await this.prisma.proofSubmission.updateMany({
+          where: { id: proof.id, finalStatus: 'PENDING' },
           data: { finalStatus: 'CLARIFY' },
         });
+        if (clarified.count !== 1) {
+          throw new AppException('INVALID_STATE', 'This proof was already processed.');
+        }
         const resultMessage = await this.chat.addAssistantMessage(proof.sessionId, {
           text: 'Almost there. Prism needs one more live check before unlocking.',
           cardType: 'verification_result',
@@ -415,10 +440,13 @@ export class ProofService {
           session: await this.vault.getSession(proof.sessionId),
         };
       }
-      await this.prisma.proofSubmission.update({
-        where: { id: proof.id },
+      const rejected = await this.prisma.proofSubmission.updateMany({
+        where: { id: proof.id, finalStatus: 'PENDING' },
         data: { finalStatus: 'REJECTED', failureReason: 'Borderline confidence with no retries left.' },
       });
+      if (rejected.count !== 1) {
+        throw new AppException('INVALID_STATE', 'This proof was already processed.');
+      }
       const message = await this.rejectedMessage(
         proof,
         score,
@@ -429,10 +457,13 @@ export class ProofService {
       return { messages: [message], session: await this.vault.getSession(proof.sessionId) };
     }
 
-    await this.prisma.proofSubmission.update({
-      where: { id: proof.id },
+    const rejected = await this.prisma.proofSubmission.updateMany({
+      where: { id: proof.id, finalStatus: 'PENDING' },
       data: { finalStatus: 'REJECTED', failureReason: verdictResult.reasoning },
     });
+    if (rejected.count !== 1) {
+      throw new AppException('INVALID_STATE', 'This proof was already processed.');
+    }
     const message = await this.rejectedMessage(
       proof,
       score,
@@ -454,86 +485,164 @@ export class ProofService {
     if (proof.envelope.status !== 'LOCKED') {
       throw new AppException('INVALID_STATE', 'Today\'s envelope is already settled.');
     }
+    const otherRetake = await this.prisma.proofSubmission.count({
+      where: { envelopeId: proof.envelopeId, id: { not: proof.id }, retryCount: { gte: 1 } },
+    });
+    if (otherRetake > 0) {
+      throw new AppException('INVALID_STATE', 'A retake was already used for today\'s envelope.');
+    }
     const buffer = this.decodeImage(dto.imageBase64);
     let dhash: string;
     let jpegDataUri: string;
     try {
       dhash = await computeDhash(buffer);
-      jpegDataUri = await toJpegDataUri(buffer);
+      const jpeg = await toJpeg(buffer);
+      jpegDataUri = `data:image/jpeg;base64,${jpeg.toString('base64')}`;
     } catch {
       throw new AppException('VALIDATION_FAILED', 'Image could not be read. Send a JPEG, PNG, or WebP photo.');
     }
-    const hashes = await this.knownHashes(proof.sessionId);
-    if (isDuplicateDhash(dhash, hashes)) {
-      await this.prisma.proofSubmission.update({
-        where: { id: proof.id },
+    // Claim the single envelope retry slot and proof retry counter in one transaction.
+    await this.prisma.$transaction(async (tx) => {
+      const envelopeClaim = await tx.dailyEnvelope.updateMany({
+        where: { id: proof.envelopeId, retakeClaimedByProofId: null },
+        data: { retakeClaimedByProofId: proof.id },
+      });
+      if (envelopeClaim.count !== 1) {
+        throw new AppException('INVALID_STATE', 'A retake was already used for today\'s envelope.');
+      }
+      const claim = await tx.proofSubmission.updateMany({
+        where: { id: proof.id, finalStatus: 'CLARIFY', retryCount: 0 },
+        data: { retryCount: 1 },
+      });
+      if (claim.count !== 1) {
+        throw new AppException('INVALID_STATE', 'Retake is not available for this proof.');
+      }
+    });
+    let settled = false;
+    try {
+      const hashes = await this.knownHashes(proof.sessionId);
+      if (isDuplicateDhash(dhash, hashes)) {
+        const duplicate = await this.prisma.proofSubmission.updateMany({
+          where: { id: proof.id, finalStatus: 'CLARIFY', retryCount: 1 },
+          data: {
+            retakeDhash: dhash,
+            finalStatus: 'REJECTED',
+            confidence: 0,
+            failureReason: 'Retake photo was a duplicate or reused image.',
+          },
+        });
+        if (duplicate.count !== 1) {
+          throw new AppException('INVALID_STATE', 'This proof was already processed.');
+        }
+        settled = true;
+        const message = await this.rejectedMessage(
+          proof,
+          0,
+          'Retake photo was a duplicate or reused image.',
+          'Duplicate retake rejected',
+          { dhashPassed: false },
+        );
+        return { messages: [message], session: await this.vault.getSession(proof.sessionId) };
+      }
+
+      const task = this.taskFor(proof);
+      const clef = await this.sarvam.clefCheck(
+        jpegDataUri,
+        `${task}. Proof rule: ${proof.goal.proofRule}. Retake liveness: fresh live photo with two fingers visible.`,
+        'retake',
+      );
+      if (clef.relevance < 0.7 || clef.authenticity < 0.7) {
+        const lowScore = Math.round(Math.min(clef.relevance, clef.authenticity) * 100);
+        const rejected = await this.prisma.proofSubmission.updateMany({
+          where: { id: proof.id, finalStatus: 'CLARIFY', retryCount: 1 },
+          data: {
+            retakeDhash: dhash,
+            finalStatus: 'REJECTED',
+            confidence: lowScore,
+            prismVerdictJson: { score: lowScore, reasoning: 'Retake visual liveness check failed.' },
+            failureReason: 'Retake visual check failed.',
+          },
+        });
+        if (rejected.count !== 1) {
+          throw new AppException('INVALID_STATE', 'This proof was already processed.');
+        }
+        settled = true;
+        const message = await this.rejectedMessage(
+          proof,
+          lowScore,
+          'The fresh retake photo did not pass the visual liveness check.',
+          'Retake rejected',
+          { clef },
+        );
+        return { messages: [message], session: await this.vault.getSession(proof.sessionId) };
+      }
+
+      const previousClef = readClef(proof.clefScoresJson);
+      const verdictResult = await this.sarvam.prismVerdict({
+        goalTitle: task,
+        proofRule: proof.goal.proofRule,
+        extractedText: proof.extractedText ?? '',
+        followupQuestion: proof.followupQuestion ?? '',
+        followupAnswer: proof.followupAnswer ?? '',
+        clef: previousClef,
+        retakeClef: clef,
+        isRetake: true,
+        retakeCount: 1,
+      });
+      const score = verdictResult.score;
+      await this.prisma.proofSubmission.updateMany({
+        where: { id: proof.id, finalStatus: 'CLARIFY', retryCount: 1 },
         data: {
           retakeDhash: dhash,
-          retryCount: 1,
-          finalStatus: 'REJECTED',
-          confidence: 0,
-          failureReason: 'Retake photo was a duplicate or reused image.',
+          confidence: score,
+          prismVerdictJson: { score, reasoning: verdictResult.reasoning },
         },
       });
+      if (finalRetakeVerdict(score) === 'verified') {
+        const result = await this.finalizeVerified(
+          proof,
+          score,
+          verdictResult.reasoning,
+          proof.followupAnswer ?? '',
+          true,
+          clef,
+          'CLARIFY',
+        );
+        settled = true;
+        return { messages: [result.message], session: result.session };
+      }
+      const rejected = await this.prisma.proofSubmission.updateMany({
+        where: { id: proof.id, finalStatus: 'CLARIFY', retryCount: 1 },
+        data: { finalStatus: 'REJECTED', failureReason: verdictResult.reasoning },
+      });
+      if (rejected.count !== 1) {
+        throw new AppException('INVALID_STATE', 'This proof was already processed.');
+      }
+      settled = true;
       const message = await this.rejectedMessage(
         proof,
-        0,
-        'Retake photo was a duplicate or reused image.',
-        'Duplicate retake rejected',
-        { dhashPassed: false },
+        score,
+        'The live retake did not clear Prism\'s confidence gate (85%).',
+        'Retake rejected',
+        { clef },
       );
       return { messages: [message], session: await this.vault.getSession(proof.sessionId) };
+    } finally {
+      if (!settled) {
+        // Release the retry slot if an upstream failure prevented a final verdict.
+        await this.prisma
+          .$transaction(async (tx) => {
+            await tx.proofSubmission.updateMany({
+              where: { id: proof.id, finalStatus: 'CLARIFY', retryCount: 1 },
+              data: { retryCount: 0 },
+            });
+            await tx.dailyEnvelope.updateMany({
+              where: { id: proof.envelopeId, retakeClaimedByProofId: proof.id },
+              data: { retakeClaimedByProofId: null },
+            });
+          })
+          .catch(() => undefined);
+      }
     }
-
-    const clef = await this.sarvam.clefCheck(
-      jpegDataUri,
-      `${proof.goal.title}. Proof rule: ${proof.goal.proofRule}. Retake liveness: fresh live photo with two fingers visible.`,
-      'retake',
-    );
-    const previousClef = readClef(proof.clefScoresJson);
-    const verdictResult = await this.sarvam.prismVerdict({
-      goalTitle: proof.goal.title,
-      proofRule: proof.goal.proofRule,
-      extractedText: proof.extractedText ?? '',
-      followupQuestion: proof.followupQuestion ?? '',
-      followupAnswer: proof.followupAnswer ?? '',
-      clef: previousClef,
-      retakeClef: clef,
-      isRetake: true,
-      retakeCount: 1,
-    });
-    const score = verdictResult.score;
-    await this.prisma.proofSubmission.update({
-      where: { id: proof.id },
-      data: {
-        retakeDhash: dhash,
-        retryCount: 1,
-        confidence: score,
-        prismVerdictJson: { score, reasoning: verdictResult.reasoning },
-      },
-    });
-    if (finalRetakeVerdict(score) === 'verified') {
-      const result = await this.finalizeVerified(
-        proof,
-        score,
-        verdictResult.reasoning,
-        proof.followupAnswer ?? '',
-        true,
-        clef,
-      );
-      return { messages: [result.message], session: result.session };
-    }
-    await this.prisma.proofSubmission.update({
-      where: { id: proof.id },
-      data: { finalStatus: 'REJECTED', failureReason: verdictResult.reasoning },
-    });
-    const message = await this.rejectedMessage(
-      proof,
-      score,
-      'The live retake did not clear Prism\'s confidence gate (85%).',
-      'Retake rejected',
-      { clef },
-    );
-    return { messages: [message], session: await this.vault.getSession(proof.sessionId) };
   }
 }

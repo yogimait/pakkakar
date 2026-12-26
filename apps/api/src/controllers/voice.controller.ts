@@ -24,7 +24,10 @@ export class VoiceController {
     if (buffer.length > MAX_AUDIO_BYTES) {
       throw new AppException('VALIDATION_FAILED', 'Audio is too large. Keep clips under 30 seconds.');
     }
-    const language = dto.language && isSupportedLanguage(dto.language) ? dto.language : 'unknown';
+    if (dto.language !== undefined && !isSupportedLanguage(dto.language)) {
+      throw new AppException('VALIDATION_FAILED', 'language is not one of the supported languages.');
+    }
+    const language = dto.language ?? 'unknown';
     const result = await this.sarvam.transcribe(buffer, dto.mimeType?.trim() || 'audio/webm', language);
     return { transcript: result.transcript };
   }

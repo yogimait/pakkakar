@@ -2,7 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { AppException } from '../common/errors/app.exception';
 import { toSessionDto } from '../common/mappers';
 import { PrismaService } from '../common/prisma.service';
-import { decodeBase64Payload } from '../proof/dhash';
+import { decodeBase64Payload, toJpeg } from '../proof/dhash';
 import { SarvamService } from '../sarvam/sarvam.service';
 import { isSupportedLanguage } from '../sarvam/sarvam.types';
 import { ChatService } from '../chat/chat.service';
@@ -33,7 +33,10 @@ export class FirstStepService {
   ) {
     const session = await this.prisma.session.findUnique({ where: { id: sessionId } });
     if (!session) throw new AppException('SESSION_NOT_FOUND');
-    const language = input.language && isSupportedLanguage(input.language) ? input.language : session.preferredLanguage;
+    const language = input.language === undefined ? session.preferredLanguage : input.language;
+    if (!isSupportedLanguage(language)) {
+      throw new AppException('VALIDATION_FAILED', 'language is not one of the supported languages.');
+    }
 
     let sourceText: string;
     if (input.pdfBase64?.trim()) {
@@ -41,8 +44,21 @@ export class FirstStepService {
       if (!buffer.length) throw new AppException('VALIDATION_FAILED', 'Uploaded file is empty.');
       if (buffer.length > MAX_FILE_BYTES) throw new AppException('VALIDATION_FAILED', 'File is too large. Keep it under 15 MB.');
       const mimeType = input.mimeType?.trim() || 'application/pdf';
-      const parsed = await this.sarvam.documentParse(buffer, mimeType, language);
-      sourceText = parsed.text;
+      const isPdf = mimeType.toLowerCase().includes('pdf');
+      let parseBuffer = buffer;
+      let parseMime = isPdf ? mimeType : 'image/jpeg';
+      if (!isPdf) {
+        try {
+          parseBuffer = await toJpeg(buffer);
+        } catch {
+          throw new AppException('VALIDATION_FAILED', 'Uploaded file could not be read as a PDF or image.');
+        }
+      }
+      const parsed = await this.sarvam.documentParse(parseBuffer, parseMime, language);
+      sourceText = (parsed.text ?? '').trim();
+      if (!sourceText) {
+        throw new AppException('VALIDATION_FAILED', 'Document AI could not read text from this file. Try a clearer photo or PDF.');
+      }
     } else if (input.text?.trim()) {
       sourceText = input.text.trim();
     } else {

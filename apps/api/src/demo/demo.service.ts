@@ -158,7 +158,7 @@ export class DemoService {
         proofRule: 'A fresh photo of handwritten notes covering the chapter.',
         diagnosisType: 'perfectionism',
       });
-      const envelopeId = basics.envelope.id;
+      const envelopeId = basics.envelope?.id ?? ''; if (!envelopeId) throw new AppException('INVALID_STATE', 'Demo envelope missing.');
       const question = 'Explain the second point you wrote in your own words in one line.';
       const answer = 'The second point says mitochondria makes ATP, which is the energy currency of the cell.';
       const score = 92;
@@ -243,12 +243,14 @@ export class DemoService {
         proofRule: 'A fresh photo of the cleaned desk.',
         diagnosisType: 'distraction_loop',
       });
+      const envelopeId = basics.envelope?.id ?? '';
+      if (!envelopeId) throw new AppException('INVALID_STATE', 'Demo envelope missing.');
       const dhash = createHash('sha1').update('pakkakar-demo-recycled').digest('hex').slice(0, 16);
       const proof = await this.prisma.proofSubmission.create({
         data: {
           sessionId,
           goalId: basics.goal.id,
-          envelopeId: basics.envelope.id,
+          envelopeId,
           imageDhash: dhash,
           extractedText: '',
           clefScoresJson: { relevance: 0.18, authenticity: 0.24 },
@@ -266,7 +268,7 @@ export class DemoService {
           cardPayload: {
             submissionId: proof.id,
             goalId: basics.goal.id,
-            envelopeId: basics.envelope.id,
+            envelopeId,
             verdict: 'rejected',
             confidence: 12,
             title: 'Recycled photo rejected',

@@ -110,6 +110,7 @@ model DailyEnvelope {
   kind               EnvelopeKind   @default(DAILY)
   miniGoal           String?
   downscaleAccepted  Boolean        @default(false)
+  retakeClaimedByProofId String?
   settledAt          DateTime?
   createdAt          DateTime       @default(now())
   updatedAt          DateTime       @updatedAt

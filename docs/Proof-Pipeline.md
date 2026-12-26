@@ -41,6 +41,16 @@ flowchart TD
 - On verified: one transaction settles the envelope via `VaultService.unlockForVerifiedProof`, marks proof `VERIFIED`, creates a `ProgressCard` (extracted text or answer, title `goal — dateIst`), then emits the `verification_result` card with unlocked/rolled-over amounts and per-step evidence.
 - Verified or rejected attempts never delete the envelope; rejected leaves it `LOCKED` (forfeits at settlement if the day ends).
 
+## Hardening details
+
+- **Retake liveness gate:** `POST /proofs/:id/retake` claims the single retry slot in one transaction on `DailyEnvelope.retakeClaimedByProofId` + proof `retryCount`, rejects when Clef `relevance < 0.7` or `authenticity < 0.7` (deterministic reject), passes both retake Clef scores into live Prism as `retakeClefRelevance` / `retakeClefAuthenticity` with a liveness-specific question, and releases the slot if an upstream failure leaves no final verdict.
+- **Accepted downscale task:** if the envelope has `downscaleAccepted = true`, Clef, follow-up generation, Prism verification and retake all use the persisted `miniGoal` as the task instead of the original full goal. A new overload message cannot overwrite an accepted offer.
+- **State guards:** follow-up verification claims `PENDING` conditionally; retake verification claims `CLARIFY`; envelope unlock claims `LOCKED`; all happen inside the same transaction as progress card creation. Replayed or concurrent requests get `409 INVALID_STATE`.
+- **OCR normalization:** proof images are converted to JPEG buffers for Document AI (never raw WebP), first-step images are normalized too, and audio uploads get audio-appropriate filename extensions. Live Document AI results are read in `reading_order`; empty live output stays empty (proof falls back to a generic follow-up question, first-step returns `400 VALIDATION_FAILED` instead of using mock fixture text).
+- **Document AI time budget:** job creation is not retried (avoids duplicate jobs on ambiguous timeout); status/results polling shares one 75-second deadline.
+- **Translation/TTS:** translation only skips when explicit source equals target; missing upstream `translated_text` is a 503 error; TTS accepts the full 2,500-character limit.
+- **Onboarding race guard:** turn increments and completion use conditional `updateMany` on the previous turn count; concurrent onboarding messages get `409 INVALID_STATE`.
+
 ## Mock provider behaviour (no API key)
 
 - L1 is always real (sharp dHash). L2 returns constant `{relevance: 0.86, authenticity: 0.9}`. L3 returns fixed sample handwritten/PDF text. L4 returns a template question; STT returns a fixed transcript. L5 heuristic: `30 + 15 (OCR >= 8 chars) + 25 (answer >= 8 chars, else 5 for >= 3) + 15 (relevance >= 0.7) + 15 (authenticity >= 0.7) + 5 (retake)` capped at 100. Typical: good answer 100 verified; 3-7 char answer 80 clarify; retake 85 verified. This is deterministic test logic, not AI judgement.

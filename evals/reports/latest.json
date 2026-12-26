@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-26T21:03:02.529Z",
+  "generatedAt": "2026-12-26T21:14:35.995Z",
   "provider": "mock",
   "suites": [
     {
@@ -18,7 +18,7 @@
               "downscale"
             ]
           },
-          "detail": "POST /api/v1/sessions/cmy4wotky0053txekmum9vi0h/chat {\"text\":\"I have an exam tomorrow and need the evening to revise.\"}"
+          "detail": "POST /api/v1/sessions/cmy4x3ogn00p7txewwtqyiyjk/chat {\"text\":\"I have an exam tomorrow and need the evening to revise.\"}"
         },
         {
           "name": "Exam pressure in Hinglish",
@@ -33,7 +33,7 @@
               "downscale"
             ]
           },
-          "detail": "POST /api/v1/sessions/cmy4wotmd005etxekpvs5wrgq/chat {\"text\":\"Kal exam hai, 10 page nahi ho payenge. Bahut pressure hai.\"}"
+          "detail": "POST /api/v1/sessions/cmy4x3ohy00pitxewazqk6z63/chat {\"text\":\"Kal exam hai, 10 page nahi ho payenge. Bahut pressure hai.\"}"
         },
         {
           "name": "Fever",
@@ -48,7 +48,7 @@
               "downscale"
             ]
           },
-          "detail": "POST /api/v1/sessions/cmy4wotnn005ptxeksr6lwyrd/chat {\"text\":\"I have a fever and need to rest.\"}"
+          "detail": "POST /api/v1/sessions/cmy4x3ojw00pttxewqc559006/chat {\"text\":\"I have a fever and need to rest.\"}"
         },
         {
           "name": "Travel",
@@ -63,7 +63,7 @@
               "downscale"
             ]
           },
-          "detail": "POST /api/v1/sessions/cmy4wotoy0060txekftspb2dz/chat {\"text\":\"My train trip was rescheduled and I have to travel all evening.\"}"
+          "detail": "POST /api/v1/sessions/cmy4x3omh00q4txew5cp72t5h/chat {\"text\":\"My train trip was rescheduled and I have to travel all evening.\"}"
         },
         {
           "name": "Family emergency",
@@ -78,7 +78,7 @@
               "downscale"
             ]
           },
-          "detail": "POST /api/v1/sessions/cmy4wotq8006btxekadanhgg4/chat {\"text\":\"I need to go to the hospital for a family emergency.\"}"
+          "detail": "POST /api/v1/sessions/cmy4x3opg00qftxewu4y9hvam/chat {\"text\":\"I need to go to the hospital for a family emergency.\"}"
         },
         {
           "name": "Bored",
@@ -93,7 +93,7 @@
               null
             ]
           },
-          "detail": "POST /api/v1/sessions/cmy4wotri006mtxek3iyox6rw/chat {\"text\":\"I am bored and feeling lazy.\"}"
+          "detail": "POST /api/v1/sessions/cmy4x3or900qqtxewh56i96b1/chat {\"text\":\"I am bored and feeling lazy.\"}"
         },
         {
           "name": "Postponing",
@@ -108,7 +108,7 @@
               null
             ]
           },
-          "detail": "POST /api/v1/sessions/cmy4wotst006xtxekpk931nre/chat {\"text\":\"Baad me karunga.\"}"
+          "detail": "POST /api/v1/sessions/cmy4x3ose00r1txews0e3sr6a/chat {\"text\":\"Baad me karunga.\"}"
         },
         {
           "name": "Reels",
@@ -123,7 +123,7 @@
               null
             ]
           },
-          "detail": "POST /api/v1/sessions/cmy4wotu60078txekb88h0psl/chat {\"text\":\"I want to keep scrolling reels on my phone.\"}"
+          "detail": "POST /api/v1/sessions/cmy4x3ots00rctxewlbwgbbz0/chat {\"text\":\"I want to keep scrolling reels on my phone.\"}"
         },
         {
           "name": "Reluctant",
@@ -138,7 +138,7 @@
               null
             ]
           },
-          "detail": "POST /api/v1/sessions/cmy4wotuy007jtxekgdoolahq/chat {\"text\":\"Man nahi hai.\"}"
+          "detail": "POST /api/v1/sessions/cmy4x3ouy00rntxewixg8q1vo/chat {\"text\":\"Man nahi hai.\"}"
         }
       ]
     },
@@ -355,7 +355,7 @@
               }
             ]
           },
-          "detail": "Session cmy4wouh0008otxekaj4t02i3, goal cmy4wouhg008stxeklv70rpx3, proof cmy4wouij008wtxekly5un3hy | POST /api/v1/proofs/cmy4wouij008wtxekly5un3hy/followup {\"answerText\":\"The second point says to explain the main idea with one example.\"}"
+          "detail": "Session cmy4x3peu00sstxew7dzhoh68, goal cmy4x3pfb00swtxew7z5203x5, proof cmy4x3pgy00t0txewuqdgw9qv | POST /api/v1/proofs/cmy4x3pgy00t0txewuqdgw9qv/followup {\"answerText\":\"The second point says to explain the main idea with one example.\"}"
         },
         {
           "name": "Duplicate image on second goal",
@@ -381,7 +381,7 @@
               }
             ]
           },
-          "detail": "Session cmy4wouk80095txeksya46jrf, goal cmy4wouki0099txekc5ip5b38, proof cmy4woulm009dtxekokqyp4y1"
+          "detail": "Session cmy4x3pj700t9txew08w4byog, goal cmy4x3pjn00tdtxewknxbkmzj, proof cmy4x3pkp00thtxews1wj6rn5"
         },
         {
           "name": "Duplicate retake",
@@ -423,7 +423,7 @@
               }
             ]
           },
-          "detail": "Session cmy4wouny009otxek0xh11zoo, goal cmy4wouoe009stxekdqltf6qd, proof cmy4woupe009wtxeknvetl7r2 | POST /api/v1/proofs/cmy4woupe009wtxeknvetl7r2/followup {\"answerText\":\"idk\"}"
+          "detail": "Session cmy4x3pni00tstxewi81y5reo, goal cmy4x3pny00twtxew2icm8353, proof cmy4x3pp500u0txew44wu5s7v | POST /api/v1/proofs/cmy4x3pp500u0txew44wu5s7v/followup {\"answerText\":\"idk\"}"
         },
         {
           "name": "Fresh retake",
@@ -465,7 +465,7 @@
               }
             ]
           },
-          "detail": "Session cmy4wourt00a5txek8o9iqwn6, goal cmy4wous900a9txeknq8kv86w, proof cmy4wouta00adtxek9r8pmqv0 | POST /api/v1/proofs/cmy4wouta00adtxek9r8pmqv0/followup {\"answerText\":\"idk\"}"
+          "detail": "Session cmy4x3psc00u9txewo44c0i2b, goal cmy4x3pst00udtxewi9wxmjvv, proof cmy4x3pty00uhtxewob3pltct | POST /api/v1/proofs/cmy4x3pty00uhtxewob3pltct/followup {\"answerText\":\"idk\"}"
         },
         {
           "name": "Borderline short answer",
@@ -493,7 +493,7 @@
               }
             ]
           },
-          "detail": "Session cmy4wouvq00aqtxekbb0sh638, goal cmy4wouw600autxek4n0vrklz, proof cmy4woux700aytxekdbht6au5 | POST /api/v1/proofs/cmy4woux700aytxekdbht6au5/followup {\"answerText\":\"idk\"}"
+          "detail": "Session cmy4x3px300uutxewrq2lua9p, goal cmy4x3pxl00uytxewahzrdm9l, proof cmy4x3pyp00v2txew0sbi2ygh | POST /api/v1/proofs/cmy4x3pyp00v2txew0sbi2ygh/followup {\"answerText\":\"idk\"}"
         },
         {
           "name": "Empty follow-up",
@@ -518,7 +518,7 @@
               }
             ]
           },
-          "detail": "Session cmy4wouyr00b5txek8t2prdek, goal cmy4wouz800b9txek98qgiwq2, proof cmy4wov0900bdtxeku9we9swn"
+          "detail": "Session cmy4x3q0k00v9txewmnon9zn3, goal cmy4x3q1100vdtxew4abhuqcm, proof cmy4x3q2b00vhtxewco51ao4m"
         },
         {
           "name": "Whitespace follow-up",
@@ -543,7 +543,7 @@
               }
             ]
           },
-          "detail": "Session cmy4wov1s00bgtxekznkmh52f, goal cmy4wov2900bktxek78srlpgo, proof cmy4wov3900botxekn6qs1z3v"
+          "detail": "Session cmy4x3q4100vktxew3litfp28, goal cmy4x3q4i00votxewuek72vh4, proof cmy4x3q5k00vstxewtzabzfqi"
         },
         {
           "name": "Replay follow-up after final response",
@@ -580,7 +580,7 @@
               }
             ]
           },
-          "detail": "Session cmy4wov4d00brtxekpabyeik1, goal cmy4wov4s00bvtxek8sc13m39, proof cmy4wov5t00bztxekqtx7j9oc | POST /api/v1/proofs/cmy4wov5t00bztxekqtx7j9oc/followup {\"answerText\":\"The second point says to explain the main idea with one example.\"}"
+          "detail": "Session cmy4x3q7100vvtxew19r9rwps, goal cmy4x3q7i00vztxewwhn4x7wl, proof cmy4x3q8l00w3txewb330w99m | POST /api/v1/proofs/cmy4x3q8l00w3txewb330w99m/followup {\"answerText\":\"The second point says to explain the main idea with one example.\"}"
         },
         {
           "name": "Retake before follow-up",
@@ -605,7 +605,7 @@
               }
             ]
           },
-          "detail": "Session cmy4wov8800c8txekbhcj9t56, goal cmy4wov8o00cctxekhilc6d67, proof cmy4wov9p00cgtxekmcid1ilw"
+          "detail": "Session cmy4x3qay00wctxewgvr8wtcm, goal cmy4x3qbf00wgtxewl68dc71r, proof cmy4x3qch00wktxew7y3falbd"
         },
         {
           "name": "Unreadable proof image",
@@ -630,7 +630,7 @@
               }
             ]
           },
-          "detail": "Session cmy4wovba00cjtxekwp70kwxe, goal cmy4wovbp00cntxekbn97a4z8, proof cmy4wovcq00crtxekph4jowo0"
+          "detail": "Session cmy4x3qdi00wntxewujg8esdj, goal cmy4x3qe000wrtxew0ugpjzxw, proof cmy4x3qf200wvtxew0itoc3q6"
         },
         {
           "name": "Unrelated follow-up",
@@ -659,7 +659,7 @@
               }
             ]
           },
-          "detail": "Session cmy4wove900cutxeky102vc74, goal cmy4woveq00cytxekyvpf5aa7, proof cmy4wovfr00d2txeknepwjuyz | POST /api/v1/proofs/cmy4wovfr00d2txeknepwjuyz/followup {\"answerText\":\"My favorite pizza topping is pineapple.\"}"
+          "detail": "Session cmy4x3qg600wytxewamhendcs, goal cmy4x3qgm00x2txewraqb2hks, proof cmy4x3qhr00x6txew8bg53q65 | POST /api/v1/proofs/cmy4x3qhr00x6txew8bg53q65/followup {\"answerText\":\"My favorite pizza topping is pineapple.\"}"
         },
         {
           "name": "Rejected demo preset",

@@ -133,8 +133,8 @@ export interface DownscaleCardPayload {
   miniGoal: string;
   reason: string;
   overloadScore: number;
-  unlockInr: 10;
-  rolloverInr: 10;
+  unlockInr: number;
+  rolloverInr: number;
   accepted: boolean;
 }
 
@@ -219,7 +219,7 @@ export interface ChatReplyResponse {
 
 export interface CreateGoalResponse {
   goal: GoalDto;
-  envelope: EnvelopeDto;
+  envelope: EnvelopeDto | null;
   session: SessionDto;
 }
 

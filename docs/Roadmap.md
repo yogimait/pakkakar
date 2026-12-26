@@ -1,39 +1,43 @@
 # Roadmap (planned work lives here)
 
-## Phase 0 — Foundation
-- [ ] Monorepo scaffold (NestJS API + Next.js web), shared contract docs, local Postgres helper
-- [ ] Project `AGENTS.md`, `GEMINI.md`, docs vault, DevVault hub note, GitHub public repo
-- [ ] Codex config fix (model, trust) and role templates
-- [ ] Sarvam API contract research (`docs/Sarvam-API.md`) by Codex
-- [ ] Backend skeleton: envelope, health, Prisma schema, SarvamModule mock/live seams
-- [ ] Frontend foundation: design tokens, app shell, typed API client, mock-backed chat UI
+## Phase 0 — Foundation (done)
+- [x] Monorepo scaffold (NestJS API + Next.js web), shared contract docs, local Postgres helper on :5435
+- [x] Project `AGENTS.md`, `GEMINI.md`, docs vault, DevVault hub note, GitHub public repo (`yogimait/pakkakar`)
+- [x] Codex config fix (`gpt-6.2-sol` medium, project trust, relaunched with `--no-daemon`); Antigravity model kept (Gemini Hydrogen XHigh)
+- [x] Sarvam API contract research (`docs/Sarvam-API.md`) by Codex
+- [x] Backend skeleton: envelope, health, Swagger, Prisma schema + migration, SarvamService mock/live seam
+- [x] Frontend foundation: design tokens (`DESIGN.md`), app shell, typed API client, chat UI, Impeccable clean
 
-## Phase 1 — Core vertical slices
-- [ ] Conversational goal setup + 3–4 turn diagnosis + `diagnosis` card
-- [ ] Simulated ₹200 vault, daily envelopes, hash-chained ledger, pure ledger tests
-- [ ] Proof pipeline: dHash duplicate reject, Cleo/Clef, Document AI, follow-up, Prism gate
-- [ ] Verification card UI, vault bar unlock animation
-- [ ] End-to-end flow: goal → valid proof → Prism ≥ 85 → +₹20 unlock
+## Phase 1 — Core vertical slices (done)
+- [x] Conversational 3-turn goal setup + diagnosis + `diagnosis` card
+- [x] Simulated ₹200 vault, daily envelopes, hash-chained ledger, pure ledger tests
+- [x] Proof pipeline: dHash duplicate reject, Clef, Document AI, follow-up, Prism gate
+- [x] Verification card UI, vault bar unlock animation
+- [x] End-to-end flow: goal -> valid proof -> Prism >= 85 -> +₹20 unlock
 
-## Phase 2 — X-factors, voice, languages
-- [ ] First-Step Agent: PDF → micro-steps + cached Bulbul audio brief
-- [ ] Smart Downscale: Prism overload vs avoidance, accept mini-goal, ₹10 unlock + ₹10 rollover
-- [ ] Borderline retry cap (1 per goal per day), 2-day miss recalibration
-- [ ] Progress Vault + searchable journal
-- [ ] Saaras STT, Bulbul TTS cache, Mayura translation across 10 Indian languages
-- [ ] Eval Suites A (Overload vs Avoidance), B (10-language smoke), C (anti-cheat)
+## Phase 2 — X-factors, voice, languages (done in code + mock evals; live verification pending key)
+- [x] First-Step Agent: PDF/photo/text -> micro-steps + cached Bulbul audio brief (live path implemented, mock tone verified)
+- [x] Smart Downscale: Prism overload vs avoidance, accept mini-goal, ₹10 unlock + ₹10 rollover to buffer envelope
+- [x] Borderline retry cap (1 per proof submission), 2-day miss recalibration card + endpoint
+- [x] Progress Vault + searchable journal
+- [x] Saaras STT, Bulbul TTS SHA-1 cache, Mayura translation across 10 Indian languages (od-IN)
+- [x] Eval Suites A/B/C runner + mock report (31/31, 0 false unlocks)
 
-## Phase 3 — Judge demo and hardening
-- [ ] 60-second zero-login demo bar with 4 bundled scenarios and sample assets
-- [ ] Cold-start step progress UI
-- [ ] Mobile/PWA camera + mic over HTTPS
-- [ ] Impeccable detector clean, smoke harness pass
-- [ ] Deploy: API + Postgres + web, live URL
-- [ ] README, Swagger, evals JSON report
+## Phase 3 — Judge demo and hardening (remaining: live key, deploy, real mobile check)
+- [x] 60-second zero-login demo bar with 4 bundled presets (seeded, no live AI calls)
+- [x] Cold-start step progress UI
+- [x] Mobile camera/mic components (MediaRecorder + capture modal); HTTPS real-device check pending deploy
+- [x] Impeccable detector clean, smoke 15/15, README, Swagger, evals JSON report
+- [ ] Restart API with `SARVAM_API_KEY`, run live smoke/evals, fix live Sarvam mismatches (Clef inline JPEG, Document AI async latency, Prism calibration, TTS/STT/Mayura)
+- [ ] Deploy: Render API + PostgreSQL, Vercel web, set `WEB_ORIGIN`/`NEXT_PUBLIC_API_URL`, verify live URL over HTTPS
 
-## Phase 4 — Submission package
-- [ ] Demo script/video, final README, leaderboard/submission artifacts
+## Phase 4 — Submission package (user + lead)
+- [ ] Demo video, final README with live URL + eval numbers, product feedback form, leaderboard updates (`Shipped`), Discord final form
+- [ ] Confirm project name (currently PakkaKar / repo `pakkakar`)
 
 ## Blockers
-- `SARVAM_API_KEY` needed in `.env` for live Sarvam smoke and evals (mock works without it).
-- Deployment accounts/tokens for Render/Vercel/Supabase/Neon to be confirmed.
+- `SARVAM_API_KEY` expected in `D:\Projects\No-Procastinate\.env` (line `SARVAM_API_KEY="..."`). Without it API stays on deterministic mock provider.
+- Render/Vercel/Supabase deployment accounts/tokens to be confirmed.
+
+## Known limits (see Architecture)
+- Anonymous sessions, per-session duplicate detection, retry cap per proof submission, local disk audio cache.

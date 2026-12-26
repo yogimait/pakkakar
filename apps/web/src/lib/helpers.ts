@@ -2,7 +2,9 @@ import type {
   ChatMessage,
   DiagnosisCardPayload,
   DownscaleCardPayload,
+  EnvelopeDto,
   FirstStepCardPayload,
+  GoalDto,
   LanguageCode,
   ProcrastinationType,
   ProofRequestCardPayload,
@@ -67,6 +69,44 @@ export function formatDateIst(iso: string): string {
     month: 'short',
     timeZone: 'Asia/Kolkata',
   }).format(date);
+}
+
+/** Matches backend 03:00 AM IST business-day cutoff. */
+export function istDateKey(at: Date = new Date()): string {
+  const shifted = new Date(at.getTime() + (330 - 180) * 60_000);
+  return shifted.toISOString().slice(0, 10);
+}
+
+export interface FundedGoalOption {
+  goal: GoalDto;
+  envelope: EnvelopeDto;
+}
+
+export function getFundedGoals(
+  goals: readonly GoalDto[],
+  envelopes: readonly EnvelopeDto[],
+  at: Date = new Date()
+): FundedGoalOption[] {
+  const today = istDateKey(at);
+  const todayLockedByGoal = new Map<string, EnvelopeDto>();
+  for (const env of envelopes) {
+    if (
+      env.kind === 'daily' &&
+      env.status === 'locked' &&
+      env.amountInr > 0 &&
+      env.dateIst === today &&
+      env.goalId
+    ) {
+      todayLockedByGoal.set(env.goalId, env);
+    }
+  }
+  const funded: FundedGoalOption[] = [];
+  for (const goal of goals) {
+    if (goal.status !== 'active') continue;
+    const envelope = todayLockedByGoal.get(goal.id);
+    if (envelope) funded.push({ goal, envelope });
+  }
+  return funded;
 }
 
 export function formatProcrastinationType(type: ProcrastinationType | null | undefined): string {

@@ -7,6 +7,9 @@ import {
 const deposit = ['deposit'];
 const locked = [200, 0, 0];
 const unlocked = [180, 20, 0];
+const invalid = { status: 400, code: 'VALIDATION_FAILED' };
+const conflict = { status: 409, code: 'INVALID_STATE' };
+const overloadMessage = 'Kal exam hai, 10 page nahi ho payenge. Bahut pressure hai.';
 const presetKeys = ['fake_recycled_rejected', 'genuine_excuse_downscale', 'pdf_first_step', 'valid_handwritten_unlock'];
 let passed = 0;
 let failed = 0;
@@ -72,7 +75,7 @@ if (provider) {
 
   await check('downscale unlocks ₹10, rolls over ₹10 and creates progress', async () => {
     const { session, goal, envelope } = await goalSession('downscale');
-    const response = await chat(session.id, 'Kal exam hai, 10 page nahi ho payenge. Bahut pressure hai.');
+    const response = await chat(session.id, overloadMessage);
     const offer = card(response.replies, 'downscale');
     assert.equal(offer.goalId, goal.id);
     assert.equal(offer.envelopeId, envelope.id);
@@ -93,7 +96,20 @@ if (provider) {
     assert.ok((await progress(session.id)).cards.some(({ goalId }) => goalId === goal.id));
   });
 
-  await check('fresh proof unlocks ₹20 and is searchable. Reuse leaves vault unchanged', async () => {
+  await check('a ₹10 downscale offer shows ₹10 unlock and zero rollover', async () => {
+    const { session, goal, envelope } = await goalSession('split downscale');
+    await createGoal(session.id, 'Review a different chapter');
+    const state = await vault(session.id, locked, deposit);
+    assert.equal(state.envelopes.find(({ id }) => id === envelope.id)?.amountInr, 10);
+    const { replies } = await chat(session.id, overloadMessage);
+    const offer = card(replies, 'downscale');
+    assert.equal(offer.goalId, goal.id);
+    assert.equal(offer.envelopeId, envelope.id);
+    assert.deepEqual([offer.unlockInr, offer.rolloverInr], [10, 0]);
+    await vault(session.id, locked, deposit);
+  });
+
+  await check('fresh proof unlocks ₹20 and leaves the second goal unfunded', async () => {
     const { session, goal, envelope } = await goalSession('proof');
     const image = await proofImage(21, 'png');
     const proof = await submit(goal.id, image);
@@ -109,10 +125,30 @@ if (provider) {
     assert.deepEqual((await progress(session.id, 'irrelevant-search-86a2')).cards, []);
 
     const second = await createGoal(session.id, 'Summarize the next section');
+    assert.equal(second.envelope, null);
+    await api(`/goals/${second.goal.id}/proofs`, image, conflict);
+    const after = await vault(session.id, unlocked, ['deposit', 'unlock']);
+    assert.ok(after.goals.some(({ id }) => id === second.goal.id));
+    assert.ok(after.envelopes.every(({ goalId }) => goalId !== second.goal.id));
+    envelopeStatus(after, envelope.id, 'unlocked');
+  });
+
+  await check('duplicate proof is rejected on a second funded goal', async () => {
+    const { session, goal, envelope } = await goalSession('duplicate');
+    const second = await createGoal(session.id, 'Summarize the next section');
+    assert.equal(second.envelope?.amountInr, 10);
+    const before = await vault(session.id, locked, deposit);
+    envelopeStatus(before, envelope.id, 'locked');
+    envelopeStatus(before, second.envelope.id, 'locked');
+    const image = await proofImage(22);
+    const first = await submit(goal.id, image);
+    card(first.messages, 'proof_request', 'followup');
     const reused = await submit(second.goal.id, image);
     duplicate(reused.messages);
-    assert.deepEqual(balances(reused.session), unlocked);
-    envelopeStatus(await vault(session.id, unlocked, ['deposit', 'unlock']), second.envelope.id, 'locked');
+    assert.deepEqual(balances(reused.session), locked);
+    const after = await vault(session.id, locked, deposit);
+    envelopeStatus(after, envelope.id, 'locked');
+    envelopeStatus(after, second.envelope.id, 'locked');
   });
 
   if (provider === 'mock') {
@@ -140,6 +176,28 @@ if (provider) {
         }
       });
     }
+
+    await check('one retake per envelope, while reserved and after use', async () => {
+      const { session, goal, envelope } = await goalSession('retake cap');
+      const original = await proofImage(41);
+      const first = await submit(goal.id, original);
+      const { submissionId } = card(first.messages, 'proof_request', 'followup');
+      const clarified = await followup(submissionId, 'idk');
+      card(clarified.messages, 'proof_request', 'retake');
+
+      for (const seed of [42, 43]) {
+        const another = await submit(goal.id, await proofImage(seed));
+        const pending = card(another.messages, 'proof_request', 'followup');
+        const answer = await followup(pending.submissionId, 'idk');
+        assert.equal(card(answer.messages, 'verification_result').verdict, 'rejected');
+        assert.ok(answer.messages.every(({ cardType }) => cardType !== 'proof_request'));
+        if (seed === 42) {
+          const consumed = await retake(submissionId, original);
+          duplicate(consumed.messages);
+        }
+      }
+      envelopeStatus(await vault(session.id, locked, deposit), envelope.id, 'locked');
+    });
   } else {
     console.log('SKIP mock-specific retake fixtures on live provider');
   }
@@ -187,6 +245,18 @@ if (provider) {
     await vault(session.id, locked, deposit);
   });
 
+  await check('first-step accepts a PNG and serves WAV audio', async () => {
+    const session = await createSession('Smoke first-step image');
+    const png = await proofImage(51, 'png');
+    const { messages } = await api(`${sessionPath(session.id)}/first-step`, {
+      pdfBase64: png.imageBase64, mimeType: png.mimeType, goalTitle: 'Review notebook notes',
+    });
+    const plan = card(messages, 'first_step');
+    assert.ok(plan.steps.length && plan.briefScript.trim());
+    await wav(plan.audioUrl);
+    await vault(session.id, locked, deposit);
+  });
+
   await check('speech, transcription and two translations', async () => {
     const session = await createSession('Smoke voice');
     const speech = await api('/voice/speak', { text: 'पहला पन्ना खोलिए।', language: 'hi-IN' });
@@ -204,11 +274,17 @@ if (provider) {
     await vault(session.id, locked, deposit);
   });
 
-  await check('404 and 400 error envelopes', async () => {
+  await check('404 and 400 error envelopes, including invalid languages', async () => {
     const session = await createSession('Smoke validation');
     await api(sessionPath(absentId), undefined, { status: 404, code: 'SESSION_NOT_FOUND' });
     await api('/demo/presets/missing-preset', {}, { status: 404 });
-    await api(`${sessionPath(session.id)}/chat`, { text: '' }, { status: 400, code: 'VALIDATION_FAILED' });
+    await api(`${sessionPath(session.id)}/chat`, { text: '' }, invalid);
+    for (const preferredLanguage of ['', 'xx-IN']) {
+      await api('/sessions', { preferredLanguage }, invalid);
+    }
+    await api(`${sessionPath(session.id)}/voice/transcribe`, {
+      audioBase64: Buffer.from('mock microphone bytes').toString('base64'), mimeType: 'audio/wav', language: 'xx-IN',
+    }, invalid);
     await vault(session.id, locked, deposit);
   });
 }

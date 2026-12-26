@@ -81,7 +81,8 @@ interface FirstStepCardPayload {
 interface DownscaleCardPayload {
   goalId: string; envelopeId: string; originalGoal: string; miniGoal: string;
   reason: string; overloadScore: number; // 0..1
-  unlockInr: 10; rolloverInr: 10; accepted: boolean;
+  unlockInr: number; rolloverInr: number; // standard ₹20 envelope: 10 / 10; computed as min(10, envelope.amountInr) and remainder
+  accepted: boolean;
 }
 
 interface ProofRequestCardPayload {
@@ -115,7 +116,7 @@ interface RecalibrateCardPayload {
 | GET | `/api/v1/sessions/:id` | - | `SessionDto` |
 | GET | `/api/v1/sessions/:id/state` | - | `{ session, goals, messages }` |
 | POST | `/api/v1/sessions/:id/chat` | `{ text }` | `{ userMessage: ChatMessage, replies: ChatMessage[], session: SessionDto }` |
-| POST | `/api/v1/sessions/:id/goals` | `{ title, category?, proofRule? }` | `{ goal, envelope, session }` |
+| POST | `/api/v1/sessions/:id/goals` | `{ title, category?, proofRule? }` | `{ goal, envelope, session }` (`envelope` is `null` when today's budget is fully settled or the 10-day plan window ended) |
 | GET | `/api/v1/sessions/:id/vault` | - | `VaultDto` |
 | POST | `/api/v1/goals/:goalId/proofs` | `{ imageBase64, mimeType? }` | `{ messages: ChatMessage[], session }` |
 | POST | `/api/v1/proofs/:id/followup` | `{ answerText?, audioBase64?, mimeType? }` | `{ messages: ChatMessage[], session }` |
@@ -134,9 +135,9 @@ interface RecalibrateCardPayload {
 ## Behaviour notes
 
 - **Chat** handles conversational goal setup, 3–4 turn procrastination diagnosis (`diagnosis` card), stuck/first-step nudges (`first_step` card), and excuse handling (`downscale` card when Prism scores genuine overload). User message is persisted and returned as `userMessage`; `replies` holds new assistant messages in order.
-- **Goal creation** splits the session's daily budget proportionally across today's active locked goals (e.g. ₹20 with 2 goals becomes ₹10 + ₹10). A ₹200 deposit is locked at session creation (10-day plan, ₹20/day).
-- **Proof** flow: submit image → layer 1 dHash duplicate check. Duplicate returns `verification_result` (`rejected`, confidence 0) immediately. Otherwise layers 2–4 produce a `proof_request` card (`mode: 'followup'`) with one content-grounded question. Answer via `/followup` → Prism verdict. `>= 85` verified unlocks envelope; `60–84` returns `verification_result` (`clarify`) plus a `proof_request` retake card when a retry is available; retake via `/retake` is allowed at most once per goal per day. `< 60` rejected and logged.
-- **Downscale:** `/downscale/accept` with `accept: true` records the accepted mini goal on a locked envelope. Completing that mini goal moves ₹10 to unlocked and ₹10 to a locked buffer envelope (rollover), marks the envelope `partial_downscale`, and writes two ledger entries.
+- **Goal creation** splits the session's daily budget proportionally across today's active locked goals (e.g. ₹20 with 2 goals becomes ₹10 + ₹10). A ₹200 deposit is locked at session creation (10-day plan, ₹20/day). Zero-share goals get no envelope, no new daily envelopes are created after the 10-day plan window, and a goal created after today's budget is settled has `envelope: null` (proof submission returns `409 INVALID_STATE`).
+- **Proof** flow: submit image → layer 1 dHash duplicate check. Duplicate returns `verification_result` (`rejected`, confidence 0) immediately. Otherwise layers 2–4 produce a `proof_request` card (`mode: 'followup'`) with one content-grounded question. Answer via `/followup` → Prism verdict. `>= 85` verified unlocks envelope; `60–84` returns `verification_result` (`clarify`) plus a `proof_request` retake card when a retry is available; retake via `/retake` is allowed at most once per proof submission and once per envelope per day, requires Clef scene/liveness scores >= 0.7, and only `>= 85` passes. `< 60` rejected and logged.
+- **Downscale:** `/downscale/accept` with `accept: true` records the accepted mini goal on a locked envelope; accepted offers are never overwritten by a later overload message. Clef/Prism then verify the persisted mini goal, not the original full goal. Completing the mini goal moves `min(10, envelope.amountInr)` to unlocked and the remainder (₹10 on a standard ₹20 envelope) to a locked buffer envelope (rollover), marks the envelope `partial_downscale`, and writes two ledger entries.
 - **Demo presets** create an isolated fresh session with a realistic seeded chat, cards, and vault state. They must work without live Sarvam calls.
 - **Media audio** URLs are relative API paths like `/api/v1/media/audio/<sha1>.wav`; frontend prefixes `NEXT_PUBLIC_API_URL`.
 - **Errors:** 400 `VALIDATION_FAILED`, 404 `NOT_FOUND`, 409 `DUPLICATE_RESOURCE` / `INVALID_STATE`, 429 `RATE_LIMITED`, 502/503 `SARVAM_UNAVAILABLE` / `PROVIDER_UNAVAILABLE`, 500 `INTERNAL_ERROR`.

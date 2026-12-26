@@ -110,10 +110,14 @@ export class ChatService {
     if (!session.procrastinationType && existingActiveGoals.length === 0) {
       const turns = session.onboardingTurns + 1;
       if (turns < ONBOARDING_TURNS_REQUIRED) {
-        session = await this.prisma.session.update({
-          where: { id: sessionId },
+        const claimed = await this.prisma.session.updateMany({
+          where: { id: sessionId, onboardingTurns: session.onboardingTurns, procrastinationType: null },
           data: { onboardingTurns: turns },
         });
+        if (claimed.count !== 1) {
+          throw new AppException('INVALID_STATE', 'Another onboarding message is being processed. Try again.');
+        }
+        session = await this.requireSession(sessionId);
         const prompt =
           turns === 1
             ? 'Namaste! I am PakkaKar. Tell me one goal you want to finish today, and by when.'
@@ -143,20 +147,24 @@ export class ChatService {
           proofRule: goalExtraction.proofRule,
         });
         goalTitle = created.goal.title;
-        todayAmount = created.envelope.amountInr;
+        todayAmount = created.envelope?.amountInr ?? 0;
       } else {
         const vault = await this.vault.getVault(sessionId);
         todayAmount =
           vault.envelopes.find((env) => env.goalId === existingGoal.id && env.status === 'locked')?.amountInr ?? 0;
       }
-      session = await this.prisma.session.update({
-        where: { id: sessionId },
+      const completed = await this.prisma.session.updateMany({
+        where: { id: sessionId, onboardingTurns: session.onboardingTurns, procrastinationType: null },
         data: {
           procrastinationType: diagnosis.procrastinationType,
           onboardingComplete: true,
           onboardingTurns: turns,
         },
       });
+      if (completed.count !== 1) {
+        throw new AppException('INVALID_STATE', 'Onboarding was already completed by another request.');
+      }
+      session = await this.requireSession(sessionId);
       replies.push(
         await this.addAssistantMessage(sessionId, {
           text: `Diagnosis: ${diagnosis.title}. ${diagnosis.summary}`,
@@ -189,9 +197,12 @@ export class ChatService {
         category: extraction.category,
         proofRule: extraction.proofRule,
       });
+      const envelopeNote = created.envelope
+        ? `Today's envelope is ₹${created.envelope.amountInr} — send a fresh proof photo when you finish.`
+        : 'No funded envelope is left in this plan window.';
       replies.push(
         await this.addAssistantMessage(sessionId, {
-          text: `Goal set: "${created.goal.title}". Today's envelope is ₹${created.envelope.amountInr} — send a fresh proof photo when you finish.`,
+          text: `Goal set: "${created.goal.title}". ${envelopeNote}`,
         }),
       );
       return { userMessage, replies, session: created.session };
@@ -203,6 +214,9 @@ export class ChatService {
     if (overload.verdict === 'genuine_overload') {
       const offered = await this.vault.offerDownscale(goal.id, overload.miniGoal);
       if (offered) {
+        const envelopeAmount = offered.envelope.amountInr;
+        const unlockInr = Math.min(10, envelopeAmount);
+        const rolloverInr = Math.max(0, envelopeAmount - unlockInr);
         replies.push(
           await this.addAssistantMessage(sessionId, {
             text: `Today feels heavy. ${overload.reason} Want to switch to a smaller goal: "${overload.miniGoal}"?`,
@@ -214,8 +228,8 @@ export class ChatService {
               miniGoal: overload.miniGoal,
               reason: overload.reason,
               overloadScore: overload.score,
-              unlockInr: 10,
-              rolloverInr: 10,
+              unlockInr,
+              rolloverInr,
               accepted: false,
             },
           }),
@@ -267,8 +281,10 @@ export class ChatService {
   async acceptDownscale(sessionId: string, envelopeId: string, accept: boolean) {
     await this.requireSession(sessionId);
     const result = await this.vault.respondDownscale(sessionId, envelopeId, accept);
+    const unlockInr = Math.min(10, result.envelope.amountInr);
+    const rolloverInr = Math.max(0, result.envelope.amountInr - unlockInr);
     const text = result.accepted
-      ? `Mini-goal accepted: "${result.miniGoal}". Finish it and send proof. On verification ₹10 unlocks and ₹10 rolls over to your buffer day.`
+      ? `Mini-goal accepted: "${result.miniGoal}". Finish it and send proof. On verification ₹${unlockInr} unlocks and ₹${rolloverInr} rolls over to your buffer day.`
       : 'No problem. Today\'s full goal stays open. Send proof when you finish.';
     const message = await this.addAssistantMessage(sessionId, { text });
     return { messages: [message], session: result.session };

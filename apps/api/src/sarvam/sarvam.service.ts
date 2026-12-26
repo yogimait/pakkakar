@@ -73,19 +73,37 @@ function shrinkGoalSuggestion(text: string, goalTitle: string): string {
 }
 
 function extensionForMime(mimeType: string): string {
-  if (mimeType.includes('pdf')) return 'pdf';
-  if (mimeType.includes('png')) return 'png';
-  if (mimeType.includes('webp')) return 'webp';
-  if (mimeType.includes('wav')) return 'wav';
-  if (mimeType.includes('mp3')) return 'mp3';
-  if (mimeType.includes('ogg')) return 'ogg';
-  if (mimeType.includes('mp4') || mimeType.includes('m4a')) return 'm4a';
-  return 'jpg';
+  const mime = mimeType.toLowerCase();
+  if (mime.includes('pdf')) return 'pdf';
+  if (mime.includes('png')) return 'png';
+  if (mime.includes('webp')) return 'webp';
+  if (mime.includes('jpeg') || mime.includes('jpg')) return 'jpg';
+  if (mime.includes('webm')) return 'webm';
+  if (mime.includes('wav')) return 'wav';
+  if (mime.includes('mpeg') || mime.includes('mp3')) return 'mp3';
+  if (mime.includes('ogg') || mime.includes('opus')) return 'ogg';
+  if (mime.includes('mp4') || mime.includes('m4a')) return 'm4a';
+  if (mime.includes('aac')) return 'aac';
+  if (mime.includes('flac')) return 'flac';
+  if (mime.includes('aiff')) return 'aiff';
+  if (mime.includes('amr')) return 'amr';
+  if (mime.includes('wma')) return 'wma';
+  return 'bin';
 }
 
 function collectTextBlocks(value: unknown, out: string[]): void {
   if (Array.isArray(value)) {
-    for (const item of value) collectTextBlocks(item, out);
+    const allBlocks = value.length > 0 && value.every(
+      (item) => item && typeof item === 'object' && typeof (item as Record<string, unknown>).text === 'string',
+    );
+    const items = allBlocks
+      ? [...value].sort(
+          (a, b) =>
+            Number((a as Record<string, unknown>).reading_order ?? 0) -
+            Number((b as Record<string, unknown>).reading_order ?? 0),
+        )
+      : value;
+    for (const item of items) collectTextBlocks(item, out);
     return;
   }
   if (value && typeof value === 'object') {
@@ -136,7 +154,10 @@ export class SarvamService {
     return { 'api-subscription-key': this.apiKey };
   }
 
-  private async liveFetch(path: string, init: { method?: string; json?: unknown; form?: FormData } = {}): Promise<Response> {
+  private async liveFetch(
+    path: string,
+    init: { method?: string; json?: unknown; form?: FormData; retries?: number } = {},
+  ): Promise<Response> {
     const headers = this.liveHeaders();
     let body: BodyInit | undefined;
     if (init.form) {
@@ -146,8 +167,9 @@ export class SarvamService {
       body = JSON.stringify(init.json);
     }
     const url = `${this.baseUrl}${path}`;
+    const maxAttempts = 1 + (init.retries ?? 2);
     let lastError: unknown;
-    for (let attempt = 0; attempt < 3; attempt += 1) {
+    for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
       try {
         const response = await fetch(url, {
           method: init.method ?? (body ? 'POST' : 'GET'),
@@ -158,7 +180,8 @@ export class SarvamService {
         if (response.ok) return response;
         const status = response.status;
         const rawBody = await response.text().catch(() => '');
-        if ((status === 429 || status === 502 || status === 503 || status === 504) && attempt < 2) {
+        const transient = status === 429 || status === 502 || status === 503 || status === 504;
+        if (transient && attempt < maxAttempts - 1) {
           lastError = new AppException('SARVAM_UNAVAILABLE', `Sarvam AI is busy (${status}). Retrying failed.`, { status });
           await new Promise((resolveDelay) => setTimeout(resolveDelay, 700 * (attempt + 1)));
           continue;
@@ -173,7 +196,7 @@ export class SarvamService {
       } catch (error) {
         if (error instanceof AppException) throw error;
         lastError = error;
-        if (attempt < 2) {
+        if (attempt < maxAttempts - 1) {
           await new Promise((resolveDelay) => setTimeout(resolveDelay, 700 * (attempt + 1)));
           continue;
         }
@@ -183,7 +206,10 @@ export class SarvamService {
     throw new AppException('SARVAM_UNAVAILABLE', 'Could not reach Sarvam AI. Check network and retry.');
   }
 
-  private async liveJson<T>(path: string, init: { method?: string; json?: unknown; form?: FormData } = {}): Promise<T> {
+  private async liveJson<T>(
+    path: string,
+    init: { method?: string; json?: unknown; form?: FormData; retries?: number } = {},
+  ): Promise<T> {
     const response = await this.liveFetch(path, init);
     return (await response.json()) as T;
   }
@@ -413,14 +439,22 @@ export class SarvamService {
           clefAuthenticity: input.clef.authenticity,
           isRetake: input.isRetake,
           retryCount: input.retakeCount,
+          retakeClefRelevance: input.retakeClef?.relevance ?? null,
+          retakeClefAuthenticity: input.retakeClef?.authenticity ?? null,
         },
         questions: {
           genuine: {
             type: 'noul',
-            instructions: 'Is this proof genuine and sufficient evidence that the user actually completed the stated task today?',
+            instructions: input.isRetake
+              ? 'Is this proof genuine and sufficient evidence that the user completed the stated task today, AND does the fresh retake photo pass the liveness check (same scene clearly visible, user holding up two fingers)?'
+              : 'Is this proof genuine and sufficient evidence that the user actually completed the stated task today?',
             criteria: {
-              true: 'Photo matches the task, extracted text shows real work, and the follow-up answer correctly references the content.',
-              false: 'Photo is unrelated or fake, work is missing, or the follow-up answer is evasive, wrong, or copied without understanding.',
+              true: input.isRetake
+                ? 'Photo matches the task, extracted text shows real work, follow-up answer references the content, and the fresh retake photo shows the same scene with two fingers visible.'
+                : 'Photo matches the task, extracted text shows real work, and the follow-up answer correctly references the content.',
+              false: input.isRetake
+                ? 'Retake photo is unrelated, low quality, does not show the same scene or two fingers, work is missing, or the follow-up answer is evasive or wrong.'
+                : 'Photo is unrelated or fake, work is missing, or the follow-up answer is evasive, wrong, or copied without understanding.',
             },
           },
         },
@@ -444,22 +478,24 @@ export class SarvamService {
     form.append('output_format', isPdf ? 'md' : 'json');
     form.append('content_type', isPdf ? 'printed' : 'handwritten');
     form.append('language', language || 'en-IN');
-    const job = await this.liveJson<{ job_id?: string; id?: string }>('/doc-ai/v1/job/parse', { form });
+    // Job creation is not retried: a lost response could otherwise create duplicate paid jobs.
+    const deadline = Date.now() + 75_000;
+    const job = await this.liveJson<{ job_id?: string; id?: string }>('/doc-ai/v1/job/parse', { form, retries: 0 });
     const jobId = job.job_id ?? job.id;
     if (!jobId) throw new AppException('SARVAM_UNAVAILABLE', 'Document AI did not return a job id.');
     const terminal = ['completed', 'partially_completed', 'failed', 'rejected'];
-    for (let attempt = 0; attempt < 45; attempt += 1) {
-      await new Promise((resolveDelay) => setTimeout(resolveDelay, 1500));
-      const status = await this.liveJson<{ status?: string }>(`/doc-ai/v1/job/${jobId}/status`);
+    while (Date.now() < deadline) {
+      await new Promise((resolveDelay) => setTimeout(resolveDelay, Math.min(1500, Math.max(200, deadline - Date.now()))));
+      if (Date.now() > deadline) break;
+      const status = await this.liveJson<{ status?: string }>(`/doc-ai/v1/job/${jobId}/status`, { retries: 0 });
       if (status.status && terminal.includes(status.status)) {
         if (status.status === 'failed' || status.status === 'rejected') {
           throw new AppException('SARVAM_UNAVAILABLE', 'Document AI could not read this file. Try a clearer photo or PDF.');
         }
-        const results = await this.liveJson<unknown>(`/doc-ai/v1/job/${jobId}/results`);
+        const results = await this.liveJson<unknown>(`/doc-ai/v1/job/${jobId}/results`, { retries: 0 });
         const blocks: string[] = [];
         collectTextBlocks(results, blocks);
-        const text = blocks.join('\n').trim();
-        return { text: text || mockDocumentText(mimeType) };
+        return { text: blocks.join('\n').trim() };
       }
     }
     throw new AppException('SARVAM_UNAVAILABLE', 'Document AI took too long to read this file.');
@@ -503,7 +539,7 @@ export class SarvamService {
   }
 
   async tts(text: string, language: string): Promise<TtsResult> {
-    const cleanText = text.trim().slice(0, 2400);
+    const cleanText = text.trim().slice(0, 2500);
     if (!cleanText) throw new AppException('VALIDATION_FAILED', 'Text for speech is empty.');
     const hash = createHash('sha1')
       .update(`${this.providerLabel()}|${language}|${this.ttsSpeaker}|${cleanText}`)
@@ -535,11 +571,11 @@ export class SarvamService {
 
   async translate(texts: string[], targetLanguage: string, sourceLanguage?: string): Promise<string[]> {
     if (!texts.length) return [];
-    if (targetLanguage === 'en-IN') return texts;
+    if (sourceLanguage && sourceLanguage === targetLanguage) return texts;
     if (!this.isLive()) return texts;
     const out: string[] = [];
     for (const text of texts) {
-      const input = text.slice(0, 950);
+      const input = text.slice(0, 1000);
       if (!input.trim()) {
         out.push(text);
         continue;
@@ -552,7 +588,11 @@ export class SarvamService {
           model: TRANSLATE_MODEL,
         },
       });
-      out.push((result.translated_text ?? text).trim());
+      const translated = (result.translated_text ?? '').trim();
+      if (!translated) {
+        throw new AppException('SARVAM_UNAVAILABLE', 'Sarvam translation returned no text.');
+      }
+      out.push(translated);
     }
     return out;
   }

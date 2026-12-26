@@ -4,6 +4,8 @@ Chat-first anti-procrastination and micro-stake accountability agent for the **S
 
 Users set daily goals by text or voice, lock a simulated deposit (₹200), get help starting avoided work (First-Step Agent), and verify real completion through a 5-layer anti-cheat pipeline before unlocking a daily ₹10–₹20 reward. Built for Indian students and young professionals: Hinglish-friendly, 10 Indian languages, ruled-notebook handwriting, and a zero-login 60-second judge demo.
 
+**Live demo:** https://pakkakar.vercel.app · **API:** https://pakkakar-api-w5sh.onrender.com/health · **Swagger:** https://pakkakar-api-w5sh.onrender.com/docs
+
 Repo: `https://github.com/yogimait/pakkakar` (public; project name may change).
 
 <p align="center">

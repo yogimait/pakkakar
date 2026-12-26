@@ -1,6 +1,17 @@
 # Deployment (Render + Vercel + PostgreSQL)
 
-Status: **prepared, not deployed yet.** Everything needed is in the repo; run these steps once accounts are confirmed.
+Status: **deployed 2026-12-27.**
+
+| Resource | URL / ID |
+|---|---|
+| Web (Vercel, production) | https://pakkakar.vercel.app |
+| API (Render, live Sarvam provider) | https://pakkakar-api-w5sh.onrender.com (health `/health`, Swagger `/docs`) |
+| Render service | `srv-dco3ib4ipgvc73e6m2r0` (`pakkakar-api-w5sh`, free plan, oregon) |
+| Render Postgres | `dpg-dco3hu4ipgvc73e6krvg-a` (`pakkakar-db-w5sh`, free plan, Postgres 18, expires 2027-01-25) |
+| Render Blueprint | `exs-dco3hq7lk1mc73dm8bvg` (`pakkakar`, auto-sync main) |
+| Vercel project | `prj_170jUuW0cb3zphZ8NwYVUAYCuEog` (`pakkakar`, root `apps/web`, Node 22.x, deployment protection off) |
+
+Env on Render: `SARVAM_API_KEY` (secret, set), `SARVAM_PROVIDER=auto`, `DATABASE_URL` (from blueprint), `WEB_ORIGIN=https://pakkakar.vercel.app`, `STORAGE_DIR=storage`, `NODE_VERSION=22.12.0`. Env on Vercel: `NEXT_PUBLIC_API_URL=https://pakkakar-api-w5sh.onrender.com` (production/preview/development). Note: the first Render deploy built before the secret was applied; a manual redeploy (`trigger_deploy`) was required to pick up `SARVAM_API_KEY` and flip health to `live`.
 
 ## Target shape
 
@@ -51,17 +62,16 @@ flowchart LR
 
 ## 3. Post-deploy verification checklist
 
-- [ ] `GET https://<render-api>.onrender.com/health` -> `{ status: true, data: { status: "ok", sarvamProvider: "live" } }`
-- [ ] `GET https://<render-api>.onrender.com/docs` Swagger loads.
-- [ ] Web URL loads on desktop (480px shell centered) and mobile; PWA manifest + icon present.
-- [ ] "Try Live Demo": all 4 presets work (zero Sarvam credits, instant).
-- [ ] Real chat onboarding (3 turns) creates diagnosis card and goal; vault shows ₹200 locked.
-- [ ] One real proof upload on a mobile browser over HTTPS: camera capture works, follow-up answer returns verification card; check result honestly (live Clef may reject low-quality/synthetic photos).
-- [ ] Audio brief plays over HTTPS (mixed-content safe: API HTTPS + `NEXT_PUBLIC_API_URL` HTTPS).
-- [ ] Vault Ledger drawer shows hash-chained entries; Progress Vault search works.
-- [ ] Language switcher calls `/translate` and persists `preferredLanguage`.
-- [ ] Restart/redeploy: DB data persists; no secrets in client bundle (`NEXT_PUBLIC_*` only holds API URL).
-- [ ] GitHub README updated with live URL + screenshots; `docs/Testing.md` updated with live URL evidence.
+- [x] `GET https://pakkakar-api-w5sh.onrender.com/health` -> `{ status: true, data: { status: "ok", sarvamProvider: "live" } }` (after manual redeploy to apply `SARVAM_API_KEY`)
+- [x] `GET https://pakkakar-api-w5sh.onrender.com/docs` Swagger loads (HTTP 200).
+- [x] Web URL `https://pakkakar.vercel.app` loads (HTTP 200, title "PakkaKar - Passbook Ledger Accountability"); built JS bundle contains `pakkakar-api-w5sh.onrender.com`.
+- [x] CORS preflight from `https://pakkakar.vercel.app` -> HTTP 204, `Access-Control-Allow-Origin: https://pakkakar.vercel.app`.
+- [x] Demo preset POST `valid_handwritten_unlock` on Render -> HTTP 201, envelope `status: true`, 4 messages, session unlocked ₹20 / locked ₹180; follow-up GET vault persisted 2 ledger entries + envelope `unlocked` in Render Postgres (zero Sarvam credits).
+- [ ] Real chat onboarding + live proof on desktop/mobile HTTPS after deploy (local live check already verified all 7 products; deployed live call not repeated to conserve credits).
+- [ ] Real mobile camera/mic over HTTPS (camera/mic components verified locally via Edge E2E).
+- [ ] Language switcher `/translate` on deployed URL (endpoint verified live locally; CORS verified deployed).
+- [x] Secrets: `SARVAM_API_KEY` only server-side on Render; Vercel has only `NEXT_PUBLIC_API_URL`.
+- [x] GitHub README updated with live URL + screenshots; `docs/Testing.md` updated with deployed evidence.
 
 ## Cost and credits guardrails
 

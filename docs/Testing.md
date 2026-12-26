@@ -72,6 +72,14 @@ One additional live call validated the real PDF First-Step path (`docs/Demo-Scri
 
 Honest notes: the live verified-unlock path was not exercised because the test image was synthetic and Clef/Prism correctly flagged it (authenticity 21%, verdict rejected 14%). A real live camera/notebook photo is needed to observe a live +₹20 unlock; the scripted `valid_handwritten_unlock` preset demonstrates the verified card for free.
 
+## Deployed verification (2026-12-27)
+
+- Web: `https://pakkakar.vercel.app` -> HTTP 200, title `PakkaKar - Passbook Ledger Accountability`; client JS bundle references `https://pakkakar-api-w5sh.onrender.com`.
+- API: `https://pakkakar-api-w5sh.onrender.com/health` -> `{status:true,data:{status:"ok",sarvamProvider:"live"}}`; `/docs` HTTP 200.
+- CORS: preflight `OPTIONS /api/v1/sessions` with `Origin: https://pakkakar.vercel.app` -> HTTP 204, `Access-Control-Allow-Origin: https://pakkakar.vercel.app`.
+- DB + presets on Render Postgres: `POST /api/v1/demo/presets/valid_handwritten_unlock` -> HTTP 201, envelope ok, 4 messages, session locked ₹180 / unlocked ₹20; `GET /sessions/:id/vault` -> 2 ledger entries, envelope `unlocked` persisted. Zero Sarvam credits spent.
+- Deploy notes: Render Blueprint `exs-dco3hq7lk1mc73dm8bvg` created free Postgres 18 + web service `pakkakar-api-w5sh`; initial blueprint deploy started before the secret env was applied and reported `mock`; manual `trigger_deploy` picked up `SARVAM_API_KEY` and flipped health to `live`. Vercel project `pakkakar` root `apps/web`, Node 22.x, SSO deployment protection disabled so judges can open the URL.
+
 ## Not yet verified
 
 - Live verified unlock using a real handwritten/live camera photo; full live Eval Suites B (10 languages) and C (anti-cheat) — skipped to conserve credits; run `node evals/run-evals.mjs --live` only when desired.

@@ -31,8 +31,8 @@
 - [x] Restart API with `SARVAM_API_KEY`; targeted live check verified all 7 Sarvam products (105B, Clef inline JPEG, Document AI Parse, Prism verdict + overload, Bulbul TTS 23.5 s WAV, Saaras STT round-trip, Mayura translate) and live PDF First-Step (4.4 s, 32.2 s WAV) — see [[Testing]]
 - [x] Sample assets `apps/web/public/samples/sample-chapter.pdf` + `sample-notes.jpg`; [[Deployment]] guide; [[Demo-Script]] + submission checklist
 - [x] UI/UX redesign: Codex `docs/Design-Research.md` + Antigravity Stitch concepts + Passbook Ledger implementation in `apps/web` + `DESIGN.md` + `docs/screenshots/` (Impeccable exit 0, Vitest 9/9, Edge E2E pass)
-- [ ] Observe a live verified unlock with a real handwritten/live camera photo; run full `evals --live` only if credits allow (₹1000 pool, use sparingly; demo presets are free)
-- [ ] Deploy: Render API + PostgreSQL, Vercel web, set `WEB_ORIGIN`/`NEXT_PUBLIC_API_URL`, verify live URL over HTTPS
+- [ ] Observe a live verified unlock with a real handwritten/live camera photo on the deployed site (or local); run full `evals --live` only if credits allow (₹1000 pool, use sparingly; demo presets are free)
+- [x] Deploy: Render API + Postgres (`https://pakkakar-api-w5sh.onrender.com`, provider live), Vercel web (`https://pakkakar.vercel.app`), `WEB_ORIGIN`/`NEXT_PUBLIC_API_URL` set, CORS + demo preset + DB persistence verified on deployed URLs
 
 ## Phase 4 — Submission package (user + lead)
 - [ ] Demo video, final README with live URL + eval numbers, product feedback form, leaderboard updates (`Shipped`), Discord final form

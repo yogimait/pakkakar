@@ -14,6 +14,7 @@ import {
   collectTranslatableStringsBySource,
   getFundedGoals,
   translationCacheKey,
+  withTransientRetry,
   type ColdStartKind,
 } from '@/lib/helpers';
 import {
@@ -59,36 +60,31 @@ async function translateMessagesBatch(
     return messages.map((m) => (m.language === targetLang ? m : { ...m, language: targetLang }));
   }
 
-  const jobs: Promise<void>[] = [];
   for (const [sourceLang, strings] of grouped.entries()) {
     const missing = strings.filter(
       (str) => !cache.has(translationCacheKey(sourceLang, targetLang, str))
     );
-    for (let i = 0; i < missing.length; i += 25) {
-      const chunk = missing.slice(i, i + 25);
-      jobs.push(
-        api
-          .translate({
-            texts: chunk,
-            targetLanguage: targetLang,
-            sourceLanguage: isSupportedLanguage(sourceLang) ? sourceLang : undefined,
-          })
-          .then((res) => {
-            res.translations.forEach((translated, idx) => {
-              const source = chunk[idx];
-              if (source && translated) {
-                cache.set(translationCacheKey(sourceLang, targetLang, source), translated);
-                if (isSupportedLanguage(sourceLang)) {
-                  cache.set(translationCacheKey(targetLang, sourceLang, translated), source);
-                }
-              }
-            });
-          })
+    for (let i = 0; i < missing.length; i += 15) {
+      const chunk = missing.slice(i, i + 15);
+      const res = await withTransientRetry(() =>
+        api.translate({
+          texts: chunk,
+          targetLanguage: targetLang,
+          sourceLanguage: isSupportedLanguage(sourceLang) ? sourceLang : undefined,
+        })
       );
+      res.translations.forEach((translated, idx) => {
+        const source = chunk[idx];
+        if (source && translated) {
+          cache.set(translationCacheKey(sourceLang, targetLang, source), translated);
+          if (isSupportedLanguage(sourceLang)) {
+            cache.set(translationCacheKey(targetLang, sourceLang, translated), source);
+          }
+        }
+      });
     }
   }
 
-  await Promise.all(jobs);
   return messages.map((msg) =>
     msg.language === targetLang ? msg : applyMessageTranslations(msg, targetLang, cache)
   );
@@ -250,7 +246,7 @@ export function PakkaKarApp() {
           syncDocumentLang(sessionLang);
 
           const [resolvedLabels, localizedMsgs] = await Promise.all([
-            ensureUiLabels(sessionLang, api.translate),
+            ensureUiLabels(sessionLang, api.translateUi),
             translateMessagesBatch(state.messages, sessionLang, msgCacheRef.current),
           ]);
 
@@ -278,7 +274,7 @@ export function PakkaKarApp() {
       }
 
       const [resolvedLabels, created] = await Promise.all([
-        ensureUiLabels(initialLang, api.translate),
+        ensureUiLabels(initialLang, api.translateUi),
         api.createSession({ preferredLanguage: initialLang }),
       ]);
       window.localStorage.setItem(SESSION_STORAGE_KEY, created.id);
@@ -310,7 +306,7 @@ export function PakkaKarApp() {
     setSwitchError(false);
     try {
       const [nextLabels, nextMessages, updatedSession] = await Promise.all([
-        ensureUiLabels(nextLang, api.translate),
+        ensureUiLabels(nextLang, api.translateUi),
         translateMessagesBatch(messages, nextLang, msgCacheRef.current),
         session ? api.updateLanguage(session.id, nextLang) : Promise.resolve(null),
       ]);

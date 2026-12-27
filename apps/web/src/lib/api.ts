@@ -286,6 +286,16 @@ export const api = {
     });
   },
 
+  translateUi(body: {
+    texts: string[];
+    targetLanguage: LanguageCode;
+  }): Promise<{ translations: string[] }> {
+    return request<{ translations: string[] }>('/api/v1/translate/ui', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
+  },
+
   getProgress(sessionId: string, query = ''): Promise<{ cards: ProgressCardDto[] }> {
     const q = encodeURIComponent(query);
     return request<{ cards: ProgressCardDto[] }>(

@@ -160,6 +160,17 @@ export class SpeakDto {
   language: string;
 }
 
+export class TranslateUiDto {
+  @IsArray()
+  @ArrayMaxSize(200)
+  @IsString({ each: true })
+  texts: string[];
+
+  @IsString()
+  @IsNotEmpty()
+  targetLanguage: string;
+}
+
 export class TranslateDto {
   @IsArray()
   @ArrayMaxSize(50)

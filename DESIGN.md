@@ -79,6 +79,6 @@
 
 ## 6. End-to-End Localization & No-English-Flash Gate
 
-- **UI Dictionary (`apps/web/src/lib/i18n.ts`)**: Single `EN_UI_LABELS` dictionary covers every visible label, button, status, error, and `aria-label`. Non-English sessions translate chunks of 25 strings in parallel via `POST /api/v1/translate` (`sourceLanguage: 'en-IN'`) and cache per language in memory + `localStorage` (`pakkakar_ui_labels_v1_<lang>`).
+- **UI Dictionary (`apps/web/src/lib/i18n.ts`)**: Single `EN_UI_LABELS` dictionary covers every visible label, button, status, error, and `aria-label`. Non-English sessions translate deduplicated labels in one `POST /api/v1/translate/ui` call (with retry backoff) and cache per language in memory + `localStorage` (`pakkakar_ui_labels_v1_<lang>`).
 - **Boot Splash Gate**: Before rendering header, stream, or composer for a non-`en-IN` language without cached labels, `PakkaKarApp` shows a centered warm-paper splash with spinner and native language name only (zero English text); failed translation renders native retry controls.
 - **Atomic Language Switch**: Changing the header language opens a blocking status overlay over the existing chat in the old language while fetching target `UiLabels`, translating non-matching messages/card strings grouped by `message.language` via `/api/v1/translate` (skipping IDs/enums/URLs), and persisting `POST /api/v1/sessions/:id/language` before swapping UI and history atomically.

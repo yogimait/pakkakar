@@ -60,13 +60,13 @@ describe('Language detection and UI label localization', () => {
     expect(detectBrowserLanguage('')).toBe('hi-IN');
   });
 
-  it('loads and caches UI labels per language in chunks', async () => {
+  it('loads and caches all UI labels in a single /translate/ui batch', async () => {
     let calls = 0;
     const labels = await ensureUiLabels('mr-IN', async ({ texts }) => {
       calls += 1;
       return { translations: texts.map((t) => `[mr] ${t}`) };
     });
-    expect(calls).toBeGreaterThan(1);
+    expect(calls).toBe(1);
     expect(labels.vaultBtn).toBe('[mr] Vault');
 
     const cachedLabels = await ensureUiLabels('mr-IN', async () => {

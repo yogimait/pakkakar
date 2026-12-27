@@ -1,6 +1,6 @@
 # Deployment (Render + Vercel + PostgreSQL)
 
-Status: **deployed 2026-12-27.**
+Status: **deployed 2026-12-27; real-only/localization release `f99b766` live.** Render deploy `dep-dcobei7b9u1s73edbn30` (manual API deploy required — auto-deploy from push did not fire); Vercel production deploy built from the same commit.
 
 | Resource | URL / ID |
 |---|---|
@@ -37,6 +37,7 @@ flowchart LR
    - `WEB_ORIGIN=https://<your-vercel-domain>` (optional for `*.vercel.app` because API CORS already allows any `https://*.vercel.app` origin; set for custom domains; comma-separated list allowed)
    - `NODE_VERSION=22.12.0` (in blueprint)
    - `DATABASE_URL` is wired automatically from `pakkakar-db`
+   - **Redeploy after env/commit changes:** pushes to `main` did not trigger Render auto-deploy for this service; call `POST https://api.render.com/v1/services/<serviceId>/deploys` with `{ "commitId": "<full sha>" }` (or "Manual Deploy" in dashboard) and wait for status `live`.
 3. Build / start (from blueprint):
    - Build: `npm install && npm run db:deploy && npm run build --workspace @pakkakar/api`
    - Start: `npm run start --workspace @pakkakar/api` (runs `node dist/main.js` from `apps/api`)
@@ -66,8 +67,10 @@ flowchart LR
 - [x] `GET https://pakkakar-api-w5sh.onrender.com/docs` Swagger loads (HTTP 200).
 - [x] Web URL `https://pakkakar.vercel.app` loads (HTTP 200, title "PakkaKar - Passbook Ledger Accountability"); built JS bundle contains `pakkakar-api-w5sh.onrender.com`.
 - [x] CORS preflight from `https://pakkakar.vercel.app` -> HTTP 204, `Access-Control-Allow-Origin: https://pakkakar.vercel.app`.
-- [ ] Real chat onboarding (Hindi) + real proof on desktop/mobile HTTPS after deploy: replies/cards fully in selected language, gibberish gets clarifying reply without advancing onboarding; all 7 products verified live locally; deployed chat smoke tested with minimal calls.
-- [ ] Language switch: localizing overlay, full UI + history switch together, no English-first flash.
+- [x] Deployed real chat smoke (minimal live calls, commit `f99b766`): `GET /api/v1/demo/presets` -> 404 `NOT_FOUND` (demos removed); `POST /sessions {hi-IN}` + gibberish `asdkjh qweqwe zxcv` -> HTTP 201, `language: hi-IN`, no card, reply `नमस्ते! लगता है आपका संदेश थोड़ा अस्पष्ट है। क्या आप आज का अपना एक छोटा लक्ष्य बता सकते हैं?` (72 Devanagari chars, 0 Latin words); `POST /sessions/:id/language {en-IN}` -> HTTP 201 `en-IN`.
+- [x] Deployed Vercel bundle: contains localization signals (`preferredLanguage`/localizing cache) and Render API URL; contains no "Try Live Demo"/demo-bar text.
+- [ ] Real verified proof with a fresh real photo on desktop/mobile HTTPS (synthetic eval note honestly got clarify 84%, no unlock; local live pipeline verified all 7 products).
+- [ ] Language switch visual check on deployed URL (frontend local live E2E passed no-flash Hindi onboarding + hi->en atomic switch; mock full flows passed; deployed bundle verified).
 - [ ] Real mobile camera/mic over HTTPS (camera/mic components verified locally via Edge E2E).
 - [ ] Language switcher `/translate` on deployed URL (endpoint verified live locally; CORS verified deployed).
 - [x] Secrets: `SARVAM_API_KEY` only server-side on Render; Vercel has only `NEXT_PUBLIC_API_URL`.

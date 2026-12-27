@@ -347,3 +347,26 @@ export function applyMessageTranslations(
     cardPayload: translatedPayload,
   };
 }
+
+export async function withTransientRetry<T>(
+  work: () => Promise<T>,
+  maxAttempts = 3
+): Promise<T> {
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    try {
+      return await work();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : '';
+      const status =
+        err && typeof err === 'object' && 'statusCode' in err
+          ? Number((err as { statusCode?: unknown }).statusCode)
+          : 0;
+      const retryable = status === 429 || status === 502 || status === 503 || status === 504;
+      if (!retryable || /exhausted/i.test(msg) || attempt === maxAttempts - 1) {
+        throw err;
+      }
+      await new Promise((r) => setTimeout(r, 1500 * (attempt + 1)));
+    }
+  }
+  throw new Error('Request failed.');
+}

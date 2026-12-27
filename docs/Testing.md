@@ -71,8 +71,10 @@ Health: live API returns `sarvamProvider: "live"`, mock test API returns `sarvam
 - Mock E2E (headless Edge against :4010): all flows pass (3-turn onboarding -> diagnosis, proof + follow-up -> verification, downscale accept, drawers/search, voice, PDF first-step, unfunded hint), 0 console/HTTP errors.
 - Live E2E (headless Edge against :4000, minimal calls): boot + no-flash 3-turn Hindi onboarding + diagnosis, gibberish handling, Hindi->English atomic switch; 0 console/JS errors; one transient `/translate` 503 on boot recovered by client retry. Screenshots updated in `docs/screenshots/` (mobile-chat, desktop-chat, vault-drawer, progress-drawer; no demo bar).
 
-**Deployment**
-- Render API + Postgres and Vercel web deployed earlier; after this change set the services auto-redeploy from `main` (Render env `SARVAM_PROVIDER=live`). Post-redeploy verification is recorded in [[Deployment]].
+**Deployment (commit `f99b766`, deploy `dep-dcobei7b9u1s73edbn30` on Render)**
+- Render push auto-deploy did not fire; manual deploy API call was required. After deploy: `/health` -> `sarvamProvider: "live"`; `GET /api/v1/demo/presets` -> 404 `NOT_FOUND`; `POST /sessions {hi-IN}` + gibberish -> HTTP 201 reply in Hindi (72 Devanagari chars, 0 Latin words), `language: hi-IN`, no card; `POST /sessions/:id/language {en-IN}` -> 201 `en-IN`.
+- Vercel production: built bundle contains localization signals and Render API URL; no "Try Live Demo"/demo-bar text; page HTTP 200.
+- See [[Deployment]] for ops details.
 
 ## Not yet verified
 

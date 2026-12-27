@@ -155,6 +155,8 @@ export class SarvamService {
   private readonly baseUrl: string;
   private readonly storageDir: string;
   private readonly ttsSpeaker: string;
+  private readonly translationCache = new Map<string, string>();
+  private readonly uiLabelCache = new Map<string, Map<string, string>>();
 
   constructor(private readonly config: ConfigService) {
     const configured = (this.config.get<string>('SARVAM_PROVIDER') ?? 'live').trim().toLowerCase();
@@ -613,6 +615,12 @@ Write ONE short follow-up question (max 20 words) that checks the user truly und
         out.push(text);
         continue;
       }
+      const cacheKey = `${sourceLanguage ?? 'auto'}|${targetLanguage}|${input}`;
+      const cached = this.translationCache.get(cacheKey);
+      if (cached) {
+        out.push(cached);
+        continue;
+      }
       const result = await this.liveJson<{ translated_text?: string }>('/translate', {
         json: {
           input,
@@ -625,13 +633,55 @@ Write ONE short follow-up question (max 20 words) that checks the user truly und
       if (!translated) {
         throw new AppException('SARVAM_UNAVAILABLE', 'Sarvam translation returned no text.');
       }
+      if (this.translationCache.size > 2000) this.translationCache.clear();
+      this.translationCache.set(cacheKey, translated);
       out.push(translated);
     }
     return out;
   }
 
-  translateChunk(texts: string[], targetLanguage: string, sourceLanguage?: string): Promise<string[]> {
-    return this.translate(texts, targetLanguage, sourceLanguage);
+  /**
+   * Translates UI label strings in ONE structured 105B call per language (cached in memory).
+   * Avoids rate limits/cost from sending ~80 separate Mayura requests for static UI chrome.
+   */
+  async translateUiTexts(texts: string[], targetLanguage: string): Promise<string[]> {
+    if (!texts.length || targetLanguage === 'en-IN') return texts;
+    if (!this.isLive()) return texts;
+    const normalized = texts.map((text) => text.trim());
+    const unique = [...new Set(normalized.filter(Boolean))];
+    let cache = this.uiLabelCache.get(targetLanguage);
+    if (!cache) {
+      cache = new Map<string, string>();
+      this.uiLabelCache.set(targetLanguage, cache);
+    }
+    const missing = unique.filter((text) => !cache!.has(text));
+    if (missing.length) {
+      const languageName = LANGUAGE_NAMES[targetLanguage] ?? 'the selected Indian language';
+      const system = `You are a professional UI localizer. Translate every string value in the given JSON object from English into ${languageName}. ${languageRule(targetLanguage)} Keep JSON keys exactly unchanged. Keep numbers, currency symbols like ₹, punctuation and any {placeholders} unchanged. Return a strict JSON object only with the same keys.`;
+      const keyed: Record<string, string> = {};
+      missing.forEach((text, index) => {
+        keyed[`k${index}`] = text;
+      });
+      const translated = await this.chatJson<Record<string, unknown>>(system, JSON.stringify(keyed), 3000);
+      const stillMissing: string[] = [];
+      missing.forEach((text, index) => {
+        const value = translated[`k${index}`];
+        if (typeof value === 'string' && value.trim()) cache!.set(text, value.trim());
+        else stillMissing.push(text);
+      });
+      if (stillMissing.length) {
+        const retryKeyed: Record<string, string> = {};
+        stillMissing.forEach((text, index) => {
+          retryKeyed[`k${index}`] = text;
+        });
+        const retry = await this.chatJson<Record<string, unknown>>(system, JSON.stringify(retryKeyed), 3000);
+        stillMissing.forEach((text, index) => {
+          const value = retry[`k${index}`];
+          cache!.set(text, typeof value === 'string' && value.trim() ? value.trim() : text);
+        });
+      }
+    }
+    return normalized.map((text) => (text ? cache!.get(text) ?? text : text));
   }
 
   readAudio(hash: string): Buffer | null {

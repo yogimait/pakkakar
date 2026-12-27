@@ -1,5 +1,5 @@
 import { Body, Controller, Param, Post } from '@nestjs/common';
-import { SpeakDto, TranscribeDto, TranslateDto } from '../api.dto';
+import { SpeakDto, TranscribeDto, TranslateDto, TranslateUiDto } from '../api.dto';
 import { AppException } from '../common/errors/app.exception';
 import { PrismaService } from '../common/prisma.service';
 import { decodeBase64Payload } from '../proof/dhash';
@@ -38,6 +38,19 @@ export class VoiceController {
       throw new AppException('VALIDATION_FAILED', 'language must be one of the supported language codes.');
     }
     return this.sarvam.tts(dto.text, dto.language);
+  }
+
+  @Post('translate/ui')
+  async translateUi(@Body() dto: TranslateUiDto) {
+    if (!isSupportedLanguage(dto.targetLanguage)) {
+      throw new AppException('VALIDATION_FAILED', 'targetLanguage is not supported.');
+    }
+    if (dto.texts.length > 200 || dto.texts.some((text) => typeof text !== 'string' || text.length > 300)) {
+      throw new AppException('VALIDATION_FAILED', 'Each UI label must be a string of 300 characters or fewer (max 200 labels).');
+    }
+    return {
+      translations: await this.sarvam.translateUiTexts(dto.texts, dto.targetLanguage),
+    };
   }
 
   @Post('translate')

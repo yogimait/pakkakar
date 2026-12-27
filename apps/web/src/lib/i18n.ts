@@ -1,3 +1,4 @@
+import { withTransientRetry } from './helpers';
 import type { LanguageCode } from './types';
 
 export const EN_UI_LABELS = {
@@ -250,10 +251,9 @@ export function setMemoryUiLabelsForTest(lang: LanguageCode, labels: UiLabels): 
 
 export async function ensureUiLabels(
   lang: LanguageCode,
-  translateFn: (input: {
+  translateUiFn: (input: {
     texts: string[];
     targetLanguage: LanguageCode;
-    sourceLanguage: LanguageCode;
   }) => Promise<{ translations: string[] }>
 ): Promise<UiLabels> {
   const cached = getCachedUiLabels(lang);
@@ -266,63 +266,26 @@ export async function ensureUiLabels(
     const uniqueValues = Array.from(
       new Set(LABEL_KEYS.map((k) => EN_UI_LABELS[k].trim()).filter(Boolean))
     );
-    const chunks: string[][] = [];
-    const CHUNK_SIZE = 10;
-    for (let i = 0; i < uniqueValues.length; i += CHUNK_SIZE) {
-      chunks.push(uniqueValues.slice(i, i + CHUNK_SIZE));
+    const MAX_UI_BATCH = 200;
+    const batches: string[][] = [];
+    for (let i = 0; i < uniqueValues.length; i += MAX_UI_BATCH) {
+      batches.push(uniqueValues.slice(i, i + MAX_UI_BATCH));
     }
 
-    const MAX_CONCURRENCY = 2;
-    const translatedChunks: string[][] = new Array(chunks.length);
-    let nextIdx = 0;
-
-    const translateWithRetry = async (texts: string[]) => {
-      for (let attempt = 0; attempt < 3; attempt++) {
-        try {
-          const res = await translateFn({
-            texts,
-            targetLanguage: lang,
-            sourceLanguage: 'en-IN',
-          });
-          if (res.translations.length !== texts.length) {
-            throw new Error('Incomplete UI translation response.');
-          }
-          return res.translations;
-        } catch (err) {
-          const msg = err instanceof Error ? err.message : '';
-          const status =
-            err && typeof err === 'object' && 'statusCode' in err
-              ? Number((err as { statusCode?: unknown }).statusCode)
-              : 0;
-          const retryable = status === 429 || status === 502 || status === 503 || status === 504;
-          if (!retryable || /exhausted/i.test(msg) || attempt === 2) {
-            throw err;
-          }
-          await new Promise((r) => setTimeout(r, 1500 * (attempt + 1)));
-        }
-      }
-      throw new Error('UI translation failed.');
-    };
-
-    const worker = async () => {
-      while (nextIdx < chunks.length) {
-        const idx = nextIdx++;
-        translatedChunks[idx] = await translateWithRetry(chunks[idx]);
-      }
-    };
-
-    await Promise.all(
-      Array.from({ length: Math.min(MAX_CONCURRENCY, chunks.length) }, () => worker())
-    );
-
     const bySource = new Map<string, string>();
-    chunks.forEach((chunkTexts, chunkIdx) => {
-      const translatedList = translatedChunks[chunkIdx] ?? [];
-      chunkTexts.forEach((src, i) => {
-        const tr = (translatedList[i] ?? '').trim();
+    for (const texts of batches) {
+      const res = await withTransientRetry(async () => {
+        const out = await translateUiFn({ texts, targetLanguage: lang });
+        if (out.translations.length !== texts.length) {
+          throw new Error('Incomplete UI translation response.');
+        }
+        return out;
+      });
+      texts.forEach((src, i) => {
+        const tr = (res.translations[i] ?? '').trim();
         if (tr) bySource.set(src, tr);
       });
-    });
+    }
 
     const result = {} as UiLabels;
     for (const key of LABEL_KEYS) {

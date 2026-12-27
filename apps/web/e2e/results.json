@@ -1,6 +1,6 @@
 {
-  "runId": "pw-2026-12-27T15-28-16-478Z",
-  "updatedAt": "2026-12-27T15:28:16.478Z",
+  "runId": "pw-2026-12-27T18-30-41-439Z",
+  "updatedAt": "2026-12-27T18:30:41.440Z",
   "environment": "http://localhost:3100 -> http://localhost:4010 (mock)",
   "totals": {
     "pass": 56,
@@ -16,7 +16,7 @@
       "locale": "hi-IN",
       "evidence": "3 HI turns yield Hindi reply, Hindi suggestions, diagnosis, and goal.",
       "status": "pass",
-      "spec": "e2e/02-flows-localization.spec.ts:107"
+      "spec": "e2e/02-flows-localization.spec.ts:106"
     },
     {
       "id": "C02",
@@ -34,7 +34,7 @@
       "locale": "pa-IN",
       "evidence": "3 PA turns yield Gurmukhi replies, diagnosis, and goal.",
       "status": "pass",
-      "spec": "e2e/02-flows-localization.spec.ts:107"
+      "spec": "e2e/02-flows-localization.spec.ts:106"
     },
     {
       "id": "C05",
@@ -160,7 +160,7 @@
       "locale": "hi-IN -> en-IN -> pa-IN -> hi-IN",
       "evidence": "Atomic language switch updates UI labels, suggestions, cards, and persists across reload.",
       "status": "pass",
-      "spec": "e2e/02-flows-localization.spec.ts:107"
+      "spec": "e2e/02-flows-localization.spec.ts:106"
     },
     {
       "id": "L03",
@@ -169,7 +169,7 @@
       "locale": "hi-IN / en-IN",
       "evidence": "Failed switch shows localized overlay Retry/Cancel without mixing UI locales.",
       "status": "pass",
-      "spec": "e2e/02-flows-localization.spec.ts:107"
+      "spec": "e2e/02-flows-localization.spec.ts:106"
     },
     {
       "id": "L04",
@@ -187,7 +187,7 @@
       "locale": "hi-IN / pa-IN",
       "evidence": "Suggestions, status copy, aria-labels match active locale cleanly.",
       "status": "pass",
-      "spec": "e2e/02-flows-localization.spec.ts:107"
+      "spec": "e2e/02-flows-localization.spec.ts:106"
     },
     {
       "id": "MW01",

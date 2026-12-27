@@ -84,7 +84,7 @@ test('S01+L01 [fixture] fresh bootstrap hi-IN / pa-IN no English flash and singl
   expect(hiState.sid).toBeTruthy();
   expect(hiState.flashes).toEqual([]);
   expect(hiState.body).toContain('₹200');
-  expect(hiState.body).toContain('भाई से पूछें');
+  expect(hiState.body).toContain('ग्लोबल वॉलेट');
   await hiPage.screenshot({ path: path.join(SHOTS_DIR, '01-hi-boot-empty.png') });
 
   // Verify backend vault matches ₹200 deposit exactly once
@@ -108,7 +108,7 @@ test('S01+L01 [fixture] fresh bootstrap hi-IN / pa-IN no English flash and singl
     text: document.body.innerText,
   }));
   expect(paBody.lang).toBe('pa-IN');
-  expect(paBody.text).toContain('ਭਾਈ ਨੂੰ ਪੁੱਛੋ');
+  expect(paBody.text).toContain('ਗਲੋਬਲ ਵਾਲਟ');
   expect(paBody.text).not.toContain('Simulated vault');
   await paContext.close();
 });

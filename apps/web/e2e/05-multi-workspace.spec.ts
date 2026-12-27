@@ -781,7 +781,7 @@ test('Multi-workspace UI: practicality gate, live countdown, checklist, held->ve
   const firstTick = await page.locator('aside').nth(1).textContent();
   await page.waitForTimeout(1150);
   const secondTick = await page.locator('aside').nth(1).textContent();
-  expect(secondTick).toMatch(/\d{2}:\d{2}:\d{2}\s+left/);
+  expect(secondTick).toMatch(/\d{2}:\d{2}:\d{2}\s*left/);
   expect(secondTick).not.toBe(firstTick);
 
   // Changing goal via chat updates single workspace goal (never adds a second goal in Vault/Composer)

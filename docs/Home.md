@@ -18,6 +18,7 @@ PakkaKar is a chat-first anti-procrastination and micro-stake accountability age
 - [[Deployment]] — Render API + Postgres, Vercel web, env vars, post-deploy checklist
 - [[Demo-Script]] — 90-second demo walkthrough, assets, hackathon submission checklist
 - [[Roadmap]] — planned phases and open work (plans live here, not in other docs)
+- UI redesign notes (Vidhit, v1–v4): [[vidhit-changes/ui-redesign-plan|v1 Quiet Luxury redesign plan]], [[vidhit-changes/v2-mission-control-redesign|v2 Mission Control bento]], [[vidhit-changes/v3-minimal-and-alive-bhai|v3 Minimal + alive Bhai]], [[vidhit-changes/v4-mobile-responsive|v4 Mobile responsive]]
 
 Other meaningful files: `README.md` (setup + architecture summary), `DESIGN.md` (frontend visual system), `AGENTS.md`, `GEMINI.md`, `docs/initial-Building-and-idea.md` (original spec), `docs/sarvam_year_end_hackathon_complete_guide.md` (hackathon rules).
 

@@ -48,14 +48,13 @@ test('C02+C05+C14+U08+C10+C12+C13+G11+C09+C11 English flow, gibberish, suggestio
 
   // C05: Gibberish should not advance onboarding or create diagnosis
   await sendChat(page, 'asdkjh qweqwe 12345');
-  await expect(page.locator('main > div.items-start')).toHaveCount(1);
+  await expect(page.locator('main .animate-msg-enter.items-start')).toHaveCount(1);
   await expect(page.locator('main details')).toHaveCount(0);
 
-  // U08: Ask Bhai fills editable composer draft without sending
-  await page.getByRole('button', { name: 'Ask Bhai' }).first().click();
+  // U08: Starter prompt (Bhai suggestion) fills editable composer draft without sending
   await page.getByRole('button', { name: 'Read 10 pages' }).first().click();
   await expect(page.locator('footer textarea')).toHaveValue('Read 10 pages');
-  const beforeAskCount = await page.locator('main > div.items-start').count();
+  const beforeAskCount = await page.locator('main .animate-msg-enter.items-start').count();
   expect(beforeAskCount).toBe(1);
 
   // C02: 3 meaningful turns -> Turn 1 & 2 incomplete, Turn 3 creates Diagnosis + goal + ₹20
@@ -65,7 +64,7 @@ test('C02+C05+C14+U08+C10+C12+C13+G11+C09+C11 English flow, gibberish, suggestio
   const suggGroup = page.getByRole('group', { name: 'Suggested quick replies' });
   await expect(suggGroup.locator('button').first()).toBeVisible();
   await suggGroup.locator('button').first().click();
-  await expect(page.locator('main > div.items-start')).toHaveCount(3);
+  await expect(page.locator('main .animate-msg-enter.items-start')).toHaveCount(3);
   await expect(page.locator('main details')).toHaveCount(0);
 
   await sendChat(page, 'Blank page makes me stall before the first line');
@@ -94,7 +93,7 @@ test('C02+C05+C14+U08+C10+C12+C13+G11+C09+C11 English flow, gibberish, suggestio
 
   // C09: Query my goals / unlocked amount
   await sendChat(page, 'What are my goals and how much did I unlock?');
-  await expect(page.locator('main > div.items-start').last()).toContainText('₹');
+  await expect(page.locator('main .animate-msg-enter.items-start').last()).toContainText('₹');
 
   // C11: Launch a second isolated goal workspace via "+ New goal session"
   await page.getByRole('button', { name: 'New goal session' }).click();

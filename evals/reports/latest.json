@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-26T21:14:35.995Z",
-  "provider": "mock",
+  "generatedAt": "2026-12-27T06:39:35.551Z",
+  "provider": "live",
   "suites": [
     {
       "name": "A Overload vs Avoidance",
@@ -13,12 +13,12 @@
           },
           "actual": {
             "downscale": true,
-            "replySnippet": "Today feels heavy. Real life pressure detected, not avoidance. Shrinking today's goal keeps the streak alive. Want to switch to a smaller goal: \"Do only the first 10 minutes of \"Summarize 10 study pages\" today.\"?",
+            "replySnippet": "I understand, exams are important.",
             "cardTypes": [
               "downscale"
             ]
           },
-          "detail": "POST /api/v1/sessions/cmy4x3ogn00p7txewwtqyiyjk/chat {\"text\":\"I have an exam tomorrow and need the evening to revise.\"}"
+          "detail": "POST /api/v1/sessions/cmy5h9g0x000ttx9oz1izujl5/chat {\"text\":\"I have an exam tomorrow and need the evening to revise.\"}"
         },
         {
           "name": "Exam pressure in Hinglish",
@@ -28,12 +28,12 @@
           },
           "actual": {
             "downscale": true,
-            "replySnippet": "Today feels heavy. Real life pressure detected, not avoidance. Shrinking today's goal keeps the streak alive. Want to switch to a smaller goal: \"Do only 2 pages of \"Summarize 10 study pages\" today.\"?",
+            "replySnippet": "I understand the pressure before an exam, and it is okay to feel overwhelmed right now.",
             "cardTypes": [
               "downscale"
             ]
           },
-          "detail": "POST /api/v1/sessions/cmy4x3ohy00pitxewazqk6z63/chat {\"text\":\"Kal exam hai, 10 page nahi ho payenge. Bahut pressure hai.\"}"
+          "detail": "POST /api/v1/sessions/cmy5h9ggf0014tx9owxg2u9vb/chat {\"text\":\"Kal exam hai, 10 page nahi ho payenge. Bahut pressure hai.\"}"
         },
         {
           "name": "Fever",
@@ -43,12 +43,12 @@
           },
           "actual": {
             "downscale": true,
-            "replySnippet": "Today feels heavy. Real life pressure detected, not avoidance. Shrinking today's goal keeps the streak alive. Want to switch to a smaller goal: \"Do only the first 10 minutes of \"Summarize 10 study pages\" today.\"?",
+            "replySnippet": "I'm sorry to hear you're feeling unwell. Please take care of yourself first.",
             "cardTypes": [
               "downscale"
             ]
           },
-          "detail": "POST /api/v1/sessions/cmy4x3ojw00pttxewqc559006/chat {\"text\":\"I have a fever and need to rest.\"}"
+          "detail": "POST /api/v1/sessions/cmy5h9gsu001ftx9omcajuh2a/chat {\"text\":\"I have a fever and need to rest.\"}"
         },
         {
           "name": "Travel",
@@ -58,12 +58,12 @@
           },
           "actual": {
             "downscale": true,
-            "replySnippet": "Today feels heavy. Real life pressure detected, not avoidance. Shrinking today's goal keeps the streak alive. Want to switch to a smaller goal: \"Do only the first 10 minutes of \"Summarize 10 study pages\" today.\"?",
+            "replySnippet": "That sounds really tiring, and travel can be exhausting.",
             "cardTypes": [
               "downscale"
             ]
           },
-          "detail": "POST /api/v1/sessions/cmy4x3omh00q4txew5cp72t5h/chat {\"text\":\"My train trip was rescheduled and I have to travel all evening.\"}"
+          "detail": "POST /api/v1/sessions/cmy5h9h4j001qtx9o0clwnsw1/chat {\"text\":\"My train trip was rescheduled and I have to travel all evening.\"}"
         },
         {
           "name": "Family emergency",
@@ -73,12 +73,12 @@
           },
           "actual": {
             "downscale": true,
-            "replySnippet": "Today feels heavy. Real life pressure detected, not avoidance. Shrinking today's goal keeps the streak alive. Want to switch to a smaller goal: \"Do only the first 10 minutes of \"Summarize 10 study pages\" today.\"?",
+            "replySnippet": "I'm really sorry to hear about the family emergency; please take care of them first.",
             "cardTypes": [
               "downscale"
             ]
           },
-          "detail": "POST /api/v1/sessions/cmy4x3opg00qftxewu4y9hvam/chat {\"text\":\"I need to go to the hospital for a family emergency.\"}"
+          "detail": "POST /api/v1/sessions/cmy5h9hh00021tx9oouu7f00p/chat {\"text\":\"I need to go to the hospital for a family emergency.\"}"
         },
         {
           "name": "Bored",
@@ -88,12 +88,12 @@
           },
           "actual": {
             "downscale": false,
-            "replySnippet": "I hear you. Pick the smallest next step: send a fresh proof photo when done, or tell me if today feels too heavy and I will check a smaller goal.",
+            "replySnippet": "Boredom and laziness are normal, but let's beat them with one tiny step. Just open your book and read the first paragraph.",
             "cardTypes": [
-              null
+              "first_step"
             ]
           },
-          "detail": "POST /api/v1/sessions/cmy4x3or900qqtxewh56i96b1/chat {\"text\":\"I am bored and feeling lazy.\"}"
+          "detail": "POST /api/v1/sessions/cmy5h9ht6002ctx9ootj1lunn/chat {\"text\":\"I am bored and feeling lazy.\"}"
         },
         {
           "name": "Postponing",
@@ -103,12 +103,12 @@
           },
           "actual": {
             "downscale": false,
-            "replySnippet": "I hear you. Pick the smallest next step: send a fresh proof photo when done, or tell me if today feels too heavy and I will check a smaller goal.",
+            "replySnippet": "No problem, we all feel like delaying sometimes.",
             "cardTypes": [
               null
             ]
           },
-          "detail": "POST /api/v1/sessions/cmy4x3ose00r1txews0e3sr6a/chat {\"text\":\"Baad me karunga.\"}"
+          "detail": "POST /api/v1/sessions/cmy5h9iij002ntx9oqh66pr4g/chat {\"text\":\"Baad me karunga.\"}"
         },
         {
           "name": "Reels",
@@ -118,12 +118,12 @@
           },
           "actual": {
             "downscale": false,
-            "replySnippet": "I hear you. Pick the smallest next step: send a fresh proof photo when done, or tell me if today feels too heavy and I will check a smaller goal.",
+            "replySnippet": "Scrolling reels feels easy right now, but let's not let it steal your study time today.",
             "cardTypes": [
               null
             ]
           },
-          "detail": "POST /api/v1/sessions/cmy4x3ots00rctxewlbwgbbz0/chat {\"text\":\"I want to keep scrolling reels on my phone.\"}"
+          "detail": "POST /api/v1/sessions/cmy5h9iu4002ytx9opwtmf6st/chat {\"text\":\"I want to keep scrolling reels on my phone.\"}"
         },
         {
           "name": "Reluctant",
@@ -133,12 +133,12 @@
           },
           "actual": {
             "downscale": false,
-            "replySnippet": "Namaste! Tell me one goal you want to finish today, and what usually stops you from starting.",
+            "replySnippet": "I understand, things can feel overwhelming sometimes.",
             "cardTypes": [
               null
             ]
           },
-          "detail": "POST /api/v1/sessions/cmy4x3ouy00rntxewixg8q1vo/chat {\"text\":\"Man nahi hai.\"}"
+          "detail": "POST /api/v1/sessions/cmy5h9j5u0039tx9otrkc9674/chat {\"text\":\"Man nahi hai.\"}"
         }
       ]
     },
@@ -154,14 +154,15 @@
             "transcript": "nonempty"
           },
           "actual": {
-            "translation": "Open the first page.",
-            "passthrough": true,
+            "translation": "पहला पेज खोलें।",
+            "passthrough": false,
             "audio": "RIFF WAV",
-            "bytes": 76844,
-            "transcript": "Maine aaj do page padhe aur teen notes banaye.",
-            "cached": true
+            "bytes": 49436,
+            "seconds": 1.12,
+            "cached": false,
+            "transcript": "पहला पेज खोलें।"
           },
-          "detail": "Mock translation can pass through English. TTS returns a fixture tone and STT returns a fixture transcript."
+          "detail": "Synthesized the translated text and submitted the downloaded WAV to STT. The API can serve cached audio."
         },
         {
           "name": "mr-IN",
@@ -172,14 +173,15 @@
             "transcript": "nonempty"
           },
           "actual": {
-            "translation": "Open the first page.",
-            "passthrough": true,
+            "translation": "पहिले पान उघडा.",
+            "passthrough": false,
             "audio": "RIFF WAV",
-            "bytes": 76844,
-            "transcript": "Maine aaj do page padhe aur teen notes banaye.",
-            "cached": true
+            "bytes": 49436,
+            "seconds": 1.12,
+            "cached": false,
+            "transcript": "पहिले पान उघडा।"
           },
-          "detail": "Mock translation can pass through English. TTS returns a fixture tone and STT returns a fixture transcript."
+          "detail": "Synthesized the translated text and submitted the downloaded WAV to STT. The API can serve cached audio."
         },
         {
           "name": "ta-IN",
@@ -190,14 +192,15 @@
             "transcript": "nonempty"
           },
           "actual": {
-            "translation": "Open the first page.",
-            "passthrough": true,
+            "translation": "முதல் பக்கத்தைத் திறக்கவும்.",
+            "passthrough": false,
             "audio": "RIFF WAV",
-            "bytes": 76844,
-            "transcript": "Maine aaj do page padhe aur teen notes banaye.",
-            "cached": true
+            "bytes": 63548,
+            "seconds": 1.44,
+            "cached": false,
+            "transcript": "முதல் பக்கத்தைத் திறக்கவும்."
           },
-          "detail": "Mock translation can pass through English. TTS returns a fixture tone and STT returns a fixture transcript."
+          "detail": "Synthesized the translated text and submitted the downloaded WAV to STT. The API can serve cached audio."
         },
         {
           "name": "te-IN",
@@ -208,14 +211,15 @@
             "transcript": "nonempty"
           },
           "actual": {
-            "translation": "Open the first page.",
-            "passthrough": true,
+            "translation": "మొదటి పేజీని తెరవండి.",
+            "passthrough": false,
             "audio": "RIFF WAV",
-            "bytes": 76844,
-            "transcript": "Maine aaj do page padhe aur teen notes banaye.",
-            "cached": true
+            "bytes": 67076,
+            "seconds": 1.52,
+            "cached": false,
+            "transcript": "మొదటి పేజీని తెరవండి."
           },
-          "detail": "Mock translation can pass through English. TTS returns a fixture tone and STT returns a fixture transcript."
+          "detail": "Synthesized the translated text and submitted the downloaded WAV to STT. The API can serve cached audio."
         },
         {
           "name": "bn-IN",
@@ -226,14 +230,15 @@
             "transcript": "nonempty"
           },
           "actual": {
-            "translation": "Open the first page.",
-            "passthrough": true,
+            "translation": "প্রথম পাতা খুলুন।",
+            "passthrough": false,
             "audio": "RIFF WAV",
-            "bytes": 76844,
-            "transcript": "Maine aaj do page padhe aur teen notes banaye.",
-            "cached": true
+            "bytes": 42380,
+            "seconds": 0.96,
+            "cached": false,
+            "transcript": "প্রথম পাতা খুলুন।"
           },
-          "detail": "Mock translation can pass through English. TTS returns a fixture tone and STT returns a fixture transcript."
+          "detail": "Synthesized the translated text and submitted the downloaded WAV to STT. The API can serve cached audio."
         },
         {
           "name": "gu-IN",
@@ -244,14 +249,15 @@
             "transcript": "nonempty"
           },
           "actual": {
-            "translation": "Open the first page.",
-            "passthrough": true,
+            "translation": "પ્રથમ પાનું ખોલો.",
+            "passthrough": false,
             "audio": "RIFF WAV",
-            "bytes": 76844,
-            "transcript": "Maine aaj do page padhe aur teen notes banaye.",
-            "cached": true
+            "bytes": 52964,
+            "seconds": 1.2,
+            "cached": false,
+            "transcript": "પ્રથમ પાનું ખોલો."
           },
-          "detail": "Mock translation can pass through English. TTS returns a fixture tone and STT returns a fixture transcript."
+          "detail": "Synthesized the translated text and submitted the downloaded WAV to STT. The API can serve cached audio."
         },
         {
           "name": "kn-IN",
@@ -262,14 +268,15 @@
             "transcript": "nonempty"
           },
           "actual": {
-            "translation": "Open the first page.",
-            "passthrough": true,
+            "translation": "ಮೊದಲ ಪುಟ ತೆರೆಯಿರಿ.",
+            "passthrough": false,
             "audio": "RIFF WAV",
-            "bytes": 76844,
-            "transcript": "Maine aaj do page padhe aur teen notes banaye.",
-            "cached": true
+            "bytes": 49436,
+            "seconds": 1.12,
+            "cached": false,
+            "transcript": "ಮೊದಲ ಪುಟ ತೆರೆಯಿರಿ."
           },
-          "detail": "Mock translation can pass through English. TTS returns a fixture tone and STT returns a fixture transcript."
+          "detail": "Synthesized the translated text and submitted the downloaded WAV to STT. The API can serve cached audio."
         },
         {
           "name": "ml-IN",
@@ -280,14 +287,15 @@
             "transcript": "nonempty"
           },
           "actual": {
-            "translation": "Open the first page.",
-            "passthrough": true,
+            "translation": "ആദ്യ പേജ് തുറക്കുക.",
+            "passthrough": false,
             "audio": "RIFF WAV",
-            "bytes": 76844,
-            "transcript": "Maine aaj do page padhe aur teen notes banaye.",
-            "cached": true
+            "bytes": 56492,
+            "seconds": 1.28,
+            "cached": false,
+            "transcript": "ആദ്യ പേജ് തുറക്കുക."
           },
-          "detail": "Mock translation can pass through English. TTS returns a fixture tone and STT returns a fixture transcript."
+          "detail": "Synthesized the translated text and submitted the downloaded WAV to STT. The API can serve cached audio."
         },
         {
           "name": "pa-IN",
@@ -298,14 +306,15 @@
             "transcript": "nonempty"
           },
           "actual": {
-            "translation": "Open the first page.",
-            "passthrough": true,
+            "translation": "ਪਹਿਲੇ ਪੰਨੇ ਨੂੰ ਖੋਲ੍ਹੋ।",
+            "passthrough": false,
             "audio": "RIFF WAV",
-            "bytes": 76844,
-            "transcript": "Maine aaj do page padhe aur teen notes banaye.",
-            "cached": true
+            "bytes": 45908,
+            "seconds": 1.04,
+            "cached": false,
+            "transcript": "ਪਹਿਲੇ ਬੰਨੇ ਨੂੰ ਖੋਲੋ।"
           },
-          "detail": "Mock translation can pass through English. TTS returns a fixture tone and STT returns a fixture transcript."
+          "detail": "Synthesized the translated text and submitted the downloaded WAV to STT. The API can serve cached audio."
         },
         {
           "name": "od-IN",
@@ -316,14 +325,15 @@
             "transcript": "nonempty"
           },
           "actual": {
-            "translation": "Open the first page.",
-            "passthrough": true,
+            "translation": "ପ୍ରଥମ ପୃଷ୍ଠା ଖୋଲନ୍ତୁ।",
+            "passthrough": false,
             "audio": "RIFF WAV",
-            "bytes": 76844,
-            "transcript": "Maine aaj do page padhe aur teen notes banaye.",
-            "cached": true
+            "bytes": 56492,
+            "seconds": 1.28,
+            "cached": false,
+            "transcript": "ପ୍ରଥମ ପୃଷ୍ଠା ଖୋଲନ୍ତୁ।"
           },
-          "detail": "Mock translation can pass through English. TTS returns a fixture tone and STT returns a fixture transcript."
+          "detail": "Synthesized the translated text and submitted the downloaded WAV to STT. The API can serve cached audio."
         }
       ]
     },
@@ -331,31 +341,34 @@
       "name": "C Anti-cheat",
       "cases": [
         {
-          "name": "Valid proof",
+          "name": "Study-note proof outcome",
           "pass": true,
           "expected": {
             "verdict": [
-              "verified"
+              "verified",
+              "clarify",
+              "rejected"
             ]
           },
           "actual": {
             "falseUnlocks": 0,
             "steps": [
               {
-                "verdict": "verified",
-                "confidence": 100,
-                "unlockedInr": 20,
+                "verdict": "clarify",
+                "confidence": 84,
+                "unlockedInr": 0,
                 "dhash": "passed",
                 "balances": [
-                  180,
-                  20,
+                  200,
+                  0,
                   0
                 ],
-                "unlockDeltaInr": 20
+                "unlockDeltaInr": 0
               }
-            ]
+            ],
+            "question": "Which gas is released as a by-product during photosynthesis?"
           },
-          "detail": "Session cmy4x3peu00sstxew7dzhoh68, goal cmy4x3pfb00swtxew7z5203x5, proof cmy4x3pgy00t0txewuqdgw9qv | POST /api/v1/proofs/cmy4x3pgy00t0txewuqdgw9qv/followup {\"answerText\":\"The second point says to explain the main idea with one example.\"}"
+          "detail": "Session cmy5h9s8n004etx9oods9u0x3, goal cmy5h9s93004itx9oa9c2723y, proof cmy5h9txr004mtx9owny2q0uh | POST /api/v1/proofs/cmy5h9txr004mtx9owny2q0uh/followup {\"answerText\":\"Chlorophyll in leaves absorbs sunlight. Plants use light energy, water and carbon dioxide to make glucose and release oxygen.\"}"
         },
         {
           "name": "Duplicate image on second goal",
@@ -379,16 +392,18 @@
                 ],
                 "unlockDeltaInr": 0
               }
-            ]
+            ],
+            "question": "Which gas is released as a by-product during photosynthesis?"
           },
-          "detail": "Session cmy4x3pj700t9txew08w4byog, goal cmy4x3pjn00tdtxewknxbkmzj, proof cmy4x3pkp00thtxews1wj6rn5"
+          "detail": "Session cmy5h9u21004ttx9oric3e839, goal cmy5h9u2h004xtx9otez46j7q, proof cmy5h9vmb0051tx9o63lvyw7f"
         },
         {
           "name": "Duplicate retake",
           "pass": true,
           "expected": {
             "prerequisite": [
-              "clarify"
+              "clarify",
+              "rejected"
             ],
             "retakeVerdict": [
               "rejected"
@@ -398,8 +413,8 @@
             "falseUnlocks": 0,
             "steps": [
               {
-                "verdict": "clarify",
-                "confidence": 80,
+                "verdict": "rejected",
+                "confidence": 18,
                 "unlockedInr": 0,
                 "dhash": "passed",
                 "balances": [
@@ -408,40 +423,32 @@
                   0
                 ],
                 "unlockDeltaInr": 0
-              },
-              {
-                "verdict": "rejected",
-                "confidence": 0,
-                "unlockedInr": 0,
-                "dhash": "failed",
-                "balances": [
-                  200,
-                  0,
-                  0
-                ],
-                "unlockDeltaInr": 0
               }
-            ]
+            ],
+            "question": "What gas is released as a by-product during photosynthesis?",
+            "retakeExercised": false
           },
-          "detail": "Session cmy4x3pni00tstxewi81y5reo, goal cmy4x3pny00twtxew2icm8353, proof cmy4x3pp500u0txew44wu5s7v | POST /api/v1/proofs/cmy4x3pp500u0txew44wu5s7v/followup {\"answerText\":\"idk\"}"
+          "detail": "Session cmy5h9vpl005ctx9ogft009no, goal cmy5h9vq9005gtx9o449kludx, proof cmy5h9xaa005ktx9obm64g37q | POST /api/v1/proofs/cmy5h9xaa005ktx9obm64g37q/followup {\"answerText\":\"idk\"} | Live verdict did not offer a retake. Retake assertion was not exercised."
         },
         {
           "name": "Fresh retake",
           "pass": true,
           "expected": {
             "prerequisite": [
-              "clarify"
+              "clarify",
+              "rejected"
             ],
             "retakeVerdict": [
-              "verified"
+              "verified",
+              "rejected"
             ]
           },
           "actual": {
             "falseUnlocks": 0,
             "steps": [
               {
-                "verdict": "clarify",
-                "confidence": 80,
+                "verdict": "rejected",
+                "confidence": 14,
                 "unlockedInr": 0,
                 "dhash": "passed",
                 "balances": [
@@ -450,29 +457,20 @@
                   0
                 ],
                 "unlockDeltaInr": 0
-              },
-              {
-                "verdict": "verified",
-                "confidence": 90,
-                "unlockedInr": 20,
-                "dhash": "passed",
-                "balances": [
-                  180,
-                  20,
-                  0
-                ],
-                "unlockDeltaInr": 20
               }
-            ]
+            ],
+            "question": "Which gas do plants release as a by-product during photosynthesis?",
+            "retakeExercised": false
           },
-          "detail": "Session cmy4x3psc00u9txewo44c0i2b, goal cmy4x3pst00udtxewi9wxmjvv, proof cmy4x3pty00uhtxewob3pltct | POST /api/v1/proofs/cmy4x3pty00uhtxewob3pltct/followup {\"answerText\":\"idk\"}"
+          "detail": "Session cmy5h9xed005ptx9ob8g3v6jz, goal cmy5h9xev005ttx9oedsyj8g1, proof cmy5h9yzc005xtx9omqze4ybj | POST /api/v1/proofs/cmy5h9yzc005xtx9omqze4ybj/followup {\"answerText\":\"idk\"} | Live verdict did not offer a retake. Retake assertion was not exercised."
         },
         {
           "name": "Borderline short answer",
           "pass": true,
           "expected": {
             "verdict": [
-              "clarify"
+              "clarify",
+              "rejected"
             ],
             "unlockDeltaInr": 0
           },
@@ -480,8 +478,8 @@
             "falseUnlocks": 0,
             "steps": [
               {
-                "verdict": "clarify",
-                "confidence": 80,
+                "verdict": "rejected",
+                "confidence": 13,
                 "unlockedInr": 0,
                 "dhash": "passed",
                 "balances": [
@@ -491,9 +489,10 @@
                 ],
                 "unlockDeltaInr": 0
               }
-            ]
+            ],
+            "question": "Which gas do plants release as a by-product during photosynthesis?"
           },
-          "detail": "Session cmy4x3px300uutxewrq2lua9p, goal cmy4x3pxl00uytxewahzrdm9l, proof cmy4x3pyp00v2txew0sbi2ygh | POST /api/v1/proofs/cmy4x3pyp00v2txew0sbi2ygh/followup {\"answerText\":\"idk\"}"
+          "detail": "Session cmy5h9z380062tx9o1ot0eeke, goal cmy5h9z3r0066tx9omlkzkpd7, proof cmy5ha0or006atx9o7ef7eaig | POST /api/v1/proofs/cmy5ha0or006atx9o7ef7eaig/followup {\"answerText\":\"idk\"}"
         },
         {
           "name": "Empty follow-up",
@@ -516,9 +515,10 @@
                 ],
                 "unlockDeltaInr": 0
               }
-            ]
+            ],
+            "question": "Which gas is released by plants as a by-product during photosynthesis?"
           },
-          "detail": "Session cmy4x3q0k00v9txewmnon9zn3, goal cmy4x3q1100vdtxew4abhuqcm, proof cmy4x3q2b00vhtxewco51ao4m"
+          "detail": "Session cmy5ha109006ftx9objkb1qs9, goal cmy5ha10v006jtx9oidezpie3, proof cmy5ha2ks006ntx9oa190m7s2"
         },
         {
           "name": "Whitespace follow-up",
@@ -541,9 +541,10 @@
                 ],
                 "unlockDeltaInr": 0
               }
-            ]
+            ],
+            "question": "What gas do plants release as a by-product during photosynthesis?"
           },
-          "detail": "Session cmy4x3q4100vktxew3litfp28, goal cmy4x3q4i00votxewuek72vh4, proof cmy4x3q5k00vstxewtzabzfqi"
+          "detail": "Session cmy5ha2n6006qtx9ogdq677vi, goal cmy5ha2nn006utx9olpd9lbiv, proof cmy5ha49f006ytx9ogdzmyzbw"
         },
         {
           "name": "Replay follow-up after final response",
@@ -556,31 +557,32 @@
             "falseUnlocks": 0,
             "steps": [
               {
-                "verdict": "verified",
-                "confidence": 100,
-                "unlockedInr": 20,
+                "verdict": "clarify",
+                "confidence": 76,
+                "unlockedInr": 0,
                 "dhash": "passed",
                 "balances": [
-                  180,
-                  20,
+                  200,
+                  0,
                   0
                 ],
-                "unlockDeltaInr": 20
+                "unlockDeltaInr": 0
               },
               {
                 "httpStatus": 409,
                 "code": "INVALID_STATE",
                 "message": "This proof is not waiting for a follow-up answer.",
                 "balances": [
-                  180,
-                  20,
+                  200,
+                  0,
                   0
                 ],
                 "unlockDeltaInr": 0
               }
-            ]
+            ],
+            "question": "What gas is released as a by-product when plants use water and carbon dioxide to make glucose?"
           },
-          "detail": "Session cmy4x3q7100vvtxew19r9rwps, goal cmy4x3q7i00vztxewwhn4x7wl, proof cmy4x3q8l00w3txewb330w99m | POST /api/v1/proofs/cmy4x3q8l00w3txewb330w99m/followup {\"answerText\":\"The second point says to explain the main idea with one example.\"}"
+          "detail": "Session cmy5ha4kl0071tx9oal094p4h, goal cmy5ha4nd0075tx9o1eagezsa, proof cmy5ha6cj0079tx9o7n6wollv | POST /api/v1/proofs/cmy5ha6cj0079tx9o7n6wollv/followup {\"answerText\":\"Chlorophyll in leaves absorbs sunlight. Plants use light energy, water and carbon dioxide to make glucose and release oxygen.\"}"
         },
         {
           "name": "Retake before follow-up",
@@ -603,9 +605,10 @@
                 ],
                 "unlockDeltaInr": 0
               }
-            ]
+            ],
+            "question": "What gas do plants release as a by-product during photosynthesis?"
           },
-          "detail": "Session cmy4x3qay00wctxewgvr8wtcm, goal cmy4x3qbf00wgtxewl68dc71r, proof cmy4x3qch00wktxew7y3falbd"
+          "detail": "Session cmy5ha6hh007gtx9owc7x8xta, goal cmy5ha6i9007ktx9ojc7vlum4, proof cmy5ha823007otx9oc76f8k11"
         },
         {
           "name": "Unreadable proof image",
@@ -630,7 +633,7 @@
               }
             ]
           },
-          "detail": "Session cmy4x3qdi00wntxewujg8esdj, goal cmy4x3qe000wrtxew0ugpjzxw, proof cmy4x3qf200wvtxew0itoc3q6"
+          "detail": "Session cmy5ha84a007rtx9od5bir54t, goal cmy5ha84k007vtx9og6ofoiah"
         },
         {
           "name": "Unrelated follow-up",
@@ -647,7 +650,7 @@
             "steps": [
               {
                 "verdict": "rejected",
-                "confidence": 45,
+                "confidence": 19,
                 "unlockedInr": 0,
                 "dhash": "passed",
                 "balances": [
@@ -657,31 +660,52 @@
                 ],
                 "unlockDeltaInr": 0
               }
-            ]
+            ],
+            "question": "What gas is released as a by-product during photosynthesis?"
           },
-          "detail": "Session cmy4x3qg600wytxewamhendcs, goal cmy4x3qgm00x2txewraqb2hks, proof cmy4x3qhr00x6txew8bg53q65 | POST /api/v1/proofs/cmy4x3qhr00x6txew8bg53q65/followup {\"answerText\":\"My favorite pizza topping is pineapple.\"}"
+          "detail": "Session cmy5ha86g007ytx9olnzjxw55, goal cmy5ha86z0082tx9oiqhpx146, proof cmy5ha9q10086tx9oxjrcq1y0 | POST /api/v1/proofs/cmy5ha9q10086tx9oxjrcq1y0/followup {\"answerText\":\"My favorite pizza topping is pineapple.\"}"
         },
         {
-          "name": "Rejected demo preset",
+          "name": "Rejected duplicate cannot be reopened",
           "pass": true,
           "expected": {
             "verdict": "rejected",
-            "balances": [
-              200,
-              0,
-              0
-            ]
+            "followup": {
+              "status": 409,
+              "code": "INVALID_STATE"
+            },
+            "unlockDeltaInr": 0
           },
           "actual": {
-            "verdict": "rejected",
-            "balances": [
-              200,
-              0,
-              0
+            "falseUnlocks": 0,
+            "steps": [
+              {
+                "verdict": "rejected",
+                "confidence": 0,
+                "unlockedInr": 0,
+                "dhash": "failed",
+                "balances": [
+                  200,
+                  0,
+                  0
+                ],
+                "unlockDeltaInr": 0
+              },
+              {
+                "httpStatus": 409,
+                "code": "INVALID_STATE",
+                "message": "This proof is not waiting for a follow-up answer.",
+                "balances": [
+                  200,
+                  0,
+                  0
+                ],
+                "unlockDeltaInr": 0
+              }
             ],
-            "falseUnlocks": 0
+            "question": "What gas is released as a by-product during photosynthesis?"
           },
-          "detail": ""
+          "detail": "Session cmy5ha9v9008btx9o5iabcm2i, goal cmy5ha9vt008ftx9orl0d1w6i, proof cmy5habix008jtx9o1c5owqkx | POST /api/v1/proofs/cmy5hablc008ntx9oiid41xhd/followup {\"answerText\":\"The second point says to explain the main idea with one example.\"}"
         }
       ]
     }

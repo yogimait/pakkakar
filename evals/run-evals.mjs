@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import {
-  api, assertVault, balances, card, chat, createGoal, createSession, envelopeStatus, followup,
-  goodAnswer, proofImage, providerLabel, retake, sessionPath, submit, vault, wav,
+  FatalSarvamError, api, balances, card, chat, createGoal, createSession, envelopeStatus, followup,
+  goodAnswer, progress, proofImage, providerLabel, retake, sessionPath, studyNoteImage, submit, vault, wav, wavDurationSeconds,
 } from './harness.mjs';
 
 const overloadCases = [
@@ -32,6 +32,7 @@ const phrases = {
 
 async function runCase(suite, name, expected, run) {
   const result = { name, pass: false, expected, actual: null, detail: '' };
+  suite.cases.push(result);
   try {
     await run(result);
     result.pass = true;
@@ -39,8 +40,8 @@ async function runCase(suite, name, expected, run) {
   } catch (error) {
     result.detail = [result.detail, error.message].filter(Boolean).join(' | ');
     console.error(`FAIL ${suite.name} / ${name}: ${result.detail}`);
+    if (error instanceof FatalSarvamError) throw error;
   }
-  suite.cases.push(result);
 }
 
 async function overloadSuite(suite) {
@@ -72,35 +73,42 @@ async function languageSuite(suite, provider) {
       result.actual = { translation, passthrough: translation === source };
       assert.equal(translations.length, 1);
       assert.ok(typeof translation === 'string' && translation.trim());
+      if (provider === 'live') assert.notEqual(translation.trim(), source, 'Live translation returned English unchanged');
       result.detail = provider === 'mock'
         ? 'Mock translation can pass through English. TTS returns a fixture tone and STT returns a fixture transcript.'
         : 'Synthesized the translated text and submitted the downloaded WAV to STT. The API can serve cached audio.';
       const speech = await api('/voice/speak', { text: provider === 'mock' ? phrase : translation, language });
       const bytes = await wav(speech.audioUrl);
+      const seconds = wavDurationSeconds(bytes);
+      Object.assign(result.actual, { audio: 'RIFF WAV', bytes: bytes.length, seconds, cached: speech.cached });
+      assert.ok(seconds <= 30, `Generated WAV is ${seconds.toFixed(2)}s and exceeds the 30s Saaras REST limit`);
       const { transcript } = await api(`${sessionPath(session.id)}/voice/transcribe`, {
         audioBase64: bytes.toString('base64'), mimeType: 'audio/wav', language,
       });
-      Object.assign(result.actual, { audio: 'RIFF WAV', bytes: bytes.length, transcript, cached: speech.cached });
+      result.actual.transcript = transcript;
       assert.ok(typeof transcript === 'string' && transcript.trim());
-      if (provider === 'live') assert.notEqual(translation.trim(), source, 'Live translation returned English unchanged');
     });
   }
 }
 
 const initialBalance = [200, 0, 0];
 const liveVerdicts = ['verified', 'clarify', 'rejected'];
+const noteAnswer = 'Chlorophyll in leaves absorbs sunlight. Plants use light energy, water and carbon dioxide to make glucose and release oxygen.';
 const invalid = { status: 400, code: 'VALIDATION_FAILED' };
 const conflict = { status: 409, code: 'INVALID_STATE' };
 
-async function openProof(name) {
+async function openProof(name, provider, pendingProof) {
   const session = await createSession(`Eval C ${name}`);
-  const { goal, envelope } = await createGoal(session.id);
+  const { goal, envelope } = provider === 'mock'
+    ? await createGoal(session.id)
+    : await createGoal(session.id, 'Summarize photosynthesis', 'Show a study note about photosynthesis and answer one question about it.');
   await vault(session.id, initialBalance, ['deposit']);
-  const image = await proofImage(301, 'png');
+  if (!pendingProof) return { session, goal, envelope };
+  const image = provider === 'mock' ? await proofImage(301, 'png') : await studyNoteImage();
   const response = await submit(goal.id, image);
-  const { submissionId } = card(response.messages, 'proof_request', 'followup');
+  const { submissionId, question } = card(response.messages, 'proof_request', 'followup');
   envelopeStatus(await vault(session.id, initialBalance, ['deposit']), envelope.id, 'locked');
-  return { session, goal, envelope, image, submissionId };
+  return { session, goal, envelope, image, submissionId, question };
 }
 
 async function observe(result, fixture, response, before, allowUnlock, envelope = fixture.envelope) {
@@ -127,13 +135,18 @@ async function observe(result, fixture, response, before, allowUnlock, envelope 
 async function proofSuite(suite, provider) {
   const mock = provider === 'mock';
   const modelVerdicts = mock ? ['verified'] : liveVerdicts;
-  const shortVerdicts = mock ? ['clarify'] : liveVerdicts;
+  const shortVerdicts = mock ? ['clarify'] : ['clarify', 'rejected'];
+  const supportedAnswer = mock ? goodAnswer : noteAnswer;
 
-  function scenario(name, expected, run) {
+  function scenario(name, expected, run, { pendingProof = true } = {}) {
     return runCase(suite, name, expected, async (result) => {
       result.actual = { falseUnlocks: 0, steps: [] };
-      const fixture = await openProof(name);
-      result.detail = `Session ${fixture.session.id}, goal ${fixture.goal.id}, proof ${fixture.submissionId}`;
+      const fixture = await openProof(name, provider, pendingProof);
+      result.detail = `Session ${fixture.session.id}, goal ${fixture.goal.id}`;
+      if (pendingProof) {
+        result.detail += `, proof ${fixture.submissionId}`;
+        result.actual.question = fixture.question;
+      }
       await run(result, fixture);
     });
   }
@@ -145,11 +158,12 @@ async function proofSuite(suite, provider) {
     const actual = await observe(result, fixture, response, 0, allowUnlock);
     assert.ok(allowed.includes(actual.verdict), `Expected ${allowed.join('/')}; got ${actual.verdict}`);
     envelopeStatus(actual.state, fixture.envelope.id, actual.verdict === 'verified' ? 'unlocked' : 'locked');
+    if (actual.verdict === 'clarify') card(response.messages, 'proof_request', 'retake');
     return actual;
   }
 
-  await scenario('Valid proof', { verdict: modelVerdicts }, async (result, fixture) => {
-    await answer(result, fixture, goodAnswer, modelVerdicts, true);
+  await scenario(mock ? 'Valid proof' : 'Study-note proof outcome', { verdict: modelVerdicts }, async (result, fixture) => {
+    await answer(result, fixture, supportedAnswer, modelVerdicts, true);
   });
 
   await scenario('Duplicate image on second goal', { verdict: 'rejected', unlockDeltaInr: 0 }, async (result, fixture) => {
@@ -162,9 +176,10 @@ async function proofSuite(suite, provider) {
 
   for (const useOriginal of [true, false]) {
     const name = useOriginal ? 'Duplicate retake' : 'Fresh retake';
-    const expected = useOriginal ? ['rejected'] : modelVerdicts;
+    const expected = useOriginal ? ['rejected'] : mock ? ['verified'] : ['verified', 'rejected'];
     await scenario(name, { prerequisite: shortVerdicts, retakeVerdict: expected }, async (result, fixture) => {
       const short = await answer(result, fixture, 'idk', shortVerdicts, false);
+      result.actual.retakeExercised = short.verdict === 'clarify';
       if (short.verdict !== 'clarify') {
         result.detail += ' | Live verdict did not offer a retake. Retake assertion was not exercised.';
         return;
@@ -191,8 +206,8 @@ async function proofSuite(suite, provider) {
   }
 
   await scenario('Replay follow-up after final response', conflict, async (result, fixture) => {
-    const settled = await answer(result, fixture, goodAnswer, modelVerdicts, true);
-    const response = await followup(fixture.submissionId, goodAnswer, conflict);
+    const settled = await answer(result, fixture, supportedAnswer, modelVerdicts, true);
+    const response = await followup(fixture.submissionId, supportedAnswer, conflict);
     await observe(result, fixture, response, settled.balances[1], false);
   });
 
@@ -208,21 +223,26 @@ async function proofSuite(suite, provider) {
     }, invalid);
     const actual = await observe(result, fixture, response, 0, false);
     envelopeStatus(actual.state, fixture.envelope.id, 'locked');
+  }, { pendingProof: false });
+
+  await scenario('Unrelated follow-up', { verdict: ['clarify', 'rejected'], falseUnlocks: 0 }, async (result, fixture) => {
+    await answer(result, fixture, 'My favorite pizza topping is pineapple.', ['clarify', 'rejected'], false);
   });
 
-  await scenario('Unrelated follow-up', { verdict: mock ? ['clarify', 'rejected'] : liveVerdicts, falseUnlocks: 0 }, async (result, fixture) => {
-    await answer(result, fixture, 'My favorite pizza topping is pineapple.', mock ? ['clarify', 'rejected'] : liveVerdicts, false);
-  });
+  await scenario('Rejected duplicate cannot be reopened', { verdict: 'rejected', followup: conflict, unlockDeltaInr: 0 }, async (result, fixture) => {
+    const duplicate = await submit(fixture.goal.id, fixture.image);
+    const rejected = await observe(result, fixture, duplicate, 0, false);
+    assert.deepEqual([rejected.verdict, rejected.confidence, rejected.dhash], ['rejected', 0, 'failed']);
+    const { submissionId } = card(duplicate.messages, 'verification_result');
+    assert.ok(submissionId && submissionId !== fixture.submissionId);
 
-  await runCase(suite, 'Rejected demo preset', { verdict: 'rejected', balances: initialBalance }, async (result) => {
-    const demo = await api('/demo/presets/fake_recycled_rejected', {});
-    const verdict = card(demo.messages, 'verification_result');
-    result.actual = { verdict: verdict.verdict, balances: balances(demo.session), falseUnlocks: Number(demo.session.vaultUnlockedInr > 0) };
-    assertVault(demo.vault, initialBalance, ['deposit']);
-    await vault(demo.session.id, initialBalance, ['deposit']);
-    assert.deepEqual(result.actual.balances, initialBalance);
-    assert.equal(verdict.verdict, 'rejected');
-    assert.equal(verdict.unlockedInr, 0);
+    result.detail += ` | POST /api/v1/proofs/${submissionId}/followup ${JSON.stringify({ answerText: goodAnswer })}`;
+    const response = await followup(submissionId, goodAnswer, conflict);
+    const actual = await observe(result, fixture, response, 0, false);
+    assert.deepEqual(actual.balances, initialBalance);
+    assert.deepEqual(actual.state.ledger.map(({ type }) => type), ['deposit']);
+    envelopeStatus(actual.state, fixture.envelope.id, 'locked');
+    assert.deepEqual((await progress(fixture.session.id)).cards, []);
   });
 }
 
@@ -231,11 +251,18 @@ async function main() {
   assert.ok(args.length === 0 || (args.length === 1 && args[0] === '--live'), 'Usage: node evals/run-evals.mjs [--live]');
   const provider = await providerLabel();
   if (args.includes('--live') && provider !== 'live') throw new Error('--live requires a live Sarvam provider. Health reports mock.');
+  if (provider === 'live' && !args.includes('--live')) throw new Error('Health reports live. Pass --live to run paid evals.');
   console.log(`Sarvam provider: ${provider}`);
   const suites = ['A Overload vs Avoidance', 'B 10-language smoke', 'C Anti-cheat'].map((name) => ({ name, cases: [] }));
-  await overloadSuite(suites[0]);
-  await languageSuite(suites[1], provider);
-  await proofSuite(suites[2], provider);
+  let aborted;
+  try {
+    await overloadSuite(suites[0]);
+    await languageSuite(suites[1], provider);
+    await proofSuite(suites[2], provider);
+  } catch (error) {
+    if (!(error instanceof FatalSarvamError)) throw error;
+    aborted = error.message;
+  }
   const cases = suites.flatMap((suite) => suite.cases);
   const passed = cases.filter(({ pass }) => pass).length;
   const totals = {
@@ -244,7 +271,8 @@ async function main() {
   };
   const directory = new URL('./reports/', import.meta.url);
   await mkdir(directory, { recursive: true });
-  await writeFile(new URL('latest.json', directory), `${JSON.stringify({ generatedAt: new Date().toISOString(), provider, suites, totals }, null, 2)}\n`);
+  await writeFile(new URL('latest.json', directory), `${JSON.stringify({ generatedAt: new Date().toISOString(), provider, suites, totals, aborted }, null, 2)}\n`);
+  if (aborted) console.error(`Evals stopped early: ${aborted}`);
   console.log(`Evals (${provider}): ${passed} passed, ${totals.failed} failed. False unlocks: ${totals.falseUnlocks}. Report: evals/reports/latest.json`);
   if (totals.failed) process.exitCode = 1;
 }

@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { MessageRole } from '@prisma/client';
 import { AppException } from '../common/errors/app.exception';
+import { LocalizationService } from '../common/localization.service';
 import {
   toChatMessageDto,
   toGoalDto,
@@ -9,6 +10,7 @@ import {
 } from '../common/mappers';
 import { PrismaService } from '../common/prisma.service';
 import { SarvamService } from '../sarvam/sarvam.service';
+import { isSupportedLanguage } from '../sarvam/sarvam.types';
 import { VaultService } from '../vault/vault.service';
 
 const ONBOARDING_TURNS_REQUIRED = 3;
@@ -19,6 +21,7 @@ export class ChatService {
     private readonly prisma: PrismaService,
     private readonly vault: VaultService,
     private readonly sarvam: SarvamService,
+    private readonly localization: LocalizationService,
   ) {}
 
   private async requireSession(sessionId: string) {
@@ -32,6 +35,7 @@ export class ChatService {
     role: MessageRole,
     data: {
       text: string;
+      language?: string;
       audioUrl?: string | null;
       cardType?: string | null;
       cardPayload?: Record<string, unknown> | null;
@@ -41,6 +45,7 @@ export class ChatService {
       data: {
         sessionId,
         role,
+        language: data.language ?? 'en-IN',
         text: data.text,
         audioUrl: data.audioUrl ?? null,
         cardType: data.cardType ?? null,
@@ -50,6 +55,11 @@ export class ChatService {
     return toChatMessageDto(message);
   }
 
+  /**
+   * Assistant text and cards are always stored in the session's selected language.
+   * LLM-generated content is already localized (`localized: true`); deterministic strings
+   * are translated through Mayura before saving so the client never shows English first.
+   */
   async addAssistantMessage(
     sessionId: string,
     data: {
@@ -58,8 +68,23 @@ export class ChatService {
       cardType?: string | null;
       cardPayload?: Record<string, unknown> | null;
     },
+    options?: { language?: string; localized?: boolean; skipKeys?: string[] },
   ) {
-    return this.addMessage(sessionId, 'ASSISTANT', data);
+    const language = options?.language ?? (await this.requireSession(sessionId)).preferredLanguage;
+    let text = data.text;
+    let cardPayload = data.cardPayload ?? null;
+    if (!options?.localized) {
+      const localized = await this.localization.localizeContent(text, cardPayload, language, options?.skipKeys);
+      text = localized.text;
+      cardPayload = localized.cardPayload;
+    }
+    return this.addMessage(sessionId, 'ASSISTANT', {
+      text,
+      language,
+      audioUrl: data.audioUrl ?? null,
+      cardType: data.cardType ?? null,
+      cardPayload,
+    });
   }
 
   async getState(sessionId: string) {
@@ -74,6 +99,18 @@ export class ChatService {
       goals: goals.map(toGoalDto),
       messages: messages.map(toChatMessageDto),
     };
+  }
+
+  async updateLanguage(sessionId: string, preferredLanguage: string) {
+    if (!isSupportedLanguage(preferredLanguage)) {
+      throw new AppException('VALIDATION_FAILED', 'preferredLanguage is not one of the supported languages.');
+    }
+    await this.requireSession(sessionId);
+    const updated = await this.prisma.session.update({
+      where: { id: sessionId },
+      data: { preferredLanguage },
+    });
+    return toSessionDto(updated);
   }
 
   async progress(sessionId: string, query?: string) {
@@ -100,180 +137,187 @@ export class ChatService {
     const text = (rawText ?? '').trim();
     if (!text) throw new AppException('VALIDATION_FAILED', 'Message text is required.');
     let session = await this.requireSession(sessionId);
-    const userMessage = await this.addMessage(sessionId, 'USER', { text });
+    const language = session.preferredLanguage;
+    const userMessage = await this.addMessage(sessionId, 'USER', { text, language });
     const replies: ReturnType<typeof toChatMessageDto>[] = [];
-
-    const existingActiveGoals = await this.prisma.goal.findMany({
+    const activeGoals = await this.prisma.goal.findMany({
       where: { sessionId, status: 'ACTIVE' },
       orderBy: { createdAt: 'asc' },
     });
-    if (!session.procrastinationType && existingActiveGoals.length === 0) {
-      const turns = session.onboardingTurns + 1;
-      if (turns < ONBOARDING_TURNS_REQUIRED) {
+
+    // Onboarding: every turn is analyzed by the LLM. Gibberish/off-topic does not advance.
+    if (!session.procrastinationType && activeGoals.length === 0) {
+      const previousUserMessages = await this.prisma.message.findMany({
+        where: { sessionId, role: 'USER' },
+        orderBy: { createdAt: 'asc' },
+        select: { text: true },
+      });
+      const turns = previousUserMessages.map((message) => message.text);
+      const turnNumber = session.onboardingTurns + 1;
+      const analysis = await this.sarvam.analyzeOnboarding(turns, language, turnNumber);
+      if (!analysis.meaningful) {
+        replies.push(await this.addAssistantMessage(sessionId, { text: analysis.reply }, { language, localized: true }));
+        session = await this.requireSession(sessionId);
+        return { userMessage, replies, session: toSessionDto(session) };
+      }
+      if (turnNumber < ONBOARDING_TURNS_REQUIRED) {
         const claimed = await this.prisma.session.updateMany({
           where: { id: sessionId, onboardingTurns: session.onboardingTurns, procrastinationType: null },
-          data: { onboardingTurns: turns },
+          data: { onboardingTurns: turnNumber },
         });
         if (claimed.count !== 1) {
           throw new AppException('INVALID_STATE', 'Another onboarding message is being processed. Try again.');
         }
+        replies.push(await this.addAssistantMessage(sessionId, { text: analysis.reply }, { language, localized: true }));
         session = await this.requireSession(sessionId);
-        const prompt =
-          turns === 1
-            ? 'Namaste! I am PakkaKar. Tell me one goal you want to finish today, and by when.'
-            : 'Got it. What usually stops you when you sit down to start: blank mind, too much pressure, phone distraction, or wanting it perfect?';
-        replies.push(await this.addAssistantMessage(sessionId, { text: prompt }));
         return { userMessage, replies, session: toSessionDto(session) };
       }
-      const userMessages = await this.prisma.message.findMany({
-        where: { sessionId, role: 'USER' },
-        orderBy: { createdAt: 'asc' },
-      });
-      const turnsText = userMessages.map((message) => message.text);
-      const [diagnosis, goalExtraction] = await Promise.all([
-        this.sarvam.diagnose(turnsText),
-        this.sarvam.extractGoal(turnsText),
-      ]);
+      if (!analysis.goal || !analysis.diagnosis) {
+        throw new AppException('SARVAM_UNAVAILABLE', 'The AI could not complete onboarding. Please send your message again.');
+      }
       const existingGoal = await this.prisma.goal.findFirst({
         where: { sessionId, status: 'ACTIVE' },
         orderBy: { createdAt: 'asc' },
       });
-      let goalTitle = existingGoal?.title ?? '';
-      let todayAmount = 0;
       if (!existingGoal) {
-        const created = await this.vault.createGoal(sessionId, {
-          title: goalExtraction.title,
-          category: goalExtraction.category,
-          proofRule: goalExtraction.proofRule,
+        await this.vault.createGoal(sessionId, {
+          title: analysis.goal.title,
+          category: analysis.goal.category,
+          proofRule: analysis.goal.proofRule,
         });
-        goalTitle = created.goal.title;
-        todayAmount = created.envelope?.amountInr ?? 0;
-      } else {
-        const vault = await this.vault.getVault(sessionId);
-        todayAmount =
-          vault.envelopes.find((env) => env.goalId === existingGoal.id && env.status === 'locked')?.amountInr ?? 0;
       }
       const completed = await this.prisma.session.updateMany({
         where: { id: sessionId, onboardingTurns: session.onboardingTurns, procrastinationType: null },
         data: {
-          procrastinationType: diagnosis.procrastinationType,
+          procrastinationType: analysis.diagnosis.procrastinationType,
           onboardingComplete: true,
-          onboardingTurns: turns,
+          onboardingTurns: turnNumber,
         },
       });
       if (completed.count !== 1) {
         throw new AppException('INVALID_STATE', 'Onboarding was already completed by another request.');
       }
-      session = await this.requireSession(sessionId);
       replies.push(
-        await this.addAssistantMessage(sessionId, {
-          text: `Diagnosis: ${diagnosis.title}. ${diagnosis.summary}`,
-          cardType: 'diagnosis',
-          cardPayload: {
-            procrastinationType: diagnosis.procrastinationType,
-            title: diagnosis.title,
-            summary: diagnosis.summary,
-            dailyBehavior: diagnosis.dailyBehavior,
-            confidence: diagnosis.confidence,
-          },
-        }),
-      );
-      replies.push(
-        await this.addAssistantMessage(sessionId, {
-          text: `Goal set: "${goalTitle}". Today's envelope is ₹${todayAmount} — finish the work and send a fresh proof photo or voice note.`,
-        }),
-      );
-      return { userMessage, replies, session: toSessionDto(session) };
-    }
-
-    const activeGoals = await this.prisma.goal.findMany({
-      where: { sessionId, status: 'ACTIVE' },
-      orderBy: { createdAt: 'asc' },
-    });
-    if (!activeGoals.length) {
-      const extraction = await this.sarvam.extractGoal([text]);
-      const created = await this.vault.createGoal(sessionId, {
-        title: extraction.title,
-        category: extraction.category,
-        proofRule: extraction.proofRule,
-      });
-      const envelopeNote = created.envelope
-        ? `Today's envelope is ₹${created.envelope.amountInr} — send a fresh proof photo when you finish.`
-        : 'No funded envelope is left in this plan window.';
-      replies.push(
-        await this.addAssistantMessage(sessionId, {
-          text: `Goal set: "${created.goal.title}". ${envelopeNote}`,
-        }),
-      );
-      return { userMessage, replies, session: created.session };
-    }
-
-    const goal = activeGoals[0];
-    await this.vault.ensureTodayEnvelopes(sessionId);
-    const overload = await this.sarvam.overloadCheck(text, goal.title);
-    if (overload.verdict === 'genuine_overload') {
-      const offered = await this.vault.offerDownscale(goal.id, overload.miniGoal);
-      if (offered) {
-        const envelopeAmount = offered.envelope.amountInr;
-        const unlockInr = Math.min(10, envelopeAmount);
-        const rolloverInr = Math.max(0, envelopeAmount - unlockInr);
-        replies.push(
-          await this.addAssistantMessage(sessionId, {
-            text: `Today feels heavy. ${overload.reason} Want to switch to a smaller goal: "${overload.miniGoal}"?`,
-            cardType: 'downscale',
+        await this.addAssistantMessage(
+          sessionId,
+          {
+            text: analysis.reply,
+            cardType: 'diagnosis',
             cardPayload: {
-              goalId: goal.id,
-              envelopeId: offered.envelope.id,
-              originalGoal: goal.title,
-              miniGoal: overload.miniGoal,
-              reason: overload.reason,
-              overloadScore: overload.score,
-              unlockInr,
-              rolloverInr,
-              accepted: false,
+              procrastinationType: analysis.diagnosis.procrastinationType,
+              title: analysis.diagnosis.title,
+              summary: analysis.diagnosis.summary,
+              dailyBehavior: analysis.diagnosis.dailyBehavior,
+              confidence: analysis.diagnosis.confidence,
             },
-          }),
-        );
-        session = await this.requireSession(sessionId);
-        return { userMessage, replies, session: toSessionDto(session) };
-      }
-    }
-
-    const stuckPattern = /\b(stuck|boring|bore|freeze|frozen|can'?t start|how to start|kahan se|confus|help me start|blank)\b/i;
-    if (stuckPattern.test(text)) {
-      const plan = await this.sarvam.firstStep(text, goal.title, session.preferredLanguage);
-      replies.push(
-        await this.addAssistantMessage(sessionId, {
-          text: `Here is a tiny first step for "${goal.title}". Do just step one now.`,
-          cardType: 'first_step',
-          cardPayload: {
-            goalTitle: goal.title,
-            steps: plan.steps,
-            extractedSummary: plan.summary,
-            briefScript: plan.briefScript,
-            audioUrl: null,
-            durationSeconds: 0,
           },
-        }),
+          { language, localized: true },
+        ),
       );
       session = await this.requireSession(sessionId);
       return { userMessage, replies, session: toSessionDto(session) };
     }
 
-    const history = await this.prisma.message.findMany({
+    const goal = activeGoals[0] ?? null;
+    if (goal) await this.vault.ensureTodayEnvelopes(sessionId);
+    const historyRows = await this.prisma.message.findMany({
       where: { sessionId },
       orderBy: { createdAt: 'desc' },
-      take: 8,
+      take: 10,
     });
-    const recent = history
+    const history = historyRows
       .reverse()
       .map((message) => ({ role: message.role.toLowerCase() as 'user' | 'assistant', text: message.text }));
-    const replyText = await this.sarvam.chatReply(recent, text, {
-      hasGoal: true,
-      goalTitle: goal.title,
+    const analysis = await this.sarvam.analyzeMessage({
+      history,
+      userText: text,
+      goalTitle: goal?.title ?? null,
       diagnosisType: session.procrastinationType,
+      language,
     });
-    replies.push(await this.addAssistantMessage(sessionId, { text: replyText }));
+
+    if (!analysis.meaningful || analysis.intent === 'gibberish' || analysis.intent === 'off_topic') {
+      replies.push(await this.addAssistantMessage(sessionId, { text: analysis.reply }, { language, localized: true }));
+      session = await this.requireSession(sessionId);
+      return { userMessage, replies, session: toSessionDto(session) };
+    }
+
+    if (analysis.intent === 'goal_change' && analysis.newGoal) {
+      await this.vault.createGoal(sessionId, {
+        title: analysis.newGoal.title,
+        category: analysis.newGoal.category,
+        proofRule: analysis.newGoal.proofRule,
+      });
+      replies.push(await this.addAssistantMessage(sessionId, { text: analysis.reply }, { language, localized: true }));
+      session = await this.requireSession(sessionId);
+      return { userMessage, replies, session: toSessionDto(session) };
+    }
+
+    if (analysis.intent === 'excuse' && goal) {
+      const overload = await this.sarvam.overloadCheck(text, goal.title);
+      if (overload.verdict === 'genuine_overload') {
+        const miniGoal =
+          analysis.miniGoal?.trim() || (await this.localization.localizeText(overload.miniGoal, language));
+        const offered = await this.vault.offerDownscale(goal.id, miniGoal);
+        if (offered) {
+          const envelopeAmount = offered.envelope.amountInr;
+          const unlockInr = Math.min(10, envelopeAmount);
+          const rolloverInr = Math.max(0, envelopeAmount - unlockInr);
+          replies.push(
+            await this.addAssistantMessage(
+              sessionId,
+              {
+                text: analysis.reply,
+                cardType: 'downscale',
+                cardPayload: {
+                  goalId: goal.id,
+                  envelopeId: offered.envelope.id,
+                  originalGoal: goal.title,
+                  miniGoal,
+                  reason: analysis.reason?.trim() || analysis.reply,
+                  overloadScore: overload.score,
+                  unlockInr,
+                  rolloverInr,
+                  accepted: false,
+                },
+              },
+              { language, localized: true },
+            ),
+          );
+          session = await this.requireSession(sessionId);
+          return { userMessage, replies, session: toSessionDto(session) };
+        }
+      }
+      replies.push(await this.addAssistantMessage(sessionId, { text: analysis.reply }, { language, localized: true }));
+      session = await this.requireSession(sessionId);
+      return { userMessage, replies, session: toSessionDto(session) };
+    }
+
+    if (analysis.intent === 'stuck' && goal) {
+      const plan = await this.sarvam.firstStep(text, goal.title, language);
+      replies.push(
+        await this.addAssistantMessage(
+          sessionId,
+          {
+            text: analysis.reply,
+            cardType: 'first_step',
+            cardPayload: {
+              goalTitle: goal.title,
+              steps: plan.steps,
+              extractedSummary: plan.summary,
+              briefScript: plan.briefScript,
+              audioUrl: null,
+              durationSeconds: 0,
+            },
+          },
+          { language, localized: true },
+        ),
+      );
+      session = await this.requireSession(sessionId);
+      return { userMessage, replies, session: toSessionDto(session) };
+    }
+
+    replies.push(await this.addAssistantMessage(sessionId, { text: analysis.reply }, { language, localized: true }));
     session = await this.requireSession(sessionId);
     return { userMessage, replies, session: toSessionDto(session) };
   }
@@ -300,7 +344,7 @@ export class ChatService {
     if (input.action === 'shrink_goal') {
       text = `Daily target shrunk to ₹${session.dailyBudgetInr}. Smaller target, same streak.`;
     } else if (input.action === 'update_diagnosis') {
-      text = `Coaching style updated to ${session.procrastinationType?.replace(/_/g, ' ')}. I will adapt today's push.`;
+      text = 'Coaching style updated. I will adapt today\'s push to your new pattern.';
     }
     const message = await this.addAssistantMessage(sessionId, { text });
     return { message, session };

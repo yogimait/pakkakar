@@ -2,13 +2,10 @@ import type {
   ApiEnvelope,
   ChatReplyResponse,
   CreateGoalResponse,
-  DemoPresetInfo,
-  DemoPresetLoadResponse,
   GoalCategory,
   HealthResponse,
   LanguageCode,
   MessagesSessionResponse,
-  PresetKey,
   ProcrastinationType,
   ProgressCardDto,
   RecalibrateResponse,
@@ -119,6 +116,19 @@ export const api = {
   getSessionState(sessionId: string): Promise<SessionStateResponse> {
     return request<SessionStateResponse>(
       `/api/v1/sessions/${encodeURIComponent(sessionId)}/state`
+    );
+  },
+
+  updateLanguage(
+    sessionId: string,
+    preferredLanguage: LanguageCode
+  ): Promise<SessionDto> {
+    return request<SessionDto>(
+      `/api/v1/sessions/${encodeURIComponent(sessionId)}/language`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ preferredLanguage }),
+      }
     );
   },
 
@@ -280,20 +290,6 @@ export const api = {
     const q = encodeURIComponent(query);
     return request<{ cards: ProgressCardDto[] }>(
       `/api/v1/sessions/${encodeURIComponent(sessionId)}/progress?q=${q}`
-    );
-  },
-
-  getDemoPresets(): Promise<{ presets: DemoPresetInfo[] }> {
-    return request<{ presets: DemoPresetInfo[] }>('/api/v1/demo/presets');
-  },
-
-  loadDemoPreset(key: PresetKey): Promise<DemoPresetLoadResponse> {
-    return request<DemoPresetLoadResponse>(
-      `/api/v1/demo/presets/${encodeURIComponent(key)}`,
-      {
-        method: 'POST',
-        body: JSON.stringify({}),
-      }
     );
   },
 };

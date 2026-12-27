@@ -23,6 +23,12 @@ export class CreateSessionDto {
   preferredLanguage?: string;
 }
 
+export class UpdateLanguageDto {
+  @IsString()
+  @IsNotEmpty()
+  preferredLanguage: string;
+}
+
 export class ChatDto {
   @IsString()
   @IsNotEmpty()

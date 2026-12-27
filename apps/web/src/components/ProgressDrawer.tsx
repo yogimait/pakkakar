@@ -3,10 +3,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { BookOpen, Search, X } from 'lucide-react';
 import { formatDateIst, formatTimeIst } from '@/lib/helpers';
+import type { UiLabels } from '@/lib/i18n';
 import type { ProgressCardDto } from '@/lib/types';
 
 interface ProgressDrawerProps {
   open: boolean;
+  locale: string;
+  labels: UiLabels;
   onClose: () => void;
   cards: ProgressCardDto[];
   loading: boolean;
@@ -16,6 +19,8 @@ interface ProgressDrawerProps {
 
 export function ProgressDrawer({
   open,
+  locale,
+  labels,
   onClose,
   cards,
   loading,
@@ -61,30 +66,28 @@ export function ProgressDrawer({
     <div className="fixed inset-0 z-40 flex justify-end bg-black/35">
       <button
         type="button"
-        aria-label="Close progress drawer backdrop"
+        aria-label={labels.cancel}
         onClick={onClose}
         className="flex-1 cursor-default"
       />
       <aside
         role="dialog"
         aria-modal="true"
-        aria-label="Verified notes"
+        aria-label={labels.progressTitle}
         className="animate-drawer-in flex h-dvh w-full flex-col border-l border-[var(--border-hairline)] bg-[var(--bg-canvas)] shadow-[var(--shadow-overlay)] md:max-w-[420px]"
       >
         <div className="flex items-center justify-between border-b border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-3">
           <div>
             <h2 className="font-display text-[19px] font-semibold text-[var(--ink-primary)]">
-              Verified notes
+              {labels.progressTitle}
             </h2>
-            <p className="text-[12px] text-[var(--ink-muted)]">
-              Searchable extracts saved from accepted proofs
-            </p>
+            <p className="text-[12px] text-[var(--ink-muted)]">{labels.progressSubtitle}</p>
           </div>
           <button
             ref={closeButtonRef}
             type="button"
             onClick={onClose}
-            aria-label="Close Progress Vault drawer"
+            aria-label={labels.cancel}
             className="flex h-11 w-11 items-center justify-center rounded-lg border border-[var(--border-hairline)] text-[var(--ink-secondary)] transition-colors hover:bg-[var(--bg-subtle)]"
           >
             <X className="h-4 w-4" />
@@ -98,8 +101,8 @@ export function ProgressDrawer({
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search verified notes…"
-              aria-label="Search Progress Vault"
+              placeholder={labels.searchNotesPlaceholder}
+              aria-label={labels.searchNotesPlaceholder}
               className="min-h-[44px] w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] py-2 pl-9 pr-3 text-[14px] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)]"
             />
           </div>
@@ -114,22 +117,20 @@ export function ProgressDrawer({
                 onClick={() => onSearch(query.trim())}
                 className="min-h-[36px] font-semibold underline"
               >
-                Retry
+                {labels.retry}
               </button>
             </div>
           )}
 
           {loading ? (
-            <p className="text-[13.5px] text-[var(--ink-muted)]">Searching verified notes…</p>
+            <p className="text-[13.5px] text-[var(--ink-muted)]">{labels.searchingNotes}</p>
           ) : cards.length === 0 ? (
             <div className="rounded-xl border border-dashed border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 text-center">
               <BookOpen className="mx-auto mb-2 h-6 w-6 text-[var(--ink-muted)]" />
               <p className="font-display text-[16px] font-semibold text-[var(--ink-primary)]">
-                {query.trim() ? 'No matching notes found' : 'No verified notes yet'}
+                {query.trim() ? labels.noMatchingNotes : labels.noNotesYet}
               </p>
-              <p className="mt-1 text-[13px] text-[var(--ink-muted)]">
-                Verified notes will appear here after a proof is accepted.
-              </p>
+              <p className="mt-1 text-[13px] text-[var(--ink-muted)]">{labels.notesEmptyCopy}</p>
             </div>
           ) : (
             <ul className="space-y-3">
@@ -160,7 +161,7 @@ export function ProgressDrawer({
                     </p>
                     <div className="mt-2.5 flex items-center justify-between gap-2 text-[12px] text-[var(--ink-muted)]">
                       <span className="tabular-nums">
-                        {formatDateIst(card.createdAt)} {formatTimeIst(card.createdAt)}
+                        {formatDateIst(card.createdAt, locale)} {formatTimeIst(card.createdAt, locale)}
                       </span>
                       {longText && (
                         <button
@@ -168,7 +169,7 @@ export function ProgressDrawer({
                           onClick={() => toggleExpand(card.id)}
                           className="min-h-[36px] font-semibold text-[var(--accent-primary)] hover:underline"
                         >
-                          {expanded ? 'Show less' : 'Read full note'}
+                          {expanded ? labels.showLess : labels.readFullNote}
                         </button>
                       )}
                     </div>

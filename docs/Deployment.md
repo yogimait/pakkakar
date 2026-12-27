@@ -11,7 +11,7 @@ Status: **deployed 2026-12-27.**
 | Render Blueprint | `exs-dco3hq7lk1mc73dm8bvg` (`pakkakar`, auto-sync main) |
 | Vercel project | `prj_170jUuW0cb3zphZ8NwYVUAYCuEog` (`pakkakar`, root `apps/web`, Node 22.x, deployment protection off) |
 
-Env on Render: `SARVAM_API_KEY` (secret, set), `SARVAM_PROVIDER=auto`, `DATABASE_URL` (from blueprint), `WEB_ORIGIN=https://pakkakar.vercel.app`, `STORAGE_DIR=storage`, `NODE_VERSION=22.12.0`. Env on Vercel: `NEXT_PUBLIC_API_URL=https://pakkakar-api-w5sh.onrender.com` (production/preview/development). Note: the first Render deploy built before the secret was applied; a manual redeploy (`trigger_deploy`) was required to pick up `SARVAM_API_KEY` and flip health to `live`.
+Env on Render: `SARVAM_API_KEY` (secret, set), `SARVAM_PROVIDER=live`, `DATABASE_URL` (from blueprint), `WEB_ORIGIN=https://pakkakar.vercel.app`, `STORAGE_DIR=storage`, `NODE_VERSION=22.12.0`. Env on Vercel: `NEXT_PUBLIC_API_URL=https://pakkakar-api-w5sh.onrender.com` (production/preview/development). Note: the first Render deploy built before the secret was applied; a manual redeploy (`trigger_deploy`) was required to pick up `SARVAM_API_KEY` and flip health to `live`. Changing env vars on Render triggers a restart/redeploy; wait for `/health` to show `sarvamProvider: "live"` again.
 
 ## Target shape
 
@@ -32,8 +32,8 @@ flowchart LR
 
 1. Render Dashboard -> **New** -> **Blueprint** -> select `yogimait/pakkakar` -> Apply. `render.yaml` creates the web service and Postgres.
 2. Set secret env vars on `pakkakar-api`:
-   - `SARVAM_API_KEY=<your key>` (required for live Sarvam; without it provider falls back to mock)
-   - `SARVAM_PROVIDER=auto` (already in blueprint)
+   - `SARVAM_API_KEY=<your key>` (required; live mode never falls back to mock)
+   - `SARVAM_PROVIDER=live` (already in blueprint; `mock` is explicit test mode only)
    - `WEB_ORIGIN=https://<your-vercel-domain>` (optional for `*.vercel.app` because API CORS already allows any `https://*.vercel.app` origin; set for custom domains; comma-separated list allowed)
    - `NODE_VERSION=22.12.0` (in blueprint)
    - `DATABASE_URL` is wired automatically from `pakkakar-db`
@@ -66,8 +66,8 @@ flowchart LR
 - [x] `GET https://pakkakar-api-w5sh.onrender.com/docs` Swagger loads (HTTP 200).
 - [x] Web URL `https://pakkakar.vercel.app` loads (HTTP 200, title "PakkaKar - Passbook Ledger Accountability"); built JS bundle contains `pakkakar-api-w5sh.onrender.com`.
 - [x] CORS preflight from `https://pakkakar.vercel.app` -> HTTP 204, `Access-Control-Allow-Origin: https://pakkakar.vercel.app`.
-- [x] Demo preset POST `valid_handwritten_unlock` on Render -> HTTP 201, envelope `status: true`, 4 messages, session unlocked ₹20 / locked ₹180; follow-up GET vault persisted 2 ledger entries + envelope `unlocked` in Render Postgres (zero Sarvam credits).
-- [ ] Real chat onboarding + live proof on desktop/mobile HTTPS after deploy (local live check already verified all 7 products; deployed live call not repeated to conserve credits).
+- [ ] Real chat onboarding (Hindi) + real proof on desktop/mobile HTTPS after deploy: replies/cards fully in selected language, gibberish gets clarifying reply without advancing onboarding; all 7 products verified live locally; deployed chat smoke tested with minimal calls.
+- [ ] Language switch: localizing overlay, full UI + history switch together, no English-first flash.
 - [ ] Real mobile camera/mic over HTTPS (camera/mic components verified locally via Edge E2E).
 - [ ] Language switcher `/translate` on deployed URL (endpoint verified live locally; CORS verified deployed).
 - [x] Secrets: `SARVAM_API_KEY` only server-side on Render; Vercel has only `NEXT_PUBLIC_API_URL`.
@@ -75,8 +75,8 @@ flowchart LR
 
 ## Cost and credits guardrails
 
-- Sarvam free credit pool is shared (₹1000 total). Demo presets never call Sarvam. Real chat/proof/first-step calls consume credits; Document AI Parse is the most expensive per call. For demos, use presets + one real proof max.
-- `evals/run-evals.mjs --live` hits all 10 languages and multiple proof cases; run only when credits allow.
+- Sarvam credit pool is shared (₹1000 total). Demo presets are removed; every chat/proof/first-step call consumes credits. Document AI Parse is the most expensive per call. Keep demos to one real proof max.
+- `evals/run-evals.mjs --live` hits all 10 languages and multiple proof cases; run once after fixes and record the report.
 - Render/Vercel free tiers suffice for the hackathon submission.
 
 ## Rollback

@@ -5,11 +5,10 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { AppException } from '../common/errors/app.exception';
 import {
-  mockChatReply,
+  mockAnalyzeMessage,
+  mockAnalyzeOnboarding,
   mockClef,
-  mockDiagnose,
   mockDocumentText,
-  mockExtractGoal,
   mockFirstStep,
   mockFollowupQuestion,
   mockOverloadCheck,
@@ -18,10 +17,14 @@ import {
   mockTranscribe,
 } from './sarvam.mock';
 import {
+  ChatIntent,
   ClefResult,
   DiagnosisResult,
   FirstStepPlan,
   GoalExtraction,
+  MessageAnalysis,
+  MessageAnalysisInput,
+  OnboardingTurnResult,
   OverloadResult,
   PrismInput,
   PrismVerdictResult,
@@ -30,7 +33,6 @@ import {
 } from './sarvam.types';
 
 type ChatMessageInput = { role: 'system' | 'user' | 'assistant'; content: string };
-type HistoryItem = { role: 'user' | 'assistant'; text: string };
 
 const CHAT_MODEL = 'sarvam-105b-conversations';
 const PRISM_MODEL = 'sarvam-prism';
@@ -38,6 +40,30 @@ const CLEF_MODEL = 'clef';
 const STT_MODEL = 'saaras:v4';
 const TTS_MODEL = 'bulbul:v4-flash';
 const TRANSLATE_MODEL = 'mayura:v1';
+const GOAL_CATEGORIES = ['reading', 'cleaning', 'fitness', 'study', 'custom'];
+const PROCRASTINATION_TYPES = ['blank_page_freeze', 'overwhelm', 'distraction_loop', 'perfectionism'];
+const CHAT_INTENTS: ChatIntent[] = ['excuse', 'stuck', 'goal_change', 'general', 'proof_help', 'gibberish', 'off_topic'];
+
+const LANGUAGE_NAMES: Record<string, string> = {
+  'hi-IN': 'Hindi in Devanagari script',
+  'mr-IN': 'Marathi in Devanagari script',
+  'ta-IN': 'Tamil in Tamil script',
+  'te-IN': 'Telugu in Telugu script',
+  'bn-IN': 'Bengali in Bengali script',
+  'gu-IN': 'Gujarati in Gujarati script',
+  'kn-IN': 'Kannada in Kannada script',
+  'ml-IN': 'Malayalam in Malayalam script',
+  'pa-IN': 'Punjabi in Gurmukhi script',
+  'od-IN': 'Odia in Odia script',
+  'en-IN': 'English',
+};
+
+export function languageRule(language: string): string {
+  if (language === 'en-IN') return 'Write every user-facing string in clear simple English.';
+  const name = LANGUAGE_NAMES[language] ?? 'the selected Indian language';
+  const languageName = name.split(' in ')[0];
+  return `Write EVERY user-facing string strictly in ${name}. Do not write English sentences or romanized text (only brand name PakkaKar, JSON keys, enum values and numbers may stay as-is). Use natural everyday ${languageName}.`;
+}
 
 function stripCodeFences(text: string): string {
   return text.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
@@ -117,20 +143,22 @@ function collectTextBlocks(value: unknown, out: string[]): void {
 }
 
 /**
- * Single seam for every Sarvam AI call. `auto` uses live calls when SARVAM_API_KEY is
- * set, otherwise the deterministic mock provider (no external calls, same interface).
+ * Single seam for every Sarvam AI call.
+ * `SARVAM_PROVIDER=mock` is an explicit test mode only. Every other value (default `live`)
+ * uses real Sarvam calls and never silently falls back to mock output on failure.
  */
 @Injectable()
 export class SarvamService {
   private readonly logger = new Logger(SarvamService.name);
-  private readonly providerMode: 'auto' | 'live' | 'mock';
+  private readonly providerMode: 'live' | 'mock';
   private readonly apiKey: string;
   private readonly baseUrl: string;
   private readonly storageDir: string;
   private readonly ttsSpeaker: string;
 
   constructor(private readonly config: ConfigService) {
-    this.providerMode = (this.config.get<string>('SARVAM_PROVIDER') ?? 'auto') as 'auto' | 'live' | 'mock';
+    const configured = (this.config.get<string>('SARVAM_PROVIDER') ?? 'live').trim().toLowerCase();
+    this.providerMode = configured === 'mock' ? 'mock' : 'live';
     this.apiKey = (this.config.get<string>('SARVAM_API_KEY') ?? '').trim();
     this.baseUrl = (this.config.get<string>('SARVAM_BASE_URL') ?? 'https://api.sarvam.ai').replace(/\/+$/, '');
     this.storageDir = resolve(process.cwd(), this.config.get<string>('STORAGE_DIR') ?? 'storage');
@@ -138,13 +166,15 @@ export class SarvamService {
   }
 
   isLive(): boolean {
-    if (this.providerMode === 'live') return true;
-    if (this.providerMode === 'mock') return false;
-    return this.apiKey.length > 0;
+    return this.providerMode === 'live';
   }
 
   providerLabel(): 'live' | 'mock' {
-    return this.isLive() ? 'live' : 'mock';
+    return this.providerMode;
+  }
+
+  hasApiKey(): boolean {
+    return this.apiKey.length > 0;
   }
 
   private liveHeaders(): Record<string, string> {
@@ -215,19 +245,30 @@ export class SarvamService {
   }
 
   private async chatJson<T>(system: string, user: string, maxTokens = 700): Promise<T> {
-    const result = await this.liveJson<{ choices?: { message?: { content?: string } }[] }>('/v2/chat/completions', {
-      json: {
-        model: CHAT_MODEL,
-        messages: [
-          { role: 'system', content: system },
-          { role: 'user', content: user },
-        ] satisfies ChatMessageInput[],
-        temperature: 0.2,
-        max_tokens: maxTokens,
-      },
+    let lastParseError: unknown;
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      const result = await this.liveJson<{ choices?: { message?: { content?: string } }[] }>('/v2/chat/completions', {
+        json: {
+          model: CHAT_MODEL,
+          messages: [
+            { role: 'system', content: system },
+            { role: 'user', content: user },
+          ] satisfies ChatMessageInput[],
+          temperature: 0.2,
+          max_tokens: maxTokens,
+        },
+      });
+      const content = result.choices?.[0]?.message?.content ?? '';
+      try {
+        return parseJsonObject<T>(content);
+      } catch (error) {
+        lastParseError = error;
+        this.logger.warn(`105B JSON parse failed (attempt ${attempt + 1}): ${String(error)}`);
+      }
+    }
+    throw new AppException('SARVAM_UNAVAILABLE', 'The AI returned an unreadable response. Please try again.', {
+      parse: String(lastParseError),
     });
-    const content = result.choices?.[0]?.message?.content ?? '';
-    return parseJsonObject<T>(content);
   }
 
   private async liveChatText(system: string, user: string, maxTokens = 400): Promise<string> {
@@ -238,79 +279,91 @@ export class SarvamService {
           { role: 'system', content: system },
           { role: 'user', content: user },
         ] satisfies ChatMessageInput[],
-        temperature: 0.4,
+        temperature: 0.3,
         max_tokens: maxTokens,
       },
     });
     return (result.choices?.[0]?.message?.content ?? '').trim();
   }
 
-  async diagnose(turns: string[]): Promise<DiagnosisResult> {
-    if (!this.isLive()) return mockDiagnose(turns);
-    try {
-      const parsed = await this.chatJson<Partial<DiagnosisResult>>(
-        'You are PakkaKar, an anti-procrastination coach for Indian students and young professionals. Classify the user\'s primary procrastination pattern from the conversation. Return strict JSON only: {"procrastinationType":"blank_page_freeze|overwhelm|distraction_loop|perfectionism","title":string,"summary":string,"dailyBehavior":string,"confidence":number between 0 and 1}. Keep summary under 30 words and dailyBehavior under 20 words.',
-        `Conversation:\n${turns.map((turn, i) => `${i + 1}. ${turn}`).join('\n')}`,
-      );
-      const allowed = ['blank_page_freeze', 'overwhelm', 'distraction_loop', 'perfectionism'];
-      if (!parsed.procrastinationType || !allowed.includes(parsed.procrastinationType)) {
-        return mockDiagnose(turns);
-      }
-      const fallback = mockDiagnose(turns);
-      return {
-        procrastinationType: parsed.procrastinationType,
-        title: parsed.title || fallback.title,
-        summary: parsed.summary || fallback.summary,
-        dailyBehavior: parsed.dailyBehavior || fallback.dailyBehavior,
-        confidence: typeof parsed.confidence === 'number' ? clamp01(parsed.confidence) : fallback.confidence,
-      };
-    } catch (error) {
-      this.logger.warn(`diagnose fell back to mock: ${String(error)}`);
-      return mockDiagnose(turns);
-    }
+  private normalizeGoal(raw: Partial<GoalExtraction> | null | undefined): GoalExtraction | null {
+    if (!raw || typeof raw.title !== 'string' || !raw.title.trim()) return null;
+    const category = raw.category && GOAL_CATEGORIES.includes(raw.category) ? raw.category : 'custom';
+    return {
+      title: raw.title.trim().slice(0, 120),
+      category: category as GoalExtraction['category'],
+      proofRule: (raw.proofRule ?? '').trim() || 'A fresh photo or short voice note showing the finished work.',
+    };
   }
 
-  async extractGoal(turns: string[]): Promise<GoalExtraction> {
-    if (!this.isLive()) return mockExtractGoal(turns);
-    try {
-      const parsed = await this.chatJson<Partial<GoalExtraction>>(
-        'Extract one concrete daily goal from the user\'s onboarding messages. Return strict JSON only: {"title":string (imperative task, max 60 chars),"category":"reading|cleaning|fitness|study|custom","proofRule":string (one short sentence describing acceptable proof)}.',
-        `User messages:\n${turns.join('\n')}`,
-        300,
-      );
-      const fallback = mockExtractGoal(turns);
-      const categories = ['reading', 'cleaning', 'fitness', 'study', 'custom'];
-      return {
-        title: parsed.title || fallback.title,
-        category: parsed.category && categories.includes(parsed.category) ? parsed.category : fallback.category,
-        proofRule: parsed.proofRule || fallback.proofRule,
-      };
-    } catch (error) {
-      this.logger.warn(`extractGoal fell back to mock: ${String(error)}`);
-      return mockExtractGoal(turns);
+  private normalizeDiagnosis(raw: Partial<DiagnosisResult> | null | undefined): DiagnosisResult | null {
+    if (!raw || typeof raw.procrastinationType !== 'string' || !PROCRASTINATION_TYPES.includes(raw.procrastinationType)) {
+      return null;
     }
+    if (!raw.title || !raw.summary || !raw.dailyBehavior) return null;
+    return {
+      procrastinationType: raw.procrastinationType as DiagnosisResult['procrastinationType'],
+      title: String(raw.title),
+      summary: String(raw.summary),
+      dailyBehavior: String(raw.dailyBehavior),
+      confidence: typeof raw.confidence === 'number' ? clamp01(raw.confidence) : 0.8,
+    };
   }
 
-  async chatReply(
-    history: HistoryItem[],
-    userText: string,
-    ctx: { hasGoal: boolean; goalTitle?: string | null; diagnosisType?: string | null },
-  ): Promise<string> {
-    if (!this.isLive()) return mockChatReply(userText, ctx.hasGoal);
-    try {
-      const system =
-        'You are PakkaKar, a warm, practical anti-procrastination accountability coach for Indian users. Reply in 1-2 short sentences. Be direct and encouraging. Mention the next concrete action (send proof photo, answer follow-up, or ask for a smaller goal if overloaded). Do not invent amounts other than today\'s daily reward. No markdown headings.';
-      const context = `Session state: hasGoal=${ctx.hasGoal}, goalTitle=${ctx.goalTitle ?? 'none'}, procrastinationType=${ctx.diagnosisType ?? 'unknown'}.`;
-      const recent = history
-        .slice(-6)
-        .map((item) => `${item.role}: ${item.text}`)
-        .join('\n');
-      const reply = await this.liveChatText(system, `${context}\nRecent chat:\n${recent}\nuser: ${userText}`);
-      return reply || mockChatReply(userText, ctx.hasGoal);
-    } catch (error) {
-      this.logger.warn(`chatReply fell back to mock: ${String(error)}`);
-      return mockChatReply(userText, ctx.hasGoal);
+  async analyzeOnboarding(turns: string[], language: string, turnNumber: number): Promise<OnboardingTurnResult> {
+    if (!this.isLive()) return mockAnalyzeOnboarding(turns, turnNumber);
+    const system = `You are PakkaKar, a warm anti-procrastination accountability coach for Indian students and young professionals.
+${languageRule(language)}
+Return strict JSON only with these keys: {"meaningful":boolean,"reply":string,"goal":{"title":string,"category":"reading|cleaning|fitness|study|custom","proofRule":string}|null,"diagnosis":{"procrastinationType":"blank_page_freeze|overwhelm|distraction_loop|perfectionism","title":string,"summary":string,"dailyBehavior":string,"confidence":number}|null}.
+Rules:
+- If the latest user message is gibberish, random characters, has no understandable words, is off-topic small talk, or contains no useful goal/blocker information: set meaningful=false, write ONE short friendly clarifying question in the required language asking for one daily goal, and set goal=null, diagnosis=null.
+- If meaningful and turnNumber is 1 or 2: meaningful=true; reply with ONE short context-aware question in the required language (acknowledge what they said, then ask next onboarding question: their goal/deadline or what stops them from starting); diagnosis=null; goal can be extracted when clear.
+- If meaningful and turnNumber is 3 or more: meaningful=true; reply must be a short encouraging confirmation sentence in the required language; goal MUST be a concrete extracted goal from their messages; diagnosis MUST be complete with one of the four procrastinationType values, a short title, summary and dailyBehavior in the required language.`;
+    const parsed = await this.chatJson<Partial<OnboardingTurnResult>>(
+      system,
+      `turnNumber: ${turnNumber}\nConversation user messages so far (oldest to newest):\n${turns.map((turn, index) => `${index + 1}. ${turn}`).join('\n').slice(-3000)}`,
+      800,
+    );
+    const reply = typeof parsed.reply === 'string' ? parsed.reply.trim() : '';
+    if (typeof parsed.meaningful !== 'boolean' || !reply) {
+      throw new AppException('SARVAM_UNAVAILABLE', 'The AI returned an unreadable response. Please try again.');
     }
+    if (!parsed.meaningful) {
+      return { meaningful: false, reply, goal: null, diagnosis: null };
+    }
+    const goal = this.normalizeGoal(parsed.goal);
+    const diagnosis = turnNumber >= 3 ? this.normalizeDiagnosis(parsed.diagnosis) : null;
+    if (turnNumber >= 3 && (!goal || !diagnosis)) {
+      throw new AppException('SARVAM_UNAVAILABLE', 'The AI could not complete the diagnosis. Please send your last message again.');
+    }
+    return { meaningful: true, reply, goal, diagnosis };
+  }
+
+  async analyzeMessage(input: MessageAnalysisInput): Promise<MessageAnalysis> {
+    if (!this.isLive()) return mockAnalyzeMessage(input);
+    const system = `You are PakkaKar, a warm practical anti-procrastination accountability coach for Indian users.
+${languageRule(input.language)}
+Return strict JSON only: {"intent":"excuse|stuck|goal_change|general|proof_help|gibberish|off_topic","meaningful":boolean,"reply":string,"reason":string|null,"miniGoal":string|null,"newGoal":{"title":string,"category":"reading|cleaning|fitness|study|custom","proofRule":string}|null}.
+Rules:
+- Gibberish, random characters, meaningless text or unrelated chatter: intent="gibberish" or "off_topic", meaningful=false, reply is ONE short friendly clarifying question in the required language asking about their goal. reason=null, miniGoal=null, newGoal=null.
+- User gives an excuse for not doing the goal today (genuine overload like exam/illness/travel/emergency OR avoidance like laziness/boredom/"baad me"/reels): intent="excuse", meaningful=true, reply is ONE short empathetic line in the required language, reason explains briefly in the required language, miniGoal is a smaller version of the current goal (e.g. 10 pages -> 2 pages) in the required language.
+- User feels stuck, bored, overwhelmed about starting, or asks how to start: intent="stuck", meaningful=true, reply is ONE encouraging line in the required language pointing to the first micro-step. reason/miniGoal/newGoal=null.
+- User asks to change or add a goal: intent="goal_change", meaningful=true, newGoal is the extracted goal in the required language, reply confirms it in the required language.
+- Normal message / asks about proof / sends proof note text: intent="general" or "proof_help", meaningful=true, reply is 1-2 short sentences in the required language with the next concrete action (send a fresh proof photo, answer a follow-up, etc.).`;
+    const context = `Current goal: ${input.goalTitle ?? 'none'}\nDiagnosis: ${input.diagnosisType ?? 'unknown'}\nRecent conversation:\n${input.history.slice(-6).map((item) => `${item.role}: ${item.text}`).join('\n').slice(-2500)}\nNewest user message: ${input.userText}`;
+    const parsed = await this.chatJson<Partial<MessageAnalysis>>(system, context, 600);
+    const reply = typeof parsed.reply === 'string' ? parsed.reply.trim() : '';
+    if (!parsed.intent || !CHAT_INTENTS.includes(parsed.intent as ChatIntent) || typeof parsed.meaningful !== 'boolean' || !reply) {
+      throw new AppException('SARVAM_UNAVAILABLE', 'The AI returned an unreadable response. Please try again.');
+    }
+    return {
+      intent: parsed.intent as ChatIntent,
+      meaningful: parsed.meaningful,
+      reply,
+      reason: typeof parsed.reason === 'string' ? parsed.reason.trim() : null,
+      miniGoal: typeof parsed.miniGoal === 'string' ? parsed.miniGoal.trim() : null,
+      newGoal: this.normalizeGoal(parsed.newGoal),
+    };
   }
 
   async overloadCheck(text: string, goalTitle: string): Promise<OverloadResult> {
@@ -333,56 +386,47 @@ export class SarvamService {
     });
     const probability = clamp01(answers.answers?.genuine_overload?.noul ?? 0);
     const genuine = probability >= 0.6;
-    const suggestion = shrinkGoalSuggestion(text, goalTitle);
     return {
       verdict: genuine ? 'genuine_overload' : 'avoidance',
       score: probability,
-      miniGoal: suggestion,
-      reason: genuine
-        ? `Prism scored genuine overload at ${(probability * 100).toFixed(0)}%. Shrinking today's goal keeps the streak alive.`
-        : `Prism scored this as avoidance (${(probability * 100).toFixed(0)}% overload). A tiny start still counts today.`,
+      miniGoal: shrinkGoalSuggestion(text, goalTitle),
+      reason: genuine ? 'Genuine overload' : 'Avoidance',
     };
   }
 
   async firstStep(sourceText: string, goalTitle: string, language: string): Promise<FirstStepPlan> {
     if (!this.isLive()) return mockFirstStep(sourceText, goalTitle);
-    try {
-      const parsed = await this.chatJson<Partial<FirstStepPlan>>(
-        `You are PakkaKar's First-Step agent. Turn the given study/work material into a 45-second spoken starter brief and three micro-steps that take 5-10 minutes each. Write in language ${language} (simple Hinglish is fine for hi-IN). Return strict JSON only: {"summary":string,"briefScript":string (90-140 words, conversational), "steps":[{"title":string,"minutes":number}]} exactly 3 steps.`,
-        `Goal: ${goalTitle}\nMaterial:\n${sourceText.slice(0, 6000)}`,
-        900,
-      );
-      const fallback = mockFirstStep(sourceText, goalTitle);
-      const steps = Array.isArray(parsed.steps)
-        ? parsed.steps
-            .filter((step) => step && typeof step.title === 'string')
-            .slice(0, 3)
-            .map((step) => ({ title: step.title, minutes: Math.max(1, Math.min(30, Math.round(Number(step.minutes) || 10))) }))
-        : fallback.steps;
-      return {
-        summary: parsed.summary || fallback.summary,
-        briefScript: parsed.briefScript || fallback.briefScript,
-        steps: steps.length === 3 ? steps : fallback.steps,
-      };
-    } catch (error) {
-      this.logger.warn(`firstStep fell back to mock: ${String(error)}`);
-      return mockFirstStep(sourceText, goalTitle);
+    const parsed = await this.chatJson<Partial<FirstStepPlan>>(
+      `You are PakkaKar's First-Step agent. Turn the given study/work material into a 45-second spoken starter brief and three micro-steps taking 5-10 minutes each.
+${languageRule(language)}
+Return strict JSON only: {"summary":string,"briefScript":string (90-140 words, conversational spoken style), "steps":[{"title":string,"minutes":number}]} exactly 3 steps.`,
+      `Goal: ${goalTitle}\nMaterial:\n${sourceText.slice(0, 6000)}`,
+      900,
+    );
+    const fallback = mockFirstStep(sourceText, goalTitle);
+    const steps = Array.isArray(parsed.steps)
+      ? parsed.steps
+          .filter((step) => step && typeof step.title === 'string')
+          .slice(0, 3)
+          .map((step) => ({ title: step.title, minutes: Math.max(1, Math.min(30, Math.round(Number(step.minutes) || 10))) }))
+      : fallback.steps;
+    const summary = typeof parsed.summary === 'string' ? parsed.summary.trim() : '';
+    const briefScript = typeof parsed.briefScript === 'string' ? parsed.briefScript.trim() : '';
+    if (!summary || !briefScript || steps.length !== 3) {
+      throw new AppException('SARVAM_UNAVAILABLE', 'The AI returned an unreadable response. Please try again.');
     }
+    return { summary, briefScript, steps };
   }
 
-  async generateFollowup(ocrText: string, goalTitle: string): Promise<string> {
+  async generateFollowup(ocrText: string, goalTitle: string, language: string): Promise<string> {
     if (!this.isLive()) return mockFollowupQuestion(ocrText);
-    try {
-      const answer = await this.liveChatText(
-        'You are a verification agent. Write one short follow-up question (max 20 words) that checks the user truly understood the extracted proof content. Ground it in the exact content. Return only the question text.',
-        `Goal: ${goalTitle}\nExtracted content:\n${ocrText.slice(0, 1500)}`,
-        120,
-      );
-      return answer.replace(/^["']|["']$/g, '') || mockFollowupQuestion(ocrText);
-    } catch (error) {
-      this.logger.warn(`generateFollowup fell back to mock: ${String(error)}`);
-      return mockFollowupQuestion(ocrText);
+    const system = `You are a verification agent. ${languageRule(language)}
+Write ONE short follow-up question (max 20 words) that checks the user truly understood the extracted proof content. Ground it in the exact content. Return only the question text, no quotes, no extra explanation.`;
+    const answer = await this.liveChatText(system, `Goal: ${goalTitle}\nExtracted content:\n${ocrText.slice(0, 1500)}`, 160);
+    if (!answer) {
+      throw new AppException('SARVAM_UNAVAILABLE', 'The AI returned an unreadable response. Please try again.');
     }
+    return answer.replace(/^["']|["']$/g, '');
   }
 
   async clefCheck(jpegDataUri: string, taskContext: string, mode: 'proof' | 'retake'): Promise<ClefResult> {
@@ -527,17 +571,6 @@ export class SarvamService {
     return existsSync(file) ? file : null;
   }
 
-  /** Deterministic offline audio for seeded demo presets; never calls the network. */
-  cacheMockAudio(text: string, language: string): { audioUrl: string; hash: string } {
-    const hash = createHash('sha1').update(`mockdemo|${language}|${text}`).digest('hex');
-    const file = this.audioPath(hash);
-    if (!existsSync(file)) {
-      mkdirSync(join(this.storageDir, 'audio'), { recursive: true });
-      writeFileSync(file, mockToneWav());
-    }
-    return { audioUrl: `/api/v1/media/audio/${hash}.wav`, hash };
-  }
-
   async tts(text: string, language: string): Promise<TtsResult> {
     const cleanText = text.trim().slice(0, 2500);
     if (!cleanText) throw new AppException('VALIDATION_FAILED', 'Text for speech is empty.');
@@ -595,6 +628,10 @@ export class SarvamService {
       out.push(translated);
     }
     return out;
+  }
+
+  translateChunk(texts: string[], targetLanguage: string, sourceLanguage?: string): Promise<string[]> {
+    return this.translate(texts, targetLanguage, sourceLanguage);
   }
 
   readAudio(hash: string): Buffer | null {

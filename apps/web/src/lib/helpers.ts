@@ -1,59 +1,68 @@
+import type { UiLabelKey, UiLabels } from './i18n';
 import type {
+  CardPayload,
   ChatMessage,
-  DiagnosisCardPayload,
-  DownscaleCardPayload,
   EnvelopeDto,
-  FirstStepCardPayload,
   GoalDto,
   LanguageCode,
   ProcrastinationType,
-  ProofRequestCardPayload,
-  RecalibrateCardPayload,
-  VerificationResultCardPayload,
 } from './types';
 
 export type ColdStartKind = 'proof' | 'retake' | 'followup' | 'first_step' | 'voice';
 
-export const COLD_START_STEPS: Record<ColdStartKind, readonly string[]> = {
-  proof: [
-    'Checking image uniqueness...',
-    'Reading handwritten notes...',
-    'Cross-checking task details...',
-    'Calculating Prism score...',
-  ],
-  retake: [
-    'Checking fresh photo uniqueness...',
-    'Verifying live scene authenticity...',
-    'Calculating Prism verdict...',
-  ],
-  followup: [
-    'Reviewing your explanation...',
-    'Fusing verification signals...',
-    'Calculating Prism verdict...',
-  ],
-  first_step: [
-    'Reading PDF...',
-    'Drafting micro-steps...',
-    'Preparing audio brief...',
-  ],
-  voice: [
-    'Uploading voice note...',
-    'Transcribing with Saaras v4...',
-  ],
-};
+export function getPendingLabelKey(kind: ColdStartKind): UiLabelKey {
+  switch (kind) {
+    case 'proof':
+      return 'pendingProof';
+    case 'retake':
+      return 'pendingRetake';
+    case 'followup':
+      return 'pendingFollowup';
+    case 'first_step':
+      return 'pendingFirstStep';
+    case 'voice':
+      return 'pendingVoice';
+  }
+}
 
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
 const MAX_PDF_BYTES = 10 * 1024 * 1024;
 const ALLOWED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 
+const SKIP_CARD_KEYS = new Set([
+  'id',
+  'sessionId',
+  'goalId',
+  'envelopeId',
+  'submissionId',
+  'proofId',
+  'audioUrl',
+  'cardType',
+  'mode',
+  'key',
+  'status',
+  'verdict',
+  'procrastinationType',
+  'category',
+  'type',
+  'ref',
+  'hash',
+  'entryHash',
+  'prevHash',
+  'language',
+  'createdAt',
+  'dateIst',
+]);
+
 export function formatInr(amount: number): string {
   return `₹${Math.round(amount).toLocaleString('en-IN')}`;
 }
 
-export function formatTimeIst(iso: string): string {
+export function formatTimeIst(iso: string, locale = 'en-IN'): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return '';
-  return new Intl.DateTimeFormat('en-IN', {
+  const fmtLocale = locale === 'od-IN' ? 'or-IN' : locale;
+  return new Intl.DateTimeFormat(fmtLocale, {
     hour: '2-digit',
     minute: '2-digit',
     hour12: true,
@@ -61,10 +70,11 @@ export function formatTimeIst(iso: string): string {
   }).format(date);
 }
 
-export function formatDateIst(iso: string): string {
+export function formatDateIst(iso: string, locale = 'en-IN'): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
-  return new Intl.DateTimeFormat('en-IN', {
+  const fmtLocale = locale === 'od-IN' ? 'or-IN' : locale;
+  return new Intl.DateTimeFormat(fmtLocale, {
     day: 'numeric',
     month: 'short',
     timeZone: 'Asia/Kolkata',
@@ -109,18 +119,28 @@ export function getFundedGoals(
   return funded;
 }
 
-export function formatProcrastinationType(type: ProcrastinationType | null | undefined): string {
+export function formatProcrastinationType(
+  type: ProcrastinationType | null | undefined,
+  labels?: Pick<
+    UiLabels,
+    | 'patternBlankPage'
+    | 'patternOverwhelm'
+    | 'patternDistraction'
+    | 'patternPerfectionism'
+    | 'patternPending'
+  >
+): string {
   switch (type) {
     case 'blank_page_freeze':
-      return 'Blank-page freeze';
+      return labels?.patternBlankPage ?? 'Blank-page freeze';
     case 'overwhelm':
-      return 'Overwhelm';
+      return labels?.patternOverwhelm ?? 'Overwhelm';
     case 'distraction_loop':
-      return 'Distraction loop';
+      return labels?.patternDistraction ?? 'Distraction loop';
     case 'perfectionism':
-      return 'Perfectionism';
+      return labels?.patternPerfectionism ?? 'Perfectionism';
     default:
-      return 'Pending diagnosis';
+      return labels?.patternPending ?? 'Pending diagnosis';
   }
 }
 
@@ -131,15 +151,23 @@ export function extractBase64FromDataUrl(dataUrl: string): string {
 
 export function validateUploadFile(
   file: Pick<File, 'name' | 'type' | 'size'>
-): { ok: true; kind: 'image' | 'pdf'; mimeType: string } | { ok: false; error: string } {
+):
+  | { ok: true; kind: 'image' | 'pdf'; mimeType: string }
+  | { ok: false; error: string; errorKey: UiLabelKey } {
   const mime = file.type.toLowerCase();
   const lowerName = file.name.toLowerCase();
 
   const isPdf = mime === 'application/pdf' || (!mime && lowerName.endsWith('.pdf'));
   if (isPdf) {
-    if (file.size === 0) return { ok: false, error: 'Selected PDF is empty.' };
+    if (file.size === 0) {
+      return { ok: false, error: 'Selected PDF is empty.', errorKey: 'errFileEmptyPdf' };
+    }
     if (file.size > MAX_PDF_BYTES) {
-      return { ok: false, error: 'PDF exceeds 10 MB limit. Upload a smaller chapter or extract.' };
+      return {
+        ok: false,
+        error: 'PDF exceeds 10 MB limit. Upload a smaller chapter or extract.',
+        errorKey: 'errPdfTooBig',
+      };
     }
     return { ok: true, kind: 'pdf', mimeType: 'application/pdf' };
   }
@@ -156,9 +184,15 @@ export function validateUploadFile(
             : null;
 
   if (inferredImageMime) {
-    if (file.size === 0) return { ok: false, error: 'Selected image is empty.' };
+    if (file.size === 0) {
+      return { ok: false, error: 'Selected image is empty.', errorKey: 'errImageEmpty' };
+    }
     if (file.size > MAX_IMAGE_BYTES) {
-      return { ok: false, error: 'Image exceeds 8 MB limit. Please compress or retake.' };
+      return {
+        ok: false,
+        error: 'Image exceeds 8 MB limit. Please compress or retake.',
+        errorKey: 'errImageTooBig',
+      };
     }
     return { ok: true, kind: 'image', mimeType: inferredImageMime };
   }
@@ -166,6 +200,7 @@ export function validateUploadFile(
   return {
     ok: false,
     error: 'Unsupported file. Upload a JPG, PNG, WebP photo or a PDF document.',
+    errorKey: 'errUnsupportedFile',
   };
 }
 
@@ -184,167 +219,131 @@ export function blobToBase64(blob: Blob): Promise<string> {
   });
 }
 
-export function translationCacheKey(lang: LanguageCode, text: string): string {
-  return `${lang}::${text}`;
+export function isTranslatableCardString(value: unknown): value is string {
+  if (typeof value !== 'string') return false;
+  const text = value.trim();
+  if (text.length < 2) return false;
+  if (/^(https?:\/\/|\/api\/)/i.test(text)) return false;
+  if (/^[a-f0-9]{16,}$/i.test(text)) return false;
+  if (/^[a-z0-9_-]+$/i.test(text) && !/[A-Z]/.test(text) && !text.includes(' ')) return false;
+  if (/^[\d\s%.,:+-]+$/.test(text)) return false;
+  if (/^PK-[A-Z0-9]+$/i.test(text)) return false;
+  return true;
 }
 
-export function collectTranslatableStrings(messages: ChatMessage[]): string[] {
-  const unique = new Set<string>();
-  const add = (value: string | null | undefined) => {
-    const trimmed = value?.trim();
-    if (trimmed) unique.add(trimmed);
-  };
+function collectPayloadStrings(value: unknown, key: string | null, out: Set<string>): void {
+  if (typeof value === 'string') {
+    if ((!key || !SKIP_CARD_KEYS.has(key)) && isTranslatableCardString(value)) {
+      const trimmed = value.trim();
+      if (trimmed.length <= 1000) out.add(trimmed);
+    }
+    return;
+  }
+  if (Array.isArray(value)) {
+    for (const item of value) collectPayloadStrings(item, key, out);
+    return;
+  }
+  if (value && typeof value === 'object') {
+    for (const [childKey, child] of Object.entries(value as Record<string, unknown>)) {
+      collectPayloadStrings(child, childKey, out);
+    }
+  }
+}
+
+function applyPayloadStrings(
+  value: unknown,
+  key: string | null,
+  sourceLang: string,
+  targetLang: LanguageCode,
+  cache: ReadonlyMap<string, string>
+): unknown {
+  if (typeof value === 'string') {
+    if ((!key || !SKIP_CARD_KEYS.has(key)) && isTranslatableCardString(value)) {
+      const trimmed = value.trim();
+      return cache.get(translationCacheKey(sourceLang, targetLang, trimmed)) ?? value;
+    }
+    return value;
+  }
+  if (Array.isArray(value)) {
+    return value.map((item) => applyPayloadStrings(item, key, sourceLang, targetLang, cache));
+  }
+  if (value && typeof value === 'object') {
+    const out: Record<string, unknown> = {};
+    for (const [childKey, child] of Object.entries(value as Record<string, unknown>)) {
+      out[childKey] = applyPayloadStrings(child, childKey, sourceLang, targetLang, cache);
+    }
+    return out;
+  }
+  return value;
+}
+
+export function translationCacheKey(
+  sourceLang: string,
+  targetLang: LanguageCode,
+  text: string
+): string {
+  return `${sourceLang}::${targetLang}::${text}`;
+}
+
+export function collectTranslatableStringsBySource(
+  messages: readonly ChatMessage[],
+  targetLang: LanguageCode
+): Map<string, string[]> {
+  const grouped = new Map<string, Set<string>>();
 
   for (const message of messages) {
-    if (message.role !== 'assistant') continue;
-    add(message.text);
-    if (!message.cardType || !message.cardPayload) continue;
+    const sourceLang = message.language || 'en-IN';
+    if (sourceLang === targetLang) continue;
 
-    switch (message.cardType) {
-      case 'diagnosis': {
-        const p = message.cardPayload as DiagnosisCardPayload;
-        add(p.title);
-        add(p.summary);
-        add(p.dailyBehavior);
-        break;
-      }
-      case 'first_step': {
-        const p = message.cardPayload as FirstStepCardPayload;
-        add(p.goalTitle);
-        add(p.extractedSummary);
-        add(p.briefScript);
-        p.steps.forEach((s) => add(s.title));
-        break;
-      }
-      case 'downscale': {
-        const p = message.cardPayload as DownscaleCardPayload;
-        add(p.originalGoal);
-        add(p.miniGoal);
-        add(p.reason);
-        break;
-      }
-      case 'proof_request': {
-        const p = message.cardPayload as ProofRequestCardPayload;
-        add(p.question);
-        add(p.instruction);
-        break;
-      }
-      case 'verification_result': {
-        const p = message.cardPayload as VerificationResultCardPayload;
-        add(p.title);
-        add(p.reason);
-        p.steps.forEach((s) => {
-          add(s.label);
-          add(s.detail);
-        });
-        break;
-      }
-      case 'recalibrate': {
-        const p = message.cardPayload as RecalibrateCardPayload;
-        add(p.title);
-        add(p.message);
-        p.options.forEach((o) => {
-          add(o.label);
-          add(o.description);
-        });
-        break;
-      }
+    let set = grouped.get(sourceLang);
+    if (!set) {
+      set = new Set<string>();
+      grouped.set(sourceLang, set);
+    }
+
+    if (isTranslatableCardString(message.text)) {
+      const trimmed = message.text.trim();
+      if (trimmed.length <= 1000) set.add(trimmed);
+    }
+    if (message.cardPayload) {
+      collectPayloadStrings(message.cardPayload, null, set);
     }
   }
 
-  return Array.from(unique);
+  const out = new Map<string, string[]>();
+  for (const [src, set] of grouped.entries()) {
+    if (set.size > 0) out.set(src, Array.from(set));
+  }
+  return out;
 }
 
-export function applyTranslations(
+export function applyMessageTranslations(
   message: ChatMessage,
-  lang: LanguageCode,
+  targetLang: LanguageCode,
   cache: ReadonlyMap<string, string>
 ): ChatMessage {
-  if (lang === 'en-IN' || message.role !== 'assistant') return message;
+  const sourceLang = message.language || 'en-IN';
+  if (sourceLang === targetLang) return message;
 
-  const tr = (text: string): string => {
-    const trimmed = text.trim();
-    if (!trimmed) return text;
-    return cache.get(translationCacheKey(lang, trimmed)) ?? text;
-  };
+  const trimmedText = message.text.trim();
+  const translatedText = isTranslatableCardString(message.text)
+    ? cache.get(translationCacheKey(sourceLang, targetLang, trimmedText)) ?? message.text
+    : message.text;
 
-  let translatedPayload = message.cardPayload;
-  if (message.cardType && message.cardPayload) {
-    switch (message.cardType) {
-      case 'diagnosis': {
-        const p = message.cardPayload as DiagnosisCardPayload;
-        translatedPayload = {
-          ...p,
-          title: tr(p.title),
-          summary: tr(p.summary),
-          dailyBehavior: tr(p.dailyBehavior),
-        };
-        break;
-      }
-      case 'first_step': {
-        const p = message.cardPayload as FirstStepCardPayload;
-        translatedPayload = {
-          ...p,
-          goalTitle: tr(p.goalTitle),
-          extractedSummary: tr(p.extractedSummary),
-          briefScript: tr(p.briefScript),
-          steps: p.steps.map((s) => ({ ...s, title: tr(s.title) })),
-        };
-        break;
-      }
-      case 'downscale': {
-        const p = message.cardPayload as DownscaleCardPayload;
-        translatedPayload = {
-          ...p,
-          originalGoal: tr(p.originalGoal),
-          miniGoal: tr(p.miniGoal),
-          reason: tr(p.reason),
-        };
-        break;
-      }
-      case 'proof_request': {
-        const p = message.cardPayload as ProofRequestCardPayload;
-        translatedPayload = {
-          ...p,
-          question: tr(p.question),
-          instruction: tr(p.instruction),
-        };
-        break;
-      }
-      case 'verification_result': {
-        const p = message.cardPayload as VerificationResultCardPayload;
-        translatedPayload = {
-          ...p,
-          title: tr(p.title),
-          reason: tr(p.reason),
-          steps: p.steps.map((s) => ({
-            ...s,
-            label: tr(s.label),
-            detail: tr(s.detail),
-          })),
-        };
-        break;
-      }
-      case 'recalibrate': {
-        const p = message.cardPayload as RecalibrateCardPayload;
-        translatedPayload = {
-          ...p,
-          title: tr(p.title),
-          message: tr(p.message),
-          options: p.options.map((o) => ({
-            ...o,
-            label: tr(o.label),
-            description: tr(o.description),
-          })),
-        };
-        break;
-      }
-    }
-  }
+  const translatedPayload = message.cardPayload
+    ? (applyPayloadStrings(
+        message.cardPayload,
+        null,
+        sourceLang,
+        targetLang,
+        cache
+      ) as CardPayload)
+    : null;
 
   return {
     ...message,
-    text: tr(message.text),
+    language: targetLang,
+    text: translatedText,
     cardPayload: translatedPayload,
   };
 }

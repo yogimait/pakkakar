@@ -14,6 +14,32 @@ export interface DiagnosisResult {
   confidence: number;
 }
 
+export interface OnboardingTurnResult {
+  meaningful: boolean;
+  reply: string;
+  goal: GoalExtraction | null;
+  diagnosis: DiagnosisResult | null;
+}
+
+export type ChatIntent = 'excuse' | 'stuck' | 'goal_change' | 'general' | 'proof_help' | 'gibberish' | 'off_topic';
+
+export interface MessageAnalysis {
+  intent: ChatIntent;
+  meaningful: boolean;
+  reply: string;
+  reason?: string | null;
+  miniGoal?: string | null;
+  newGoal?: GoalExtraction | null;
+}
+
+export interface MessageAnalysisInput {
+  history: { role: 'user' | 'assistant'; text: string }[];
+  userText: string;
+  goalTitle: string | null;
+  diagnosisType: string | null;
+  language: string;
+}
+
 export interface GoalExtraction {
   title: string;
   category: GoalCategory;

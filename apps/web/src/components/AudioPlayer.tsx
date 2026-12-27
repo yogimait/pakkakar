@@ -6,9 +6,9 @@ import { resolveMediaUrl } from '@/lib/api';
 
 interface AudioPlayerProps {
   audioUrl: string;
-  label?: string;
+  label: string;
+  unavailableLabel: string;
   durationHintSeconds?: number;
-  isDemoTone?: boolean;
 }
 
 function formatSeconds(sec: number): string {
@@ -21,9 +21,9 @@ function formatSeconds(sec: number): string {
 
 export function AudioPlayer({
   audioUrl,
-  label = 'Play brief',
+  label,
+  unavailableLabel,
   durationHintSeconds,
-  isDemoTone = false,
 }: AudioPlayerProps) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [playing, setPlaying] = useState(false);
@@ -95,7 +95,7 @@ export function AudioPlayer({
       <button
         type="button"
         onClick={togglePlay}
-        aria-label={playing ? `Pause ${label}` : `Play ${label}`}
+        aria-label={label}
         className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--accent-primary)] text-white transition-colors hover:bg-[var(--accent-primary-hover)]"
       >
         {playing ? <Pause className="h-4 w-4" /> : <Play className="ml-0.5 h-4 w-4" />}
@@ -104,12 +104,7 @@ export function AudioPlayer({
         <div className="mb-1 flex items-center justify-between gap-2 text-[12.5px] font-medium text-[var(--ink-primary)]">
           <span className="flex items-center gap-1.5 truncate">
             <Volume2 className="h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)]" />
-            <span className="truncate">{error ? 'Audio unavailable — read brief below' : label}</span>
-            {isDemoTone && !error && (
-              <span className="shrink-0 rounded border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-1.5 py-0.5 text-[10.5px] font-medium text-[var(--ink-muted)]">
-                Sample audio
-              </span>
-            )}
+            <span className="truncate">{error ? unavailableLabel : label}</span>
           </span>
           <span className="tabular-nums shrink-0 text-[12px] text-[var(--ink-muted)]">
             {formatSeconds(currentTime)} / {formatSeconds(duration)}
@@ -122,7 +117,7 @@ export function AudioPlayer({
           step={0.2}
           value={Math.min(currentTime, maxDuration)}
           onChange={handleSeek}
-          aria-label={`${label} seek`}
+          aria-label={label}
           disabled={error}
           className="h-2 w-full cursor-pointer accent-[var(--accent-primary)]"
         />

@@ -166,7 +166,7 @@ export class ProofService {
       this.sarvam.documentParse(jpegBuffer, 'image/jpeg', language),
     ]);
     const extractedText = (parsed.text ?? '').trim();
-    const question = await this.sarvam.generateFollowup(extractedText, effectiveTask);
+    const question = await this.sarvam.generateFollowup(extractedText, effectiveTask, language);
 
     const proof = await this.prisma.proofSubmission.create({
       data: {
@@ -180,19 +180,23 @@ export class ProofService {
         finalStatus: 'PENDING',
       },
     });
-    const message = await this.chat.addAssistantMessage(session.id, {
-      text: `Proof received for "${goalTitle}". One quick check before I unlock today's reward.`,
-      cardType: 'proof_request',
-      cardPayload: {
-        submissionId: proof.id,
-        goalId,
-        envelopeId: envelope.id,
-        mode: 'followup',
-        question,
-        instruction: 'Answer in one line by text or voice. I will compare it with what I extracted from your proof.',
-        retryAllowed: true,
+    const message = await this.chat.addAssistantMessage(
+      session.id,
+      {
+        text: `Proof received for "${goalTitle}". One quick check before I unlock today's reward.`,
+        cardType: 'proof_request',
+        cardPayload: {
+          submissionId: proof.id,
+          goalId,
+          envelopeId: envelope.id,
+          mode: 'followup',
+          question,
+          instruction: 'Answer in one line by text or voice. I will compare it with what I extracted from your proof.',
+          retryAllowed: true,
+        },
       },
-    });
+      { language, localized: false, skipKeys: ['question', 'goalTitle'] },
+    );
     return { messages: [message], session: await this.vault.getSession(session.id) };
   }
 

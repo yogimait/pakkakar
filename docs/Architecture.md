@@ -14,21 +14,23 @@ flowchart LR
   end
   subgraph API["apps/api — NestJS 11 (port 4000)"]
     Ctrl[Controllers + ValidationPipe]
-    Chat[ChatService state machine]
+    Chat[ChatService LLM onboarding + intents]
     Vault[VaultService + hash-chained ledger]
     Proof[ProofService 5-layer gate]
     First[FirstStepService]
-    Demo[DemoService presets]
+    Loc[LocalizationService Mayura]
     Voice[Voice/Translate/Media]
-    Sarvam[SarvamService live | mock]
+    Sarvam[SarvamService live | explicit mock test mode]
   end
-  PG[(PostgreSQL 18 :5435 via Prisma)]
+  PG[(PostgreSQL via Prisma)]
   FS[(storage/audio WAV cache)]
   SarvamAI[Sarvam AI APIs]
 
   Web -->|JSON envelope| Ctrl
-  Ctrl --> Chat & Vault & Proof & First & Demo & Voice
-  Chat & Vault & Proof & First & Demo --> PG
+  Ctrl --> Chat & Vault & Proof & First & Voice
+  Chat & Vault & Proof & First --> PG
+  Chat & Vault & Proof & First --> Loc
+  Loc --> Sarvam
   Voice --> FS
   Sarvam --> FS
   Sarvam -. live .-> SarvamAI
@@ -43,13 +45,13 @@ flowchart LR
 
 | Service | File | Responsibility |
 |---|---|---|
-| `SarvamService` | `src/sarvam/sarvam.service.ts` | One method per AI operation; live REST + retry/timeouts + error mapping, or deterministic mock. TTS SHA-1 cache |
+| `SarvamService` | `src/sarvam/sarvam.service.ts` | One method per AI operation; live REST + retry/timeouts + error mapping. `SARVAM_PROVIDER=live` default never falls back to mock; `mock` is explicit test mode only. TTS SHA-1 cache |
+| `LocalizationService` | `src/common/localization.service.ts` | Translates deterministic assistant text/card strings into the session language via Mayura before saving (LLM content is generated in-language directly) |
 | `VaultService` | `src/vault/vault.service.ts` | Sessions, daily envelopes, proportional split, ledger hash chain, unlock/forfeit/rollover, 3:00 AM IST cron settlement, recalibration |
-| `ChatService` | `src/chat/chat.service.ts` | Onboarding 3-turn diagnosis, goal creation, excuse routing to downscale, stuck routing to first-step, message persistence |
-| `ProofService` | `src/proof/proof.service.ts` | Proof submission, dHash duplicate reject, Clef + Document AI, follow-up, Prism gate, retake cap, progress card |
-| `FirstStepService` | `src/firststep/firststep.service.ts` | PDF/photo/text -> micro-steps + cached audio brief |
-| `DemoService` | `src/demo/demo.service.ts` | Four zero-login judge presets using deterministic seed data and real ledger transitions |
-| Controllers | `src/controllers/*` | `sessions`, `goals/:goalId/proofs`, `proofs/:id/followup|retake`, `voice`, `translate`, `demo`, `media`, `health` |
+| `ChatService` | `src/chat/chat.service.ts` | LLM-driven onboarding (3 meaningful turns, gibberish guard), goal creation, intent routing (excuse -> downscale, stuck -> first-step, goal change, general), language switch, message persistence |
+| `ProofService` | `src/proof/proof.service.ts` | Proof submission, dHash duplicate reject, Clef + Document AI, language-aware follow-up, Prism gate, retake cap, progress card |
+| `FirstStepService` | `src/firststep/firststep.service.ts` | PDF/photo/text -> micro-steps + cached audio brief in the selected language |
+| Controllers | `src/controllers/*` | `sessions`, `goals/:goalId/proofs`, `proofs/:id/followup|retake`, `voice`, `translate`, `media`, `health` |
 
 Pure deterministic logic lives outside Nest so it is unit-tested without a database: `vault/ledger.logic.ts` and `proof/dhash.ts`.
 
@@ -58,27 +60,36 @@ Pure deterministic logic lives outside Nest so it is unit-tested without a datab
 ```mermaid
 stateDiagram-v2
   [*] --> Onboarding: new session
-  Onboarding --> Onboarding: user msg 1-2 (questions)
-  Onboarding --> Diagnosed: user msg 3 -> diagnosis card + goal + today envelope
-  Diagnosed --> DownscaleOffer: Prism says genuine overload
+  Onboarding --> Onboarding: gibberish/off-topic -> clarify reply, turn NOT counted
+  Onboarding --> Onboarding: meaningful msg 1-2 -> LLM next question
+  Onboarding --> Diagnosed: meaningful msg 3 -> diagnosis card + goal + today envelope
+  Diagnosed --> ClarifyReply: gibberish/off-topic detected by LLM intent
+  Diagnosed --> DownscaleOffer: excuse intent + Prism says genuine overload
   DownscaleOffer --> MiniGoalAccepted: user accepts
-  DownscaleOffer --> Diagnosed: user declines
-  Diagnosed --> FirstStepCard: user says stuck/boring
-  Diagnosed --> GeneralReply: other messages
+  DownscaleOffer --> Diagnosed: decline or avoidance
+  Diagnosed --> FirstStepCard: stuck intent -> 105B micro-steps
+  Diagnosed --> GoalChanged: goal_change intent
+  Diagnosed --> GeneralReply: general/proof_help intent
   MiniGoalAccepted --> Verified: proof + follow-up clear gate
   Diagnosed --> Verified: proof + follow-up clear gate
   Verified --> Diagnosed: next day envelope
 ```
 
-- Diagnosis is produced by `SarvamService.diagnose` (105B conversations, JSON parsed, mock keyword fallback).
-- Goal extraction uses `extractGoal`; direct `POST /sessions/:id/goals` also exists for tests and seeding.
-- Excuse handling uses Prism (`overloadCheck`) to separate genuine overload from avoidance. Only genuine overload creates a `downscale` card.
+- Every onboarding turn calls `SarvamService.analyzeOnboarding` (105B conversations, strict JSON with one parse retry, explicit 503 on failure). Gibberish never advances turns or creates goals.
+- Post-onboarding `analyzeMessage` returns an intent + reply in the session language. Only `excuse` triggers Prism `overloadCheck`.
+- Live errors surface as `503 SARVAM_UNAVAILABLE`; there is no silent mock fallback. `SARVAM_PROVIDER=mock` is explicit test mode only.
+- Direct `POST /sessions/:id/goals` still exists for tests/advanced use.
 
 ## Sarvam integration
 
-Exact endpoints/model IDs are in [[Sarvam-API]]. All live calls use header `api-subscription-key`; `SARVAM_PROVIDER=auto|live|mock` (auto = live when key is non-empty). Failed live calls map to `SARVAM_UNAVAILABLE` (503) with safe messages; credit exhaustion (402), bad key (401/403), and rate limits (429) get specific messages. Document AI Parse is asynchronous: submit job, poll status every 1.5 s (45 attempts), read `/results` JSON text blocks. TTS audio is cached by `sha1(provider|language|speaker|text)`.
+Exact endpoints/model IDs are in [[Sarvam-API]]. All live calls use header `api-subscription-key`; `SARVAM_PROVIDER=live` (default) requires `SARVAM_API_KEY` and surfaces errors; `SARVAM_PROVIDER=mock` is an explicit offline test mode only. Failed live calls map to `SARVAM_UNAVAILABLE` (503); credit exhaustion (402), bad key (401/403), and rate limits (429) get specific messages. Document AI Parse is asynchronous: submit job without retry, poll status within a 75 s deadline, read `/results` JSON text blocks in reading order. TTS audio is cached by `sha1(provider|language|speaker|text)`.
 
-Mock provider: deterministic keyword diagnosis, overload heuristics, fixed OCR text, constant Clef scores, heuristic Prism score, fixed transcript, passthrough translation, and a synthesized 2.4 s WAV tone for TTS. Mock is for local/offline tests and zero-cost UI work, not a claim of live AI accuracy.
+Mock provider (test mode only): deterministic keyword diagnosis, overload heuristics, gibberish heuristic, fixture OCR text, constant Clef scores, heuristic Prism score, fixed transcript, passthrough translation, synthesized 2.4 s WAV tone. Never used automatically; production/live mode shows real errors instead.
+
+## Localization flow (no English flash)
+
+- Session has `preferredLanguage`. New assistant messages/cards are saved in that language and carry `Message.language`: LLM endpoints (`analyzeOnboarding`, `analyzeMessage`, `firstStep`, `generateFollowup`) receive an explicit language rule and output native-script target-language strings; deterministic server strings/cards go through `LocalizationService` (Mayura) before saving.
+- Switching language calls `POST /sessions/:id/language`, then the frontend translates existing messages from each `message.language` and UI chrome labels before swapping the visible language under a localizing overlay. Raw English is never painted as an intermediate step.
 
 ## Key decisions
 
@@ -86,7 +97,7 @@ Mock provider: deterministic keyword diagnosis, overload heuristics, fixed OCR t
 - **Zero-login session capability.** The session id in `localStorage` is the only identity. No cookies or auth headers; do not treat it as secure auth.
 - **No SSE for chat.** Simple request/response keeps the API easy to test. Frontend cold-start progress lines are UX placeholders while synchronous calls run.
 - **Local Postgres helper** port 5435 (Chat-Image-Pipeline uses 5434 on the same machine). Reused pattern from that project with attribution in DevVault.
-- **Demo presets never call Sarvam.** They seed a fresh demo session and use mock data + real ledger hashing so judges always get an instant result even if the network or key fails.
+- **No demo presets.** Demo seeded sessions were removed by user request; every session uses real LLM/Sarvam flows (test mode mock is explicit and isolated to automated tests). Sample PDF remains at `apps/web/public/samples/sample-chapter.pdf` for real First-Step upload.
 
 ## Reused patterns
 

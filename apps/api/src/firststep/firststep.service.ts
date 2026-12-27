@@ -79,19 +79,23 @@ export class FirstStepService {
       this.logger.warn(`First-step audio generation skipped: ${String(error)}`);
     }
 
-    const message = await this.chat.addAssistantMessage(sessionId, {
-      text: `First-step brief ready for "${goalTitle}". Listen to the 45-second brief, then do just step one.`,
-      audioUrl,
-      cardType: 'first_step',
-      cardPayload: {
-        goalTitle,
-        steps: plan.steps,
-        extractedSummary: plan.summary,
-        briefScript: plan.briefScript,
+    const message = await this.chat.addAssistantMessage(
+      sessionId,
+      {
+        text: `First-step brief ready for "${goalTitle}". Listen to the brief, then do just step one.`,
         audioUrl,
-        durationSeconds,
+        cardType: 'first_step',
+        cardPayload: {
+          goalTitle,
+          steps: plan.steps,
+          extractedSummary: plan.summary,
+          briefScript: plan.briefScript,
+          audioUrl,
+          durationSeconds,
+        },
       },
-    });
+      { language, localized: false, skipKeys: ['goalTitle', 'steps', 'extractedSummary', 'briefScript'] },
+    );
     return { messages: [message], session: toSessionDto(session) };
   }
 }

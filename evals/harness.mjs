@@ -1,33 +1,44 @@
 import assert from 'node:assert/strict';
 import sharp from 'sharp';
 
-const baseUrl = new URL(process.env.BASE_URL || 'http://localhost:4000');
+const baseUrl = new URL(process.env.BASE_URL || 'http://localhost:4010');
 const prefix = '/api/v1';
 const zeroHash = '0'.repeat(64);
 export const goodAnswer = 'The second point says to explain the main idea with one example.';
 export const absentId = '00000000-0000-4000-8000-000000000000';
 
-export async function api(path, body, error) {
+export class FatalSarvamError extends Error {}
+
+export async function api(path, body, expected) {
   const url = path === '/health' ? path : `${prefix}${path}`;
   const method = body === undefined ? 'GET' : 'POST';
   const response = await fetch(new URL(url, baseUrl), {
     method,
     headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
-    signal: AbortSignal.timeout(90_000),
+    // Permit the API's bounded OCR polling and provider retries to finish before moving on.
+    signal: AbortSignal.timeout(420_000),
   });
   const raw = await response.text();
   const context = `${method} ${url} → HTTP ${response.status}: ${raw.slice(0, 1800)}`;
   assert.match(response.headers.get('content-type') ?? '', /application\/json/i, context);
   const envelope = JSON.parse(raw);
   assert.equal(envelope.statusCode, response.status, context);
-  if (error) {
-    assert.equal(response.status, error.status, context);
+  if (envelope.status === false && envelope.error?.code === 'SARVAM_UNAVAILABLE') {
+    const upstreamStatus = envelope.error.details?.status;
+    const diagnostic = `${method} ${url} → HTTP ${response.status} SARVAM_UNAVAILABLE${
+      upstreamStatus ? ` (Sarvam HTTP ${upstreamStatus})` : ''}: ${envelope.message}`;
+    const missingKey = /sarvam api key is not configured/i.test(envelope.message);
+    if ([401, 402, 403].includes(upstreamStatus) || missingKey) throw new FatalSarvamError(diagnostic);
+    throw new Error(diagnostic);
+  }
+  if (expected) assert.equal(response.status, expected.status, context);
+  if (expected?.status >= 400) {
     assert.equal(envelope.status, false, context);
     assert.ok(!Object.hasOwn(envelope, 'data'), context);
     assert.ok(typeof envelope.message === 'string' && envelope.message.trim(), context);
     assert.match(envelope.error?.code ?? '', /^[A-Z][A-Z0-9_]*$/, context);
-    if (error.code) assert.equal(envelope.error.code, error.code, context);
+    if (expected.code) assert.equal(envelope.error.code, expected.code, context);
     return { httpStatus: response.status, ...envelope };
   }
   assert.ok((method === 'POST' ? [200, 201] : [200]).includes(response.status), context);
@@ -45,10 +56,9 @@ export async function providerLabel() {
 
 export const sessionPath = (sessionId) => `/sessions/${sessionId}`;
 export const createSession = (name, preferredLanguage = 'en-IN') => api('/sessions', { name, preferredLanguage });
-export const createGoal = (sessionId, title = 'Summarize 10 study pages') => api(`${sessionPath(sessionId)}/goals`, {
-  title, category: 'study', proofRule: 'Show handwritten notes and explain your second point.',
-});
-export const chat = (sessionId, text) => api(`${sessionPath(sessionId)}/chat`, { text });
+export const createGoal = (sessionId, title = 'Summarize 10 study pages', proofRule = 'Show handwritten notes and explain your second point.') =>
+  api(`${sessionPath(sessionId)}/goals`, { title, category: 'study', proofRule });
+export const chat = (sessionId, text) => api(`${sessionPath(sessionId)}/chat`, { text }, { status: 201 });
 export const submit = (goalId, image) => api(`/goals/${goalId}/proofs`, image);
 export const followup = (id, answerText, error) => api(`/proofs/${id}/followup`, { answerText }, error);
 export const retake = (id, image, error) => api(`/proofs/${id}/retake`, image, error);
@@ -72,6 +82,39 @@ export async function wav(audioUrl) {
   assert.equal(bytes.toString('ascii', 8, 12), 'WAVE');
   assert.ok(bytes.length > 44, 'WAV contains no audio data');
   return bytes;
+}
+
+export function wavDurationSeconds(bytes) {
+  let byteRate = 0;
+  let audioBytes = 0;
+  for (let offset = 12; offset + 8 <= bytes.length;) {
+    const type = bytes.toString('ascii', offset, offset + 4);
+    const size = bytes.readUInt32LE(offset + 4);
+    const start = offset + 8;
+    assert.ok(start + size <= bytes.length, `Truncated WAV ${type} chunk`);
+    if (type === 'fmt ' && size >= 16) byteRate = bytes.readUInt32LE(start + 8);
+    if (type === 'data') audioBytes += size;
+    offset = start + size + (size % 2);
+  }
+  assert.ok(byteRate > 0 && audioBytes > 0, 'WAV is missing format or audio data');
+  return audioBytes / byteRate;
+}
+
+export async function studyNoteImage() {
+  const note = Buffer.from(`<svg width="1120" height="760" xmlns="http://www.w3.org/2000/svg">
+    <rect width="1120" height="760" fill="#ded7cb"/>
+    <rect x="48" y="42" width="1024" height="676" fill="#fffdf6"/>
+    <path d="M 96,248 H 1018 M 96,418 H 1018 M 96,588 H 1018" stroke="#c0cde0" stroke-width="3"/>
+    <g font-family="Arial, sans-serif" font-size="42" fill="#1b263b">
+      <text x="100" y="140" font-size="64" font-weight="bold">Photosynthesis notes</text>
+      <text x="100" y="226">1. Chlorophyll in leaves absorbs sunlight.</text>
+      <text x="100" y="344">2. Plants use water and carbon dioxide</text>
+      <text x="150" y="398">to make glucose using light energy.</text>
+      <text x="100" y="565">3. Oxygen is released as a by-product.</text>
+    </g>
+  </svg>`);
+  const bytes = await sharp(note).png().toBuffer();
+  return { imageBase64: bytes.toString('base64'), mimeType: 'image/png' };
 }
 
 export async function proofImage(seed, format = 'jpeg') {

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {
-  absentId, api, assertVault, balances, card, chat, createGoal, createSession, envelopeStatus,
+  absentId, api, balances, card, chat, createGoal, createSession, envelopeStatus,
   followup, goodAnswer, progress, proofImage, providerLabel, retake, sessionPath, submit, vault, wav,
 } from '../evals/harness.mjs';
 
@@ -10,7 +10,7 @@ const unlocked = [180, 20, 0];
 const invalid = { status: 400, code: 'VALIDATION_FAILED' };
 const conflict = { status: 409, code: 'INVALID_STATE' };
 const overloadMessage = 'Kal exam hai, 10 page nahi ho payenge. Bahut pressure hai.';
-const presetKeys = ['fake_recycled_rejected', 'genuine_excuse_downscale', 'pdf_first_step', 'valid_handwritten_unlock'];
+const gibberish = 'asdkjh qweqwe zxcv';
 let passed = 0;
 let failed = 0;
 let provider;
@@ -47,6 +47,15 @@ function duplicate(messages) {
   assert.equal(result.unlockedInr, 0);
 }
 
+function assertChatLanguage(response, language) {
+  assert.equal(response.userMessage.language, language);
+  assert.ok(response.replies.length > 0, 'Expected an assistant reply');
+  for (const reply of response.replies) {
+    assert.equal(reply.language, language);
+    if (reply.cardType === null) assert.ok(reply.text.trim(), 'Plain assistant reply is empty');
+  }
+}
+
 await check('health envelope', async () => {
   provider = await providerLabel();
 });
@@ -59,18 +68,66 @@ if (provider) {
     assert.equal(state.ledger[0].lockedAfterInr, 200);
   });
 
-  await check('three chat turns diagnose and create a goal', async () => {
+  await check('gibberish does not consume an onboarding turn', async () => {
     const session = await createSession('Smoke onboarding');
-    const first = await chat(session.id, 'I want to read 10 pages today.');
-    const second = await chat(session.id, 'Too much pressure makes it hard to start.');
-    assert.ok([...first.replies, ...second.replies].every(({ cardType }) => cardType !== 'diagnosis'));
+    const clarification = await chat(session.id, gibberish);
+    assertChatLanguage(clarification, 'en-IN');
+    assert.ok(clarification.replies.every(({ cardType }) => cardType === null));
+    assert.equal(clarification.session.onboardingComplete, false);
+    assert.deepEqual((await vault(session.id, locked, deposit)).goals, []);
+
+    for (const text of ['I want to read 10 pages today.', 'Too much pressure makes it hard to start.']) {
+      const turn = await chat(session.id, text);
+      assertChatLanguage(turn, 'en-IN');
+      assert.ok(turn.replies.every(({ cardType }) => cardType !== 'diagnosis'));
+      assert.equal(turn.session.onboardingComplete, false);
+    }
     const third = await chat(session.id, 'I can read chapter one before dinner.');
-    card(third.replies, 'diagnosis');
+    assertChatLanguage(third, 'en-IN');
+    const diagnosis = card(third.replies, 'diagnosis');
+    assert.ok(diagnosis.title.trim() && diagnosis.summary.trim());
     assert.equal(third.session.onboardingComplete, true);
     const state = await vault(session.id, locked, deposit);
     assert.equal(state.goals.length, 1);
     assert.ok(state.envelopes.some((item) => item.kind === 'daily' && item.status === 'locked'
       && item.amountInr === 20 && item.goalId === state.goals[0].id));
+  });
+
+  await check('chat routes stuck messages to first step and handles general replies', async () => {
+    const { session, goal } = await goalSession('chat routing');
+    const stuck = await chat(session.id, 'I am stuck and feel too much pressure to begin.');
+    assertChatLanguage(stuck, 'en-IN');
+    const plan = card(stuck.replies, 'first_step');
+    assert.equal(plan.goalTitle, goal.title);
+    assert.equal(plan.steps.length, 3);
+    assert.ok(stuck.replies.every(({ cardType }) => cardType !== 'downscale'));
+
+    for (const text of ['I made some progress today.', 'I am bored and feeling lazy.', gibberish]) {
+      const turn = await chat(session.id, text);
+      assertChatLanguage(turn, 'en-IN');
+      assert.ok(turn.replies.every(({ cardType }) => cardType === null));
+    }
+    assert.deepEqual((await vault(session.id, locked, deposit)).goals.map(({ id }) => id), [goal.id]);
+  });
+
+  await check('session language updates, persists and labels new chat messages', async () => {
+    const session = await createSession('Smoke language');
+    const before = await chat(session.id, 'I want to read ten pages today.');
+    assertChatLanguage(before, 'en-IN');
+
+    const path = sessionPath(session.id);
+    const updated = await api(`${path}/language`, { preferredLanguage: 'hi-IN' });
+    assert.equal(updated.id, session.id);
+    assert.equal(updated.preferredLanguage, 'hi-IN');
+    await api(`${path}/language`, { preferredLanguage: 'xx-IN' }, invalid);
+    assert.equal((await api(path)).preferredLanguage, 'hi-IN');
+
+    const after = await chat(session.id, 'I can read before dinner.');
+    assertChatLanguage(after, 'hi-IN');
+    const { messages } = await api(`${path}/state`);
+    assert.equal(messages.find(({ id }) => id === before.userMessage.id)?.language, 'en-IN');
+    assert.equal(messages.find(({ id }) => id === after.replies[0].id)?.language, 'hi-IN');
+    await vault(session.id, locked, deposit);
   });
 
   await check('downscale unlocks ₹10, rolls over ₹10 and creates progress', async () => {
@@ -202,38 +259,6 @@ if (provider) {
     console.log('SKIP mock-specific retake fixtures on live provider');
   }
 
-  await check('demo preset index contains four exact keys', async () => {
-    const { presets } = await api('/demo/presets');
-    assert.deepEqual(presets.map(({ key }) => key).sort(), presetKeys);
-  });
-
-  const presetSessions = new Set();
-  for (const key of presetKeys) {
-    await check(`demo preset ${key}`, async () => {
-      const { session, messages, vault: initial } = await api(`/demo/presets/${key}`, {});
-      assert.ok(session.id && Array.isArray(messages) && messages.length > 0);
-      assert.ok(!presetSessions.has(session.id), 'Demo presets must return distinct sessions');
-      presetSessions.add(session.id);
-      assert.equal(initial.session.id, session.id);
-      assert.deepEqual(balances(initial.session), balances(session));
-      const isVerified = key === 'valid_handwritten_unlock';
-      const expectedBalances = isVerified ? unlocked : locked;
-      const expectedTypes = isVerified ? ['deposit', 'unlock'] : deposit;
-      assertVault(initial, expectedBalances, expectedTypes);
-      await vault(session.id, expectedBalances, expectedTypes);
-      if (isVerified) {
-        verified(messages, 20);
-        assert.ok((await progress(session.id)).cards.some(({ extractedText }) => extractedText.trim()));
-      } else if (key === 'fake_recycled_rejected') {
-        assert.equal(card(messages, 'verification_result').verdict, 'rejected');
-      } else if (key === 'pdf_first_step') {
-        await wav(card(messages, 'first_step').audioUrl);
-      } else {
-        card(messages, 'downscale');
-      }
-    });
-  }
-
   await check('first-step text returns steps and WAV audio', async () => {
     const session = await createSession('Smoke first step');
     const { messages } = await api(`${sessionPath(session.id)}/first-step`, {
@@ -277,7 +302,6 @@ if (provider) {
   await check('404 and 400 error envelopes, including invalid languages', async () => {
     const session = await createSession('Smoke validation');
     await api(sessionPath(absentId), undefined, { status: 404, code: 'SESSION_NOT_FOUND' });
-    await api('/demo/presets/missing-preset', {}, { status: 404 });
     await api(`${sessionPath(session.id)}/chat`, { text: '' }, invalid);
     for (const preferredLanguage of ['', 'xx-IN']) {
       await api('/sessions', { preferredLanguage }, invalid);

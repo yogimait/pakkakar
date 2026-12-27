@@ -73,6 +73,7 @@ export function toChatMessageDto(message: Message) {
     id: message.id,
     sessionId: message.sessionId,
     role: message.role.toLowerCase(),
+    language: message.language,
     text: message.text,
     audioUrl: message.audioUrl,
     cardType: message.cardType,

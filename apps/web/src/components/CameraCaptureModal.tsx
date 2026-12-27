@@ -3,15 +3,18 @@
 import { useEffect, useRef, useState } from 'react';
 import { Camera, Upload, X } from 'lucide-react';
 import { blobToBase64, extractBase64FromDataUrl, validateUploadFile } from '@/lib/helpers';
+import type { UiLabels } from '@/lib/i18n';
 
 interface CameraCaptureModalProps {
   open: boolean;
+  labels: UiLabels;
   onClose: () => void;
   onCapture: (payload: { imageBase64: string; mimeType: string }) => void;
 }
 
 export function CameraCaptureModal({
   open,
+  labels,
   onClose,
   onCapture,
 }: CameraCaptureModalProps) {
@@ -28,7 +31,7 @@ export function CameraCaptureModal({
     setReady(false);
 
     if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
-      setError('Live camera is unavailable here. Choose a photo file instead.');
+      setError(labels.cameraUnavailable);
       return;
     }
 
@@ -47,7 +50,7 @@ export function CameraCaptureModal({
       })
       .catch(() => {
         if (!active) return;
-        setError('Camera permission denied or no camera found. Upload a photo file instead.');
+        setError(labels.cameraDenied);
       });
 
     return () => {
@@ -55,7 +58,7 @@ export function CameraCaptureModal({
       streamRef.current?.getTracks().forEach((t) => t.stop());
       streamRef.current = null;
     };
-  }, [open]);
+  }, [open, labels.cameraUnavailable, labels.cameraDenied]);
 
   if (!open) return null;
 
@@ -84,7 +87,7 @@ export function CameraCaptureModal({
     if (!file) return;
     const check = validateUploadFile(file);
     if (!check.ok || check.kind !== 'image') {
-      setError(check.ok ? 'Choose a JPG, PNG, or WebP photo.' : check.error);
+      setError(check.ok ? labels.errChooseImage : labels[check.errorKey]);
       return;
     }
     const imageBase64 = await blobToBase64(file);
@@ -96,7 +99,7 @@ export function CameraCaptureModal({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Live camera capture"
+      aria-label={labels.liveProofPhoto}
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
     >
       <input
@@ -109,12 +112,12 @@ export function CameraCaptureModal({
       <div className="w-full max-w-[420px] overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] shadow-2xl">
         <div className="flex items-center justify-between border-b border-[var(--border-hairline)] px-4 py-3">
           <h2 className="font-display text-[17px] font-semibold text-[var(--ink-primary)]">
-            Live Proof Photo
+            {labels.liveProofPhoto}
           </h2>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close camera modal"
+            aria-label={labels.cancel}
             className="flex h-10 w-10 items-center justify-center rounded-lg border border-[var(--border-hairline)] text-[var(--ink-secondary)] transition-colors hover:bg-[var(--bg-subtle)]"
           >
             <X className="h-4 w-4" />
@@ -128,10 +131,10 @@ export function CameraCaptureModal({
               <button
                 type="button"
                 onClick={() => fallbackInputRef.current?.click()}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-primary)] px-3.5 py-2 text-[13px] font-semibold text-white hover:bg-[var(--accent-primary-hover)]"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-[var(--accent-primary)] px-4 py-2 text-[13px] font-semibold text-white hover:bg-[var(--accent-primary-hover)]"
               >
                 <Upload className="h-4 w-4" />
-                <span>Choose photo file</span>
+                <span>{labels.choosePhotoFile}</span>
               </button>
             </div>
           ) : (
@@ -149,18 +152,18 @@ export function CameraCaptureModal({
                 <button
                   type="button"
                   onClick={() => fallbackInputRef.current?.click()}
-                  className="min-h-[40px] rounded-lg border border-[var(--border-hairline)] px-3.5 py-2 text-[12.5px] font-medium text-[var(--ink-secondary)] transition-colors hover:bg-[var(--bg-subtle)]"
+                  className="min-h-[44px] rounded-lg border border-[var(--border-hairline)] px-3.5 py-2 text-[13px] font-medium text-[var(--ink-secondary)] transition-colors hover:bg-[var(--bg-subtle)]"
                 >
-                  Choose file
+                  {labels.chooseFile}
                 </button>
                 <button
                   type="button"
                   disabled={!ready}
                   onClick={handleCapture}
-                  className="flex min-h-[40px] items-center gap-1.5 rounded-lg bg-[var(--accent-primary)] px-4 py-2 text-[13px] font-semibold text-white transition-colors hover:bg-[var(--accent-primary-hover)] disabled:opacity-50"
+                  className="flex min-h-[44px] items-center gap-1.5 rounded-lg bg-[var(--accent-primary)] px-4 py-2 text-[13px] font-semibold text-white transition-colors hover:bg-[var(--accent-primary-hover)] disabled:opacity-50"
                 >
                   <Camera className="h-4 w-4" />
-                  <span>Capture proof</span>
+                  <span>{labels.captureProof}</span>
                 </button>
               </div>
             </div>

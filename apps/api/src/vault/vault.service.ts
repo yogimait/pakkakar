@@ -8,6 +8,7 @@ import {
 } from '@prisma/client';
 import { AppException } from '../common/errors/app.exception';
 import { addDaysIst, istDateKey } from '../common/ist';
+import { LocalizationService } from '../common/localization.service';
 import {
   toEnvelopeDto,
   toGoalDto,
@@ -58,7 +59,10 @@ interface LedgerInput {
 export class VaultService {
   private readonly logger = new Logger(VaultService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly localization: LocalizationService,
+  ) {}
 
   private balancesOf(session: Session): VaultBalances {
     return {
@@ -635,13 +639,25 @@ export class VaultService {
               currentDailyBudgetInr: session.dailyBudgetInr,
               suggestedDailyBudgetInr: suggested,
             };
+            let localizedText = payload.message;
+            let localizedPayload: unknown = payload;
+            if (session.preferredLanguage !== 'en-IN') {
+              const localized = await this.localization.localizeContent(
+                payload.message,
+                payload as unknown as Record<string, unknown>,
+                session.preferredLanguage,
+              );
+              localizedText = localized.text;
+              localizedPayload = localized.cardPayload ?? payload;
+            }
             await tx.message.create({
               data: {
                 sessionId,
                 role: 'ASSISTANT',
-                text: payload.message,
+                language: session.preferredLanguage,
+                text: localizedText,
                 cardType: 'recalibrate',
-                cardPayloadJson: payload,
+                cardPayloadJson: localizedPayload as never,
               },
             });
             recalibrateCards += 1;

@@ -4,6 +4,9 @@ import {
   FirstStepPlan,
   GoalCategory,
   GoalExtraction,
+  MessageAnalysis,
+  MessageAnalysisInput,
+  OnboardingTurnResult,
   OverloadResult,
   PrismInput,
   PrismVerdictResult,
@@ -15,6 +18,98 @@ export const MOCK_HANDWRITTEN_TEXT =
 
 export const MOCK_PDF_TEXT =
   'Chapter summary: The chapter explains how small daily habits compound over time. It covers the cue-routine-reward loop, the two-minute rule for starting, and why environment design beats motivation. Key terms: habit loop, micro-start, consistency.';
+
+/** Mock-only meaningful-text heuristic: random consonant runs and symbols are treated as gibberish. */
+export function looksMeaningful(text: string): boolean {
+  const trimmed = text.trim();
+  if (trimmed.length < 2) return false;
+  if (/[\u0900-\u0DFF]/.test(trimmed)) return trimmed.length >= 2;
+  const words = trimmed.toLowerCase().match(/[a-z]+/g) ?? [];
+  const longWords = words.filter((word) => word.length >= 3);
+  if (!longWords.length) return false;
+  // Mock-only gibberish check: random runs ("asdkjh", "zxcv") fail vowel/consonant-cluster checks.
+  return longWords.every((word) => /[aeiouy]/.test(word) && !/[bcdfghjklmnpqrstvwxz]{4,}/.test(word));
+}
+
+export function mockAnalyzeOnboarding(turns: string[], turnNumber: number): OnboardingTurnResult {
+  const latest = turns[turns.length - 1] ?? '';
+  if (!turns.length || !looksMeaningful(latest)) {
+    return {
+      meaningful: false,
+      reply: "I didn't understand that. Tell me one goal you want to finish today, in any language you like.",
+      goal: null,
+      diagnosis: null,
+    };
+  }
+  if (turnNumber < 3) {
+    return {
+      meaningful: true,
+      reply: turnNumber === 1
+        ? 'Namaste! I am PakkaKar. Tell me one goal you want to finish today, and by when.'
+        : 'Got it. What usually stops you when you sit down to start: blank mind, too much pressure, phone distraction, or wanting it perfect?',
+      goal: mockExtractGoal(turns),
+      diagnosis: null,
+    };
+  }
+  return {
+    meaningful: true,
+    reply: '',
+    goal: mockExtractGoal(turns),
+    diagnosis: mockDiagnose(turns),
+  };
+}
+
+export function mockAnalyzeMessage(input: MessageAnalysisInput): MessageAnalysis {
+  const text = input.userText.trim();
+  if (!looksMeaningful(text)) {
+    return {
+      intent: 'gibberish',
+      meaningful: false,
+      reply: "I didn't understand that. Tell me your goal, or say if the task feels too heavy today.",
+    };
+  }
+  const lower = text.toLowerCase();
+  const goalTitle = input.goalTitle ?? 'your goal';
+  if (/\b(stuck|boring|bore|freeze|frozen|can'?t start|how to start|kahan se|confus|help me start|blank)\b/i.test(lower)) {
+    return {
+      intent: 'stuck',
+      meaningful: true,
+      reply: 'Here is a tiny first step. Do just step one now.',
+      newGoal: null,
+    };
+  }
+  const genuineKeywords = [
+    'exam', 'fever', 'sick', 'ill', 'bimar', 'hospital', 'travel', 'trip',
+    'wedding', 'shaadi', 'emergency', 'overwhelmed', 'too much', 'pressure',
+    'not able', 'nahi ho paye', 'nahi ho payenge', 'cant', "can't", 'family', 'kal exam',
+  ];
+  const avoidanceKeywords = ['lazy', 'bored', 'mood', 'baad me', 'later', 'abhi nahi', 'man nahi', 'reels', 'scroll'];
+  if ([...genuineKeywords, ...avoidanceKeywords].some((keyword) => lower.includes(keyword))) {
+    const overload = mockOverloadCheck(text, goalTitle);
+    return {
+      intent: 'excuse',
+      meaningful: true,
+      reply: overload.reason,
+      reason: overload.reason,
+      miniGoal: overload.miniGoal,
+      newGoal: null,
+    };
+  }
+  if (/\b(change goal|new goal|add goal|another goal|instead)\b/i.test(lower)) {
+    return {
+      intent: 'goal_change',
+      meaningful: true,
+      reply: 'Goal updated. Send a fresh proof photo when you finish.',
+      newGoal: mockExtractGoal([text]),
+    };
+  }
+  return {
+    intent: 'general',
+    meaningful: true,
+    reply: mockChatReply(text, Boolean(input.goalTitle)),
+    newGoal: null,
+  };
+}
 
 export function mockDiagnose(turns: string[]): DiagnosisResult {
   const text = turns.join(' ').toLowerCase();

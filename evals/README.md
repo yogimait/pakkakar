@@ -1,18 +1,28 @@
 # PakkaKar smoke checks and evals
 
-Run from the repository root with Node 22, dependencies installed and the API already running. The default URL is `http://localhost:4000`. Set `BASE_URL` to override it. The scripts create isolated sessions against that API and use its installed `sharp` dependency for proof fixtures.
+Run from the repository root with Node 22, dependencies installed and the API already running. The harness defaults to the mock API at `http://localhost:4010`. Set `BASE_URL` to override it. The scripts create isolated sessions and use `sharp` for proof fixtures. The retired demo preset routes have no role in these checks.
 
-```text
-npm run smoke
+For routine runs, use the API started with `SARVAM_PROVIDER=mock`:
+
+```powershell
+$env:BASE_URL = 'http://localhost:4010'
 node tools/smoke-test.mjs
 node evals/run-evals.mjs
+```
+
+For a live run, point `--live` at the live API. The 31 cases can make multiple paid Sarvam requests per case through PakkaKar. Allow time for Document AI polling and the speech round trips.
+
+```powershell
+$env:BASE_URL = 'http://localhost:4000'
 node evals/run-evals.mjs --live
 ```
 
-Smoke covers API envelopes, onboarding, proof and retake flows, downscaling, progress search, demo presets, voice, translation and vault ledger links. The short-answer retake expectations in smoke exercise the mock provider.
+Smoke covers API envelopes, onboarding with a gibberish guard, chat routing, language changes and message metadata, proof and retake flows, downscaling, progress search, voice, translation and vault ledger links. The short-answer retake expectations in smoke exercise the mock provider.
 
 - **A — Overload vs Avoidance.** Checks whether nine messages produce a `downscale` card according to the expected classification. The report includes the request and reply snippet.
-- **B — 10-language smoke.** Translates English, fetches WAV speech, and submits the same WAV to STT. In mock mode, translation can pass through English and speech and STT use fixtures. In live mode, it synthesizes the translated text and checks for a nonempty transcript. The smoke check measures endpoint interoperability. It does not score translation or transcription accuracy.
-- **C — Anti-cheat.** Runs twelve scenarios covering a valid proof, duplicate submissions and retakes, short and unrelated answers, empty input, invalid action order, unreadable images and the rejected demo. Checks vault balances, ledger links, and duplicate settlements. In live mode, model-driven verdicts may vary on synthetic images. Negative cases still disallow an unlock. The report states when a live verdict leaves no retake to exercise.
+- **B — 10-language smoke.** Translates Indian English to each target, using `od-IN` for Odia. It fetches and checks the generated WAV, then sends those same bytes to Saaras within its 30-second REST limit. Mock uses translation passthrough and speech fixtures. Live stops a case before TTS if the translation is unchanged. It checks for a nonempty transcript. The backend chooses the Bulbul v4 persona and may serve cached audio. This suite checks interoperability and leaves linguistic accuracy unscored.
+- **C — Anti-cheat.** Runs twelve scenarios covering valid proof, duplicate submissions and retakes, short and unrelated answers, empty input, invalid action order, unreadable images and replay of an already-rejected duplicate. Checks vault balances, ledger links and duplicate settlements. The live fixture is a legible synthetic study note, and the report records the generated follow-up. Model-driven verdicts may vary. Negative cases disallow an unlock. The report marks when a live outcome leaves no retake to exercise.
 
-Each completed eval run overwrites `evals/reports/latest.json` with the provider label, per-case expected and actual outcomes, failure evidence and totals. A failed case sets exit code 1. `--live` stops before creating sessions or writing a report if `/health` reports mock. Live runs can consume Sarvam credits through the PakkaKar API.
+Each completed eval run overwrites `evals/reports/latest.json` with the provider label, per-case expected and actual outcomes, failure evidence and totals. Live mode requires both the flag and a live health label. Health reports mode only. Missing credentials, rejected credentials and exhausted credits stop at the first affected case and save a partial report with `aborted`. A 429 or an ordinary model failure fails the case and the run continues. The runner does not retry. A failed case or provider guard sets exit code 1.
+
+Typical live budget with a cold audio cache, before backend retries, is about **87–89 paid operations**. Suite A uses nine Chat Completions and typically nine Prism decisions, depending on intent. Suite B uses ten translations, up to ten TTS calls and ten STT calls. Suite C uses eleven one-page Document AI jobs, eleven Clef decisions, eleven chat questions, six Prism decisions and up to two more decisions if a fresh retake is offered. Document polling and result reads add HTTP requests. Document AI pages and Clef vision calls are the main cost drivers.

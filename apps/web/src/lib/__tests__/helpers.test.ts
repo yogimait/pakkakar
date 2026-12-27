@@ -1,24 +1,28 @@
 import { describe, expect, it } from 'vitest';
 import { ApiError, resolveMediaUrl, unwrapEnvelope } from '../api';
 import {
-  applyTranslations,
-  collectTranslatableStrings,
+  applyMessageTranslations,
+  collectTranslatableStringsBySource,
   extractBase64FromDataUrl,
   getFundedGoals,
   istDateKey,
   translationCacheKey,
   validateUploadFile,
 } from '../helpers';
+import { ensureUiLabels } from '../i18n';
 import { detectBrowserLanguage } from '../languages';
 import type { ChatMessage, EnvelopeDto, GoalDto } from '../types';
 
 describe('API envelope and media helpers', () => {
   it('unwraps success envelope', () => {
-    const result = unwrapEnvelope<{ ok: boolean }>({
-      status: true,
-      statusCode: 200,
-      data: { ok: true },
-    }, 200);
+    const result = unwrapEnvelope<{ ok: boolean }>(
+      {
+        status: true,
+        statusCode: 200,
+        data: { ok: true },
+      },
+      200
+    );
     expect(result).toEqual({ ok: true });
   });
 
@@ -45,7 +49,7 @@ describe('API envelope and media helpers', () => {
   });
 });
 
-describe('Language detection', () => {
+describe('Language detection and UI label localization', () => {
   it('matches supported codes and falls back to hi-IN', () => {
     expect(detectBrowserLanguage('ta-IN')).toBe('ta-IN');
     expect(detectBrowserLanguage('mr')).toBe('mr-IN');
@@ -55,9 +59,37 @@ describe('Language detection', () => {
     expect(detectBrowserLanguage('en-US')).toBe('hi-IN');
     expect(detectBrowserLanguage('')).toBe('hi-IN');
   });
+
+  it('loads and caches UI labels per language in chunks', async () => {
+    let calls = 0;
+    const labels = await ensureUiLabels('mr-IN', async ({ texts }) => {
+      calls += 1;
+      return { translations: texts.map((t) => `[mr] ${t}`) };
+    });
+    expect(calls).toBeGreaterThan(1);
+    expect(labels.vaultBtn).toBe('[mr] Vault');
+
+    const cachedLabels = await ensureUiLabels('mr-IN', async () => {
+      throw new Error('Should not re-translate cached language');
+    });
+    expect(cachedLabels.vaultBtn).toBe('[mr] Vault');
+  });
+
+  it('retries transient 503 translate responses without leaking English', async () => {
+    let failedOnce = false;
+    const labels = await ensureUiLabels('ta-IN', async ({ texts }) => {
+      if (!failedOnce) {
+        failedOnce = true;
+        throw new ApiError('SARVAM_UNAVAILABLE', 'Sarvam rate limit hit.', 503);
+      }
+      return { translations: texts.map((t) => `[ta] ${t}`) };
+    });
+    expect(failedOnce).toBe(true);
+    expect(labels.vaultBtn).toBe('[ta] Vault');
+  });
 });
 
-describe('File validation and translation helpers', () => {
+describe('File validation and message translation helpers', () => {
   it('validates image and PDF uploads cleanly', () => {
     expect(
       validateUploadFile({ name: 'notes.jpg', type: 'image/jpeg', size: 1024 })
@@ -77,34 +109,61 @@ describe('File validation and translation helpers', () => {
     expect(extractBase64FromDataUrl('data:image/jpeg;base64,/9j/4AAQ')).toBe('/9j/4AAQ');
   });
 
-  it('collects and applies cached translations for cards', () => {
+  it('collects and applies cached translations recursively while skipping ids and enums', () => {
     const msg: ChatMessage = {
       id: 'm1',
       sessionId: 's1',
       role: 'assistant',
-      text: 'Hello',
-      audioUrl: null,
-      cardType: 'diagnosis',
+      language: 'en-IN',
+      text: 'Hello there',
+      audioUrl: '/api/v1/media/audio/abc.wav',
+      cardType: 'verification_result',
       cardPayload: {
-        procrastinationType: 'overwhelm',
-        title: 'Overwhelm Pattern',
-        summary: 'Big tasks stall you.',
-        dailyBehavior: '10-minute slices.',
-        confidence: 0.9,
+        submissionId: 'sub123',
+        goalId: 'g1',
+        envelopeId: 'e1',
+        verdict: 'verified',
+        confidence: 92,
+        title: 'Verified +₹20',
+        reason: 'Matches handwritten notes.',
+        unlockedInr: 20,
+        rolledOverInr: 0,
+        retryAvailable: false,
+        steps: [
+          {
+            key: 'dhash',
+            label: 'Image uniqueness',
+            status: 'passed',
+            detail: 'Fresh photo submitted.',
+          },
+        ],
       },
       createdAt: '2026-01-01T00:00:00.000Z',
     };
-    const texts = collectTranslatableStrings([msg]);
-    expect(texts).toContain('Hello');
-    expect(texts).toContain('Overwhelm Pattern');
+
+    const grouped = collectTranslatableStringsBySource([msg], 'hi-IN');
+    const strings = grouped.get('en-IN') ?? [];
+    expect(strings).toContain('Hello there');
+    expect(strings).toContain('Image uniqueness');
+    expect(strings).not.toContain('verified');
+    expect(strings).not.toContain('dhash');
+    expect(strings).not.toContain('/api/v1/media/audio/abc.wav');
 
     const cache = new Map<string, string>([
-      [translationCacheKey('hi-IN', 'Hello'), 'नमस्ते'],
-      [translationCacheKey('hi-IN', 'Overwhelm Pattern'), 'अधिक भार पैटर्न'],
+      [translationCacheKey('en-IN', 'hi-IN', 'Hello there'), 'नमस्ते'],
+      [translationCacheKey('en-IN', 'hi-IN', 'Image uniqueness'), 'छवि विशिष्टता'],
     ]);
-    const translated = applyTranslations(msg, 'hi-IN', cache);
+    const translated = applyMessageTranslations(msg, 'hi-IN', cache);
+    expect(translated.language).toBe('hi-IN');
     expect(translated.text).toBe('नमस्ते');
-    expect((translated.cardPayload as { title: string }).title).toBe('अधिक भार पैटर्न');
+    const payload = translated.cardPayload as {
+      verdict: string;
+      steps: { key: string; label: string; status: string }[];
+    };
+    expect(payload.verdict).toBe('verified');
+    expect(payload.steps[0].key).toBe('dhash');
+    expect(payload.steps[0].status).toBe('passed');
+    expect(payload.steps[0].label).toBe('छवि विशिष्टता');
   });
 });
 

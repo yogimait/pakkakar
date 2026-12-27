@@ -1,5 +1,45 @@
-import { mockClef, mockOverloadCheck, mockPrismVerdict, MOCK_HANDWRITTEN_TEXT } from './sarvam.mock';
+import {
+  looksMeaningful,
+  mockAnalyzeMessage,
+  mockAnalyzeOnboarding,
+  mockClef,
+  mockOverloadCheck,
+  mockPrismVerdict,
+  MOCK_HANDWRITTEN_TEXT,
+} from './sarvam.mock';
 import { verdictFromScore } from '../vault/ledger.logic';
+
+describe('mock chat analysis guards', () => {
+  it('treats gibberish as not meaningful and does not diagnose or extract a goal', () => {
+    const result = mockAnalyzeOnboarding(['asdkjh qweqwe zxcv'], 1);
+    expect(result.meaningful).toBe(false);
+    expect(result.goal).toBeNull();
+    expect(result.diagnosis).toBeNull();
+    expect(looksMeaningful('asdkjh qweqwe')).toBe(false);
+    expect(looksMeaningful('I want to read 10 pages today')).toBe(true);
+    expect(looksMeaningful('मुझे आज 10 पन्ने पढ़ने हैं')).toBe(true);
+  });
+
+  it('advances meaningful onboarding and completes diagnosis on turn 3', () => {
+    const turns = ['I want to read 10 pages', 'My phone distracts me', 'I really want to finish today'];
+    expect(mockAnalyzeOnboarding(turns.slice(0, 1), 1).diagnosis).toBeNull();
+    expect(mockAnalyzeOnboarding(turns.slice(0, 2), 2).diagnosis).toBeNull();
+    const done = mockAnalyzeOnboarding(turns, 3);
+    expect(done.meaningful).toBe(true);
+    expect(done.goal?.title).toBeTruthy();
+    expect(done.diagnosis?.procrastinationType).toBe('distraction_loop');
+  });
+
+  it('classifies gibberish, excuse and stuck messages after onboarding', () => {
+    const base = { history: [], goalTitle: 'Read 10 pages', diagnosisType: 'overwhelm', language: 'en-IN' };
+    expect(mockAnalyzeMessage({ ...base, userText: 'asdfgh qwrtp' }).intent).toBe('gibberish');
+    expect(mockAnalyzeMessage({ ...base, userText: 'asdfgh qwrtp' }).meaningful).toBe(false);
+    const excuse = mockAnalyzeMessage({ ...base, userText: 'Kal exam hai, 10 page nahi ho payenge.' });
+    expect(excuse.intent).toBe('excuse');
+    expect(excuse.miniGoal).toContain('2 pages');
+    expect(mockAnalyzeMessage({ ...base, userText: 'I feel stuck and bored starting' }).intent).toBe('stuck');
+  });
+});
 
 describe('mock overload heuristics', () => {
   it('treats exam tomorrow and Hinglish exam pressure as genuine overload', () => {

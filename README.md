@@ -13,7 +13,6 @@ Repo: `https://github.com/yogimait/pakkakar` (public; project name may change).
   <img src="docs/screenshots/desktop-chat.png" width="560" alt="PakkaKar desktop Passbook Ledger chat" />
 </p>
 <p align="center">
-  <img src="docs/screenshots/demo-bar.png" width="250" alt="Four one-tap demo scenarios" />
   <img src="docs/screenshots/vault-drawer.png" width="250" alt="Vault ledger and goals drawer" />
   <img src="docs/screenshots/progress-drawer.png" width="250" alt="Searchable verified notes drawer" />
 </p>
@@ -22,22 +21,20 @@ Repo: `https://github.com/yogimait/pakkakar` (public; project name may change).
 
 Modern, minimalist, subtle Indian-passbook identity: warm paper surfaces (`#F7F3EA` / `#FFFCF7`), ink indigo accent (`#243D73`), crisp 1px rules, tabular rupee figures, and one restrained verification seal. Self-hosted **Source Serif 4** display + **IBM Plex Sans** UI with per-script Indic fallbacks. Redesigned from Codex design research (`docs/Design-Research.md`) and Stitch MCP concepts (project `3791390151067423629`: Niyam Passbook, Kagaz Studio, Dastavez Modern, Vault Ledger & Goals). Full tokens and component anatomy: `DESIGN.md`.
 
-Highlights: compact "Simulated vault" strip led by Unlocked, 2x2 mobile / 4-column desktop demo showcase, grouped chat with one honest pending row, single-surface receipt cards with expandable 5-layer checks, IST-grouped ledger drawer with receipt hashes, expandable verified notes, 44px controls, restored zoom, reduced-motion support.
+Highlights: compact "Simulated vault" strip led by Unlocked, grouped chat with one honest pending row, single-surface receipt cards with expandable 5-layer checks, IST-grouped ledger drawer with receipt hashes, expandable verified notes, 44px controls, restored zoom, reduced-motion support. **No English flash:** assistant messages/cards are generated or translated server-side into the selected language before saving; UI chrome labels and history are localized under a splash/overlay gate when switching languages, then swapped atomically.
 
 ## What works (implemented)
 
-- **Chat onboarding:** 3-turn conversational goal setup + procrastination diagnosis card (`blank_page_freeze | overwhelm | distraction_loop | perfectionism`).
+- **Real LLM chat (no seeded demos):** every onboarding turn is analyzed by Sarvam 105B. Gibberish/off-topic gets a clarifying reply and does **not** advance onboarding, create goals, or fake a diagnosis. Three meaningful turns produce a diagnosis card (`blank_page_freeze | overwhelm | distraction_loop | perfectionism`) + goal. Live errors surface explicitly — no silent mock fallback.
 - **Simulated ₹200 vault:** fixed daily envelopes (₹20/day, 10 days), hash-chained ledger, 3:00 AM IST settlement cron, 2 consecutive-miss recalibration card.
 - **Smart Downscale:** Prism-backed Genuine Overload vs Avoidance check; accepted mini-goal unlocks ₹10 and rolls ₹10 into a locked Buffer day envelope.
 - **5-layer proof gate:** dHash duplicate rejection, Clef vision, Document AI OCR, 105B content-grounded follow-up (text or Saaras voice), Prism calibrated verdict (≥85 verified, 60–84 one live-photo retake, <60 rejected). Zero false unlocks enforced by deterministic code.
 - **First-Step Agent:** PDF/photo/text -> 3 micro-steps + spoken brief (Bulbul v4 Flash, SHA-1 cached WAV).
 - **Progress Vault:** verified proofs become searchable revision cards.
 - **10 Indian languages + English:** language switcher, Mayura translation endpoint, Saaras STT, Bulbul TTS cache.
-- **Zero-login judge demo:** four one-click presets that work without live AI calls (Stuck on boring PDF, Genuine excuse, Valid handwritten notes +₹20, Fake/recycled photo rejected).
+- **Full selected-language UI (no English flash):** every `ChatMessage` stores its `language`; LLM replies, diagnosis, follow-up questions and first-step plans are generated in the session's language/script; deterministic assistant text and card strings are translated server-side via Mayura before saving. Switching language (`POST /sessions/:id/language`) translates history + UI labels under a localizing overlay and swaps atomically; English appears only when `en-IN` is selected.
 - **Mobile-first PWA UI:** Next.js 15 App Router, React 19, Tailwind v4, Passbook Ledger design system, single-surface receipt cards, IST-grouped ledger + searchable notes drawers, mic + camera/file upload, honest pending status row, PWA manifest.
-- **Sample assets + demo kit:** `apps/web/public/samples/sample-chapter.pdf` and `sample-notes.jpg`; 90-second demo walkthrough and submission checklist in `docs/Demo-Script.md`; deployment guide in `docs/Deployment.md`.
-
-Backend has a `live | mock` Sarvam seam (`SARVAM_PROVIDER=auto` uses live when `SARVAM_API_KEY` is set; otherwise deterministic mock). Demo presets always use seeded data + real ledger transitions.
+- **Real-only flows:** demo presets were removed. Every session uses live Sarvam calls; `SARVAM_PROVIDER=mock` is an explicit offline test mode only. `apps/web/public/samples/sample-chapter.pdf` is a real PDF sample for First-Step uploads; 90-second walkthrough in `docs/Demo-Script.md`; deployment guide in `docs/Deployment.md`.
 
 ## Tech stack and layout
 
@@ -74,7 +71,7 @@ Environment (`.env`):
 | `PORT` | `4000` | API port |
 | `WEB_ORIGIN` | `http://localhost:3100` | Comma-separated CORS allowlist (also allows `*.vercel.app`) |
 | `DATABASE_URL` | `postgresql://pakkakar:pakkakar@127.0.0.1:5435/pakkakar?schema=public` | Postgres connection |
-| `SARVAM_PROVIDER` | `auto` | `auto` = live when key set, else deterministic mock; `live`; `mock` |
+| `SARVAM_PROVIDER` | `live` | `live` = real Sarvam calls, explicit errors, never silent mock fallback; `mock` = explicit offline test mode only |
 | `SARVAM_API_KEY` | empty | Sarvam AI subscription key (server-side only) |
 | `SARVAM_TTS_SPEAKER` | `shubh_enhi_ads` | Bulbul v4 Flash persona id |
 | `NEXT_PUBLIC_API_URL` | `http://localhost:4000` | Web client API base |
@@ -92,7 +89,7 @@ npm run smoke                     # run against mock mode to avoid spending Sarv
 node evals/run-evals.mjs          # 31 eval cases; add --live only when credits allow
 ```
 
-Current verification (2026-12-27): API Jest 20/20, web Vitest 9/9, typecheck/lint/build pass, Impeccable detector exit 0, smoke 19/19, mock evals 31/31 with 0 false unlocks. Live Sarvam check verified all 7 products (105B, Clef inline JPEG, Document AI Parse on image + PDF sample, Prism verdict + overload, Bulbul 32 s WAV brief, Saaras round-trip, Mayura translation). Full details in `docs/Testing.md`.
+Current verification (2026-12-27, live Sarvam): API Jest 23/23, web Vitest 11/11, typecheck/lint/build pass, Impeccable detector exit 0, smoke 16/16 (mock test mode), mock evals 31/31 with 0 false unlocks, **live evals 31/31 with 0 false unlocks** (Suite A 9/9 overload vs avoidance, Suite B 10/10 languages through Mayura + Bulbul + Saaras, Suite C 12/12 anti-cheat invariants), plus live Hindi/gibberish/no-flash browser E2E and all 7 Sarvam products verified. Full details in `docs/Testing.md`.
 
 ## Team and docs
 
@@ -100,7 +97,7 @@ Three-agent build (lead `opencode`, Antigravity frontend + Stitch MCP design, Co
 
 ## Status and limits
 
-See `docs/Roadmap.md` and `docs/Testing.md`. Remaining: Render + Vercel deployment (guide ready in `docs/Deployment.md`), real-photo live verified unlock, real mobile HTTPS check, demo video/submission forms. Current limits: anonymous sessions (no auth), per-session duplicate detection, one retake per envelope, buffer envelopes have no redemption path yet, local audio disk cache, live Sarvam calls consume the shared ₹1000 credit pool (demo presets are free). Mock mode is deterministic test/demo logic, not AI judgement.
+See `docs/Roadmap.md` and `docs/Testing.md`. Remaining: real-photo live verified unlock (synthetic eval note scored clarify 84% — honest anti-cheat), real mobile HTTPS check, demo video/submission forms. Current limits: anonymous sessions (no auth), per-session duplicate detection, one retake per envelope, buffer envelopes have no redemption path yet, local audio disk cache (ephemeral on Render free), live Sarvam calls consume the shared credit pool (no free demo presets anymore), mock test mode is deterministic test logic not AI judgement.
 
 ## Credits
 

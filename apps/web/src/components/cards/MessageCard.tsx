@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { AudioPlayer } from '@/components/AudioPlayer';
 import { blobToBase64, formatInr, formatProcrastinationType, validateUploadFile } from '@/lib/helpers';
+import type { UiLabels } from '@/lib/i18n';
 import type {
   CardType,
   ChatMessage,
@@ -50,8 +51,8 @@ export interface CardActionHandlers {
 
 interface MessageCardProps {
   message: ChatMessage;
+  labels: UiLabels;
   isLatestVerification: boolean;
-  isDemoSession: boolean;
   resolvedProofMessageIds: ReadonlySet<string>;
   decidedEnvelopes: ReadonlyMap<string, boolean>;
   envelopesById: ReadonlyMap<string, EnvelopeDto>;
@@ -60,17 +61,10 @@ interface MessageCardProps {
   actions: CardActionHandlers;
 }
 
-const COACHING_STYLES: { value: ProcrastinationType; label: string }[] = [
-  { value: 'blank_page_freeze', label: 'Blank-page freeze' },
-  { value: 'overwhelm', label: 'Overwhelm' },
-  { value: 'distraction_loop', label: 'Distraction loop' },
-  { value: 'perfectionism', label: 'Perfectionism' },
-];
-
 export function MessageCard({
   message,
+  labels,
   isLatestVerification,
-  isDemoSession,
   resolvedProofMessageIds,
   decidedEnvelopes,
   envelopesById,
@@ -82,12 +76,17 @@ export function MessageCard({
 
   switch (message.cardType as CardType) {
     case 'diagnosis':
-      return <DiagnosisCard payload={message.cardPayload as DiagnosisCardPayload} />;
+      return (
+        <DiagnosisCard
+          payload={message.cardPayload as DiagnosisCardPayload}
+          labels={labels}
+        />
+      );
     case 'first_step':
       return (
         <FirstStepCard
           payload={message.cardPayload as FirstStepCardPayload}
-          isDemoSession={isDemoSession}
+          labels={labels}
         />
       );
     case 'downscale': {
@@ -97,6 +96,7 @@ export function MessageCard({
       return (
         <DownscaleCard
           payload={p}
+          labels={labels}
           decision={decision}
           envelope={envelope}
           busy={busyActionId === `downscale:${p.envelopeId}`}
@@ -109,6 +109,7 @@ export function MessageCard({
       return (
         <ProofRequestCard
           payload={p}
+          labels={labels}
           resolved={resolvedProofMessageIds.has(message.id)}
           busy={busyActionId === `proof:${p.submissionId}`}
           onSubmitFollowup={actions.onSubmitFollowup}
@@ -121,6 +122,7 @@ export function MessageCard({
       return (
         <VerificationResultCard
           payload={message.cardPayload as VerificationResultCardPayload}
+          labels={labels}
           defaultChecksOpen={isLatestVerification}
         />
       );
@@ -129,6 +131,7 @@ export function MessageCard({
         <RecalibrateCard
           messageId={message.id}
           payload={message.cardPayload as RecalibrateCardPayload}
+          labels={labels}
           completed={recalibratedMessageIds.has(message.id)}
           busy={busyActionId === `recalibrate:${message.id}`}
           onRecalibrate={actions.onRecalibrate}
@@ -139,7 +142,13 @@ export function MessageCard({
   }
 }
 
-function DiagnosisCard({ payload }: { payload: DiagnosisCardPayload }) {
+function DiagnosisCard({
+  payload,
+  labels,
+}: {
+  payload: DiagnosisCardPayload;
+  labels: UiLabels;
+}) {
   const pct = Math.round(payload.confidence <= 1 ? payload.confidence * 100 : payload.confidence);
 
   return (
@@ -152,16 +161,19 @@ function DiagnosisCard({ payload }: { payload: DiagnosisCardPayload }) {
       </p>
 
       <div className="mt-3 border-t border-[var(--border-hairline)] pt-2.5 text-[13.5px]">
-        <span className="font-semibold text-[var(--ink-primary)]">Recommended approach: </span>
+        <span className="font-semibold text-[var(--ink-primary)]">
+          {labels.recommendedApproach}:{' '}
+        </span>
         <span className="text-[var(--ink-secondary)]">{payload.dailyBehavior}</span>
       </div>
 
       <details className="mt-2.5 text-[12px] text-[var(--ink-muted)]">
         <summary className="cursor-pointer font-medium hover:text-[var(--accent-primary)]">
-          Pattern details
+          {labels.patternDetails}
         </summary>
         <p className="mt-1 rounded-lg bg-[var(--bg-canvas)] px-2.5 py-1.5">
-          {formatProcrastinationType(payload.procrastinationType)} · model estimate {pct}%
+          {formatProcrastinationType(payload.procrastinationType, labels)} · {labels.modelEstimate}{' '}
+          {pct}%
         </p>
       </details>
     </div>
@@ -170,10 +182,10 @@ function DiagnosisCard({ payload }: { payload: DiagnosisCardPayload }) {
 
 function FirstStepCard({
   payload,
-  isDemoSession,
+  labels,
 }: {
   payload: FirstStepCardPayload;
-  isDemoSession: boolean;
+  labels: UiLabels;
 }) {
   const [showScript, setShowScript] = useState(false);
 
@@ -191,9 +203,9 @@ function FirstStepCard({
       {payload.audioUrl && (
         <AudioPlayer
           audioUrl={payload.audioUrl}
-          label="Play brief"
+          label={labels.playBrief}
+          unavailableLabel={labels.audioUnavailable}
           durationHintSeconds={payload.durationSeconds}
-          isDemoTone={isDemoSession}
         />
       )}
 
@@ -215,7 +227,7 @@ function FirstStepCard({
                 <span>{step.title}</span>
               </span>
               <span className="tabular-nums shrink-0 text-[12px] font-medium text-[var(--ink-muted)]">
-                {step.minutes}m
+                {step.minutes} {labels.minutesUnit}
               </span>
             </li>
           ))}
@@ -232,12 +244,12 @@ function FirstStepCard({
             {showScript ? (
               <>
                 <ChevronUp className="h-4 w-4" />
-                <span>Hide brief script</span>
+                <span>{labels.hideBrief}</span>
               </>
             ) : (
               <>
                 <ChevronDown className="h-4 w-4" />
-                <span>Read brief</span>
+                <span>{labels.readBrief}</span>
               </>
             )}
           </button>
@@ -254,12 +266,14 @@ function FirstStepCard({
 
 function DownscaleCard({
   payload,
+  labels,
   decision,
   envelope,
   busy,
   onRespond,
 }: {
   payload: DownscaleCardPayload;
+  labels: UiLabels;
   decision: boolean | undefined;
   envelope: EnvelopeDto | undefined;
   busy: boolean;
@@ -288,30 +302,25 @@ function DownscaleCard({
       </p>
 
       <div className="mt-2.5 flex flex-wrap items-center gap-2 border-t border-[var(--border-hairline)] pt-2.5 text-[12.5px]">
-        <span className="font-semibold text-[var(--ink-primary)]">If verified:</span>
+        <span className="font-semibold text-[var(--ink-primary)]">{labels.ifVerified}</span>
         <span className="tabular-nums rounded border border-[var(--state-verified)]/30 bg-[var(--state-verified-bg)] px-2 py-0.5 font-semibold text-[var(--state-verified)]">
-          {formatInr(payload.unlockInr)} unlock
+          {formatInr(payload.unlockInr)} {labels.unlockWord}
         </span>
         <span className="tabular-nums rounded border border-[var(--state-warn)]/30 bg-[var(--state-warn-bg)] px-2 py-0.5 font-semibold text-[var(--state-warn)]">
           {payload.rolloverInr > 0
-            ? `${formatInr(payload.rolloverInr)} to buffer`
-            : 'No rollover'}
+            ? `${formatInr(payload.rolloverInr)} ${labels.toBuffer}`
+            : labels.noRollover}
         </span>
       </div>
 
-      {effectiveAccepted ? (
+      {effectiveAccepted || effectiveSettled ? (
         <div className="mt-3 inline-flex items-center gap-1.5 rounded border border-[var(--state-verified)]/30 bg-[var(--state-verified-bg)] px-3 py-1.5 text-[12.5px] font-semibold text-[var(--state-verified)]">
           <CheckCircle2 className="h-4 w-4" />
-          <span>Smaller goal accepted — reward pending proof</span>
+          <span>{labels.smallerGoalAccepted}</span>
         </div>
       ) : effectiveDeclined ? (
         <div className="mt-3 inline-flex items-center gap-1.5 rounded border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 py-1.5 text-[12.5px] font-medium text-[var(--ink-secondary)]">
-          <span>Kept original goal</span>
-        </div>
-      ) : effectiveSettled ? (
-        <div className="mt-3 inline-flex items-center gap-1.5 rounded border border-[var(--state-verified)]/30 bg-[var(--state-verified-bg)] px-3 py-1.5 text-[12.5px] font-semibold text-[var(--state-verified)]">
-          <CheckCircle2 className="h-4 w-4" />
-          <span>Smaller goal accepted ({envelope?.status})</span>
+          <span>{labels.keptOriginalGoal}</span>
         </div>
       ) : (
         <div className="mt-3 flex flex-wrap gap-2">
@@ -321,7 +330,7 @@ function DownscaleCard({
             onClick={() => onRespond(payload.envelopeId, true)}
             className="min-h-[44px] rounded-lg bg-[var(--accent-primary)] px-4 py-2 text-[13.5px] font-semibold text-white transition-colors hover:bg-[var(--accent-primary-hover)] disabled:opacity-60"
           >
-            {busy ? 'Saving…' : 'Accept smaller goal'}
+            {busy ? labels.saving : labels.acceptSmallerGoal}
           </button>
           <button
             type="button"
@@ -329,7 +338,7 @@ function DownscaleCard({
             onClick={() => onRespond(payload.envelopeId, false)}
             className="min-h-[44px] rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-4 py-2 text-[13.5px] font-medium text-[var(--ink-primary)] transition-colors hover:bg-[var(--bg-subtle)] disabled:opacity-60"
           >
-            Keep original
+            {labels.keepOriginal}
           </button>
         </div>
       )}
@@ -339,6 +348,7 @@ function DownscaleCard({
 
 function ProofRequestCard({
   payload,
+  labels,
   resolved,
   busy,
   onSubmitFollowup,
@@ -346,6 +356,7 @@ function ProofRequestCard({
   onOpenCamera,
 }: {
   payload: ProofRequestCardPayload;
+  labels: UiLabels;
   resolved: boolean;
   busy: boolean;
   onSubmitFollowup: CardActionHandlers['onSubmitFollowup'];
@@ -363,7 +374,7 @@ function ProofRequestCard({
     e.preventDefault();
     const trimmed = answer.trim();
     if (!trimmed) {
-      setLocalError('Write a brief answer or record a voice reply.');
+      setLocalError(labels.errWriteAnswer);
       return;
     }
     setLocalError(null);
@@ -381,7 +392,7 @@ function ProofRequestCard({
       !navigator.mediaDevices?.getUserMedia ||
       typeof MediaRecorder === 'undefined'
     ) {
-      setLocalError('Voice recording is unavailable in this browser. Type your reply instead.');
+      setLocalError(labels.errVoiceUnsupported);
       return;
     }
     try {
@@ -401,14 +412,14 @@ function ProofRequestCard({
           const audioBase64 = await blobToBase64(blob);
           await onSubmitFollowup(payload.submissionId, { audioBase64, mimeType });
         } catch (err) {
-          setLocalError(err instanceof Error ? err.message : 'Could not send voice reply.');
+          setLocalError(err instanceof Error ? err.message : labels.errVoiceReply);
         }
       };
       recorderRef.current = recorder;
       recorder.start();
       setRecording(true);
     } catch {
-      setLocalError('Microphone permission denied. Type your answer below.');
+      setLocalError(labels.errMicDenied);
     }
   };
 
@@ -418,7 +429,7 @@ function ProofRequestCard({
     if (!file) return;
     const check = validateUploadFile(file);
     if (!check.ok || check.kind !== 'image') {
-      setLocalError(check.ok ? 'Please choose an image file (JPG, PNG, WebP).' : check.error);
+      setLocalError(check.ok ? labels.errChooseImage : labels[check.errorKey]);
       return;
     }
     setLocalError(null);
@@ -438,7 +449,7 @@ function ProofRequestCard({
       {resolved ? (
         <div className="mt-2.5 inline-flex items-center gap-1.5 rounded border border-[var(--state-verified)]/30 bg-[var(--state-verified-bg)] px-2.5 py-1 text-[12px] font-semibold text-[var(--state-verified)]">
           <CheckCircle2 className="h-3.5 w-3.5" />
-          <span>Response submitted</span>
+          <span>{labels.responseSubmitted}</span>
         </div>
       ) : payload.mode === 'followup' ? (
         <form onSubmit={handleAnswerSubmit} className="mt-3 space-y-2">
@@ -448,15 +459,15 @@ function ProofRequestCard({
               value={answer}
               onChange={(e) => setAnswer(e.target.value)}
               disabled={busy || recording}
-              placeholder="Write one line…"
-              aria-label="Follow-up answer"
+              placeholder={labels.writeOneLine}
+              aria-label={labels.writeOneLine}
               className="min-h-[44px] min-w-[180px] flex-1 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] px-3 py-2 text-[14px] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)]"
             />
             <button
               type="button"
               disabled={busy}
               onClick={toggleVoiceAnswer}
-              aria-label={recording ? 'Stop voice answer' : 'Record voice answer'}
+              aria-label={recording ? labels.stopBtn : labels.voiceBtn}
               className={`flex min-h-[44px] items-center gap-1.5 rounded-xl border px-3 text-[13px] font-medium transition-colors ${
                 recording
                   ? 'border-[var(--state-danger)] bg-[var(--state-danger-bg)] text-[var(--state-danger)]'
@@ -464,27 +475,27 @@ function ProofRequestCard({
               }`}
             >
               {recording ? <Square className="h-3.5 w-3.5" /> : <Mic className="h-4 w-4" />}
-              <span>{recording ? 'Stop' : 'Voice'}</span>
+              <span>{recording ? labels.stopBtn : labels.voiceBtn}</span>
             </button>
             <button
               type="submit"
               disabled={busy || recording}
-              aria-label="Submit follow-up answer"
+              aria-label={labels.replyBtn}
               className="flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[var(--accent-primary)] px-4 text-[13.5px] font-semibold text-white transition-colors hover:bg-[var(--accent-primary-hover)] disabled:opacity-60"
             >
               <Send className="h-3.5 w-3.5" />
-              <span>{busy ? 'Checking…' : 'Reply'}</span>
+              <span>{busy ? labels.checking : labels.replyBtn}</span>
             </button>
           </div>
           {recording && (
             <p className="text-[12px] font-medium text-[var(--state-danger)]">
-              Recording… tap Stop to submit.
+              {labels.recordingPrompt}
             </p>
           )}
         </form>
       ) : !payload.retryAllowed ? (
         <p className="mt-2.5 text-[12.5px] font-medium text-[var(--state-danger)]">
-          Daily retake limit (1 per goal per day) already used.
+          {labels.dailyRetakeUsed}
         </p>
       ) : (
         <div className="mt-3 flex flex-wrap gap-2">
@@ -502,7 +513,7 @@ function ProofRequestCard({
             className="flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[var(--accent-primary)] px-4 py-2 text-[13.5px] font-semibold text-white transition-colors hover:bg-[var(--accent-primary-hover)] disabled:opacity-60"
           >
             <Camera className="h-4 w-4" />
-            <span>{busy ? 'Uploading…' : 'Take photo'}</span>
+            <span>{busy ? labels.uploading : labels.takePhoto}</span>
           </button>
           <button
             type="button"
@@ -511,7 +522,7 @@ function ProofRequestCard({
             className="flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-4 py-2 text-[13.5px] font-medium text-[var(--ink-primary)] transition-colors hover:bg-[var(--bg-subtle)] disabled:opacity-60"
           >
             <Upload className="h-4 w-4" />
-            <span>Upload photo</span>
+            <span>{labels.uploadPhoto}</span>
           </button>
         </div>
       )}
@@ -523,9 +534,11 @@ function ProofRequestCard({
 
 function VerificationResultCard({
   payload,
+  labels,
   defaultChecksOpen,
 }: {
   payload: VerificationResultCardPayload;
+  labels: UiLabels;
   defaultChecksOpen: boolean;
 }) {
   const pct = Math.max(0, Math.min(100, Math.round(payload.confidence)));
@@ -537,12 +550,16 @@ function VerificationResultCard({
     payload.steps.some((s) => s.key === 'dhash' && s.status === 'failed');
 
   const outcomeHeadline = isVerified
-    ? `${formatInr(payload.unlockedInr)} unlocked`
+    ? `${formatInr(payload.unlockedInr)} ${labels.unlockedPast}`
     : isClarify
-      ? 'Another check needed'
-      : 'Proof rejected';
+      ? labels.anotherCheckNeeded
+      : labels.proofRejected;
 
-  const sealText = isVerified ? 'Verified' : isClarify ? 'Clarify' : 'Rejected';
+  const sealText = isVerified
+    ? labels.sealVerified
+    : isClarify
+      ? labels.sealClarify
+      : labels.sealRejected;
 
   const stampStyle = isVerified
     ? 'border-[var(--state-verified)] bg-[var(--state-verified-bg)] text-[var(--state-verified)]'
@@ -566,7 +583,6 @@ function VerificationResultCard({
 
   return (
     <div className="mt-3 border-t border-[var(--border-hairline)] pt-3">
-      {/* Receipt Row */}
       <div className="flex items-start justify-between gap-2.5 border-b border-dashed border-[var(--border-hairline)] pb-3">
         <div className="min-w-0">
           <div className="tabular-nums text-[12px] font-semibold text-[var(--ink-muted)]">
@@ -596,21 +612,20 @@ function VerificationResultCard({
 
       {payload.rolledOverInr > 0 && (
         <p className="tabular-nums mt-1.5 text-[12.5px] font-semibold text-[var(--state-warn)]">
-          +{formatInr(payload.rolledOverInr)} rolled over to buffer
+          +{formatInr(payload.rolledOverInr)} {labels.rolledOverToBuffer}
         </p>
       )}
 
-      {/* Proof score */}
       <div className="mt-3 border-b border-dashed border-[var(--border-hairline)] pb-3">
         {isDhashReject ? (
           <p className="text-[12.5px] font-medium text-[var(--ink-muted)]">
-            Proof score unavailable (duplicate photo stopped early)
+            {labels.proofScoreUnavailable}
           </p>
         ) : (
           <>
             <div className="mb-1.5 flex items-baseline justify-between gap-2">
               <span className="text-[12.5px] font-medium text-[var(--ink-secondary)]">
-                Proof score
+                {labels.proofScore}
               </span>
               <span className={`tabular-nums text-[16px] font-semibold ${pctColor}`}>
                 {pct}%
@@ -618,7 +633,7 @@ function VerificationResultCard({
             </div>
             <div
               role="progressbar"
-              aria-label="Proof verification score"
+              aria-label={labels.proofScore}
               aria-valuemin={0}
               aria-valuemax={100}
               aria-valuenow={pct}
@@ -629,29 +644,26 @@ function VerificationResultCard({
                 style={{ transform: `scaleX(${pct / 100})` }}
               />
             </div>
-            <p className="mt-1 text-[11.5px] text-[var(--ink-muted)]">
-              85-point verification threshold
-            </p>
+            <p className="mt-1 text-[11.5px] text-[var(--ink-muted)]">{labels.thresholdNote}</p>
           </>
         )}
       </div>
 
-      {/* Expandable 5 checks */}
       {payload.steps.length > 0 && (
         <details open={defaultChecksOpen} className="mt-2.5">
           <summary className="cursor-pointer py-1 text-[12.5px] font-semibold text-[var(--accent-primary)] hover:underline">
-            View 5 checks
+            {labels.view5Checks}
           </summary>
           <ul className="mt-1.5 divide-y divide-[var(--border-hairline)]/60">
             {payload.steps.map((step, index) => {
               const statusText =
                 step.status === 'passed'
-                  ? 'Passed'
+                  ? labels.statusPassed
                   : step.status === 'failed'
-                    ? 'Failed'
+                    ? labels.statusFailed
                     : step.status === 'skipped'
-                      ? 'Skipped'
-                      : 'Info';
+                      ? labels.statusSkipped
+                      : labels.statusInfo;
               const statusTone =
                 step.status === 'passed'
                   ? 'text-[var(--state-verified)]'
@@ -689,7 +701,7 @@ function VerificationResultCard({
             })}
           </ul>
           <p className="font-mono-tabular mt-2 border-t border-[var(--border-hairline)] pt-2 text-[11px] text-[var(--ink-muted)]">
-            Ref: PK-{refCode}
+            {labels.refLabel}: PK-{refCode}
           </p>
         </details>
       )}
@@ -700,12 +712,14 @@ function VerificationResultCard({
 function RecalibrateCard({
   messageId,
   payload,
+  labels,
   completed,
   busy,
   onRecalibrate,
 }: {
   messageId: string;
   payload: RecalibrateCardPayload;
+  labels: UiLabels;
   completed: boolean;
   busy: boolean;
   onRecalibrate: CardActionHandlers['onRecalibrate'];
@@ -713,10 +727,17 @@ function RecalibrateCard({
   const [pickingStyle, setPickingStyle] = useState(false);
   const [chosenStyle, setChosenStyle] = useState<ProcrastinationType>('overwhelm');
 
+  const coachingStyles: { value: ProcrastinationType; label: string }[] = [
+    { value: 'blank_page_freeze', label: labels.patternBlankPage },
+    { value: 'overwhelm', label: labels.patternOverwhelm },
+    { value: 'distraction_loop', label: labels.patternDistraction },
+    { value: 'perfectionism', label: labels.patternPerfectionism },
+  ];
+
   return (
     <div className="mt-3 border-t border-[var(--border-hairline)] pt-3">
       <h3 className="font-display text-[18px] font-semibold leading-snug text-[var(--ink-primary)]">
-        Let&apos;s make the next step easier
+        {labels.recalibrateHeading}
       </h3>
       <p className="mt-1.5 text-[13.5px] leading-relaxed text-[var(--ink-secondary)]">
         {payload.message}
@@ -724,20 +745,22 @@ function RecalibrateCard({
 
       <div className="tabular-nums mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 text-[13px] text-[var(--ink-secondary)]">
         <span>
-          {formatInr(payload.currentDailyBudgetInr)}/day →{' '}
+          {formatInr(payload.currentDailyBudgetInr)}
+          {labels.perDay} →{' '}
           <strong className="text-[var(--ink-primary)]">
-            {formatInr(payload.suggestedDailyBudgetInr)}/day
+            {formatInr(payload.suggestedDailyBudgetInr)}
+            {labels.perDay}
           </strong>
         </span>
         <span className="text-[12px] text-[var(--ink-muted)]">
-          {payload.consecutiveMisses} missed days
+          {payload.consecutiveMisses} {labels.missedDays}
         </span>
       </div>
 
       {completed ? (
         <div className="mt-3 inline-flex items-center gap-1.5 rounded border border-[var(--state-verified)]/30 bg-[var(--state-verified-bg)] px-3 py-1.5 text-[12.5px] font-semibold text-[var(--state-verified)]">
           <CheckCircle2 className="h-4 w-4" />
-          <span>Plan updated</span>
+          <span>{labels.planUpdated}</span>
         </div>
       ) : (
         <div className="mt-3 space-y-2">
@@ -751,20 +774,21 @@ function RecalibrateCard({
             }
             className="min-h-[44px] w-full rounded-xl bg-[var(--accent-primary)] px-4 py-2.5 text-left text-[13.5px] font-semibold text-white transition-colors hover:bg-[var(--accent-primary-hover)] disabled:opacity-60"
           >
-            Try the smaller target ({formatInr(payload.suggestedDailyBudgetInr)}/day)
+            {labels.trySmallerTarget} ({formatInr(payload.suggestedDailyBudgetInr)}
+            {labels.perDay})
           </button>
 
           {pickingStyle ? (
             <div className="space-y-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3">
               <label className="block text-[12.5px] font-medium text-[var(--ink-primary)]">
-                Choose coaching style
+                {labels.chooseCoachingStyle}
               </label>
               <select
                 value={chosenStyle}
                 onChange={(e) => setChosenStyle(e.target.value as ProcrastinationType)}
                 className="min-h-[44px] w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 text-[13.5px] text-[var(--ink-primary)]"
               >
-                {COACHING_STYLES.map((st) => (
+                {coachingStyles.map((st) => (
                   <option key={st.value} value={st.value}>
                     {st.label}
                   </option>
@@ -776,7 +800,7 @@ function RecalibrateCard({
                   onClick={() => setPickingStyle(false)}
                   className="min-h-[40px] rounded-lg px-3 text-[13px] text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)]"
                 >
-                  Cancel
+                  {labels.cancel}
                 </button>
                 <button
                   type="button"
@@ -788,7 +812,7 @@ function RecalibrateCard({
                   }
                   className="min-h-[40px] rounded-lg bg-[var(--accent-primary)] px-3.5 text-[13px] font-semibold text-white hover:bg-[var(--accent-primary-hover)]"
                 >
-                  Apply style
+                  {labels.applyStyle}
                 </button>
               </div>
             </div>
@@ -799,7 +823,7 @@ function RecalibrateCard({
               onClick={() => setPickingStyle(true)}
               className="min-h-[44px] w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-4 py-2 text-left text-[13.5px] font-medium text-[var(--ink-primary)] transition-colors hover:bg-[var(--bg-subtle)] disabled:opacity-60"
             >
-              Change coaching style
+              {labels.changeCoachingStyle}
             </button>
           )}
 
@@ -809,7 +833,7 @@ function RecalibrateCard({
             onClick={() => onRecalibrate(messageId, 'keep_going')}
             className="min-h-[44px] w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-4 py-2 text-left text-[13.5px] font-medium text-[var(--ink-secondary)] transition-colors hover:bg-[var(--bg-subtle)] disabled:opacity-60"
           >
-            Keep current plan
+            {labels.keepCurrentPlan}
           </button>
         </div>
       )}

@@ -23,16 +23,15 @@
 - [x] Saaras STT, Bulbul TTS SHA-1 cache, Mayura translation across 10 Indian languages (od-IN)
 - [x] Eval Suites A/B/C runner + mock report (31/31, 0 false unlocks)
 
-## Phase 3 — Judge demo and hardening (remaining: deploy, real mobile check)
-- [x] 60-second zero-login demo bar with 4 bundled presets (seeded, no live AI calls)
-- [x] Cold-start step progress UI
-- [x] Mobile camera/mic components (MediaRecorder + capture modal); HTTPS real-device check pending deploy
-- [x] Impeccable detector clean, smoke 19/19, evals 31/31 (mock), README, Swagger, evals JSON report
-- [x] Restart API with `SARVAM_API_KEY`; targeted live check verified all 7 Sarvam products (105B, Clef inline JPEG, Document AI Parse, Prism verdict + overload, Bulbul TTS 23.5 s WAV, Saaras STT round-trip, Mayura translate) and live PDF First-Step (4.4 s, 32.2 s WAV) — see [[Testing]]
-- [x] Sample assets `apps/web/public/samples/sample-chapter.pdf` + `sample-notes.jpg`; [[Deployment]] guide; [[Demo-Script]] + submission checklist
-- [x] UI/UX redesign: Codex `docs/Design-Research.md` + Antigravity Stitch concepts + Passbook Ledger implementation in `apps/web` + `DESIGN.md` + `docs/screenshots/` (Impeccable exit 0, Vitest 9/9, Edge E2E pass)
-- [ ] Observe a live verified unlock with a real handwritten/live camera photo on the deployed site (or local); run full `evals --live` only if credits allow (₹1000 pool, use sparingly; demo presets are free)
-- [x] Deploy: Render API + Postgres (`https://pakkakar-api-w5sh.onrender.com`, provider live), Vercel web (`https://pakkakar.vercel.app`), `WEB_ORIGIN`/`NEXT_PUBLIC_API_URL` set, CORS + demo preset + DB persistence verified on deployed URLs
+## Phase 3 — Hardening, real-only flows, localization, live evals
+- [x] Demo presets/seeded demo UI removed per user request; every flow is real (`SARVAM_PROVIDER=live` default, explicit `mock` only for automated tests, no silent fallback)
+- [x] Real LLM-driven chat onboarding + post-onboarding intent routing; gibberish/off-topic gets clarifying reply, does not advance onboarding or fake diagnosis/goal
+- [x] Full selected-language replies/cards/prompts (LLM in-language + Mayura for deterministic strings), `Message.language`, `POST /sessions/:id/language`, no-flash frontend localization with splash/overlay + localized UI chrome labels
+- [x] Cold-start progress UI, mobile camera/mic components, Impeccable detector clean, Swagger, evals JSON report
+- [x] Live Sarvam verification: all 7 products + live PDF First-Step; **live evals 31/31 passed, 0 false unlocks** (Suite A 9/9, B 10/10 languages, C 12/12 invariants) — see [[Testing]]
+- [x] Sample asset `apps/web/public/samples/sample-chapter.pdf` only; [[Deployment]] guide; [[Demo-Script]] rewritten for real flows; [[Design-Research]] + Passbook Ledger UI in `apps/web` + `DESIGN.md` + `docs/screenshots/`
+- [ ] Observe a live verified unlock with a real freshly photographed handwritten/desk photo on the deployed site (synthetic eval note was honestly clarified 84% / retake rejected, zero unlock)
+- [x] Deploy: Render API + Postgres (`https://pakkakar-api-w5sh.onrender.com`), Vercel web (`https://pakkakar.vercel.app`); post-redeploy check tracked in [[Deployment]]
 
 ## Phase 4 — Submission package (user + lead)
 - [ ] Demo video, final README with live URL + eval numbers, product feedback form, leaderboard updates (`Shipped`), Discord final form

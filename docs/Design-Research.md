@@ -1,5 +1,7 @@
 # PakkaKar UI design research
 
+> Implementation note: the demo preset bar/tiles described in this research were later removed per user request (real-only flows). All other recommendations (Passbook Ledger tokens, typography, receipt cards, drawers, composer, accessibility, no-flash localization) remain the implemented design in `DESIGN.md`.
+
 **Recommendation — Passbook Ledger.** Make the chat feel like a quiet study companion. Use the Indian passbook pattern where it helps explain simulated stakes, proof verdicts and ledger movements. The most distinctive screen is a verified receipt with a rupee amount and the reason it moved.
 
 ## Current UI

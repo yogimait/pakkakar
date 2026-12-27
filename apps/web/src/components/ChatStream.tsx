@@ -5,24 +5,22 @@ import { ArrowDown, ArrowRight, CheckCheck, Volume2 } from 'lucide-react';
 import { AudioPlayer } from '@/components/AudioPlayer';
 import { MessageCard, type CardActionHandlers } from '@/components/cards/MessageCard';
 import {
-  applyTranslations,
-  COLD_START_STEPS,
   formatTimeIst,
+  getPendingLabelKey,
   type ColdStartKind,
 } from '@/lib/helpers';
+import type { UiLabels } from '@/lib/i18n';
 import type { ChatMessage, EnvelopeDto, LanguageCode } from '@/lib/types';
 
 export interface PendingProgressState {
   kind: ColdStartKind;
-  stepIndex: number;
+  slow: boolean;
 }
 
 interface ChatStreamProps {
   messages: ChatMessage[];
-  isDemoSession: boolean;
   language: LanguageCode;
-  translationCache: ReadonlyMap<string, string>;
-  bootLoading: boolean;
+  labels: UiLabels;
   sendingChat: boolean;
   pendingProgress: PendingProgressState | null;
   resolvedProofMessageIds: ReadonlySet<string>;
@@ -37,14 +35,10 @@ interface ChatStreamProps {
   cardActions: CardActionHandlers;
 }
 
-const STARTER_EXAMPLES = ['Read 10 pages', 'Clear my desk'];
-
 export function ChatStream({
   messages,
-  isDemoSession,
   language,
-  translationCache,
-  bootLoading,
+  labels,
   sendingChat,
   pendingProgress,
   resolvedProofMessageIds,
@@ -95,11 +89,15 @@ export function ChatStream({
     }
   }
 
-  const msgLang = language === 'od-IN' ? 'or-IN' : language;
+  const msgLangAttr = language === 'od-IN' ? 'or-IN' : language;
 
   const pendingLabel = pendingProgress
-    ? COLD_START_STEPS[pendingProgress.kind][pendingProgress.stepIndex] ?? 'Still working…'
-    : 'Thinking…';
+    ? pendingProgress.slow
+      ? labels.stillWorking
+      : labels[getPendingLabelKey(pendingProgress.kind)]
+    : labels.thinking;
+
+  const starterExamples = [labels.exampleRead, labels.exampleClean];
 
   return (
     <div className="relative flex-1 overflow-hidden">
@@ -107,24 +105,19 @@ export function ChatStream({
         ref={scrollContainerRef}
         onScroll={handleScroll}
         aria-live="polite"
-        aria-label="Accountability chat"
+        aria-label="PakkaKar"
         className="h-full space-y-3 overflow-y-auto px-4 py-4 md:px-7"
       >
-        {bootLoading ? (
-          <div className="max-w-[64ch] rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4 text-[14px] text-[var(--ink-secondary)]">
-            Opening your PakkaKar session…
-          </div>
-        ) : messages.length === 0 && !pendingProgress ? (
+        {messages.length === 0 && !pendingProgress && !sendingChat ? (
           <section className="mx-auto max-w-[64ch] rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5">
             <h2 className="font-display text-[28px] font-semibold leading-[1.2] text-[var(--ink-primary)] md:text-[32px]">
-              What&apos;s one thing you want to finish today?
+              {labels.emptyHeading}
             </h2>
             <p className="mt-2.5 text-[15px] leading-relaxed text-[var(--ink-secondary)]">
-              Type or record one daily goal against your ₹200 simulated deposit, attach a PDF to
-              kickstart the first step, or try a sample session above.
+              {labels.emptyBody}
             </p>
             <div className="mt-4 flex flex-wrap gap-2">
-              {STARTER_EXAMPLES.map((example) => (
+              {starterExamples.map((example) => (
                 <button
                   key={example}
                   type="button"
@@ -139,8 +132,7 @@ export function ChatStream({
           </section>
         ) : null}
 
-        {messages.map((rawMsg, index) => {
-          const msg = applyTranslations(rawMsg, language, translationCache);
+        {messages.map((msg, index) => {
           const isUser = msg.role === 'user';
           const prevRole = index > 0 ? messages[index - 1].role : null;
           const nextRole = index < messages.length - 1 ? messages[index + 1].role : null;
@@ -156,7 +148,7 @@ export function ChatStream({
               }`}
             >
               <div
-                lang={!isUser ? msgLang : undefined}
+                lang={!isUser ? msgLangAttr : undefined}
                 className={`max-w-[92%] md:max-w-[64ch] rounded-[14px] px-4 py-3 ${
                   isUser
                     ? 'rounded-tr-sm border border-[var(--border-user-bubble)] bg-[var(--bg-user-bubble)] text-[var(--ink-primary)]'
@@ -176,14 +168,18 @@ export function ChatStream({
                 )}
 
                 {!isUser && effectiveAudioUrl && msg.cardType !== 'first_step' && (
-                  <AudioPlayer audioUrl={effectiveAudioUrl} label="Play reply" />
+                  <AudioPlayer
+                    audioUrl={effectiveAudioUrl}
+                    label={labels.playReply}
+                    unavailableLabel={labels.audioUnavailable}
+                  />
                 )}
 
                 {!isUser && (
                   <MessageCard
                     message={msg}
+                    labels={labels}
                     isLatestVerification={msg.id === latestVerificationMsgId}
-                    isDemoSession={isDemoSession}
                     resolvedProofMessageIds={resolvedProofMessageIds}
                     decidedEnvelopes={decidedEnvelopes}
                     envelopesById={envelopesById}
@@ -199,11 +195,11 @@ export function ChatStream({
                       type="button"
                       disabled={speakingMessageId === msg.id}
                       onClick={() => onSpeakMessage(msg)}
-                      aria-label="Listen to assistant message"
+                      aria-label={labels.listen}
                       className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-2 text-[12px] font-medium text-[var(--ink-secondary)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--accent-primary)] disabled:opacity-60"
                     >
                       <Volume2 className="h-3.5 w-3.5" />
-                      <span>{speakingMessageId === msg.id ? 'Loading…' : 'Listen'}</span>
+                      <span>{speakingMessageId === msg.id ? labels.loadingAudio : labels.listen}</span>
                     </button>
                   </div>
                 )}
@@ -212,7 +208,7 @@ export function ChatStream({
               {isLastInGroup && (
                 <div className="mt-1 flex items-center gap-1 px-1 text-[11.5px] text-[var(--ink-muted)]">
                   <time dateTime={msg.createdAt} className="tabular-nums">
-                    {formatTimeIst(msg.createdAt)}
+                    {formatTimeIst(msg.createdAt, language)}
                   </time>
                   {isUser && <CheckCheck className="h-3.5 w-3.5 text-[var(--state-verified)]" />}
                 </div>
@@ -243,7 +239,7 @@ export function ChatStream({
           className="absolute bottom-3 left-1/2 flex min-h-[40px] -translate-x-1/2 items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3.5 py-1.5 text-[12.5px] font-semibold text-[var(--accent-primary)] shadow-[var(--shadow-overlay)]"
         >
           <ArrowDown className="h-3.5 w-3.5" />
-          <span>New message</span>
+          <span>{labels.newMessage}</span>
         </button>
       )}
     </div>

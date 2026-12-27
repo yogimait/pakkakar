@@ -20,7 +20,7 @@ services:
           name: pakkakar-db
           property: connectionString
       - key: SARVAM_PROVIDER
-        value: auto
+        value: live
       - key: SARVAM_API_KEY
         sync: false
       - key: WEB_ORIGIN

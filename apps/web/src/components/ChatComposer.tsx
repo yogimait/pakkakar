@@ -3,10 +3,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { Camera, FileText, Image as ImageIcon, Mic, Paperclip, Send, Square, X } from 'lucide-react';
 import { blobToBase64, formatInr, validateUploadFile, type FundedGoalOption } from '@/lib/helpers';
+import type { UiLabels } from '@/lib/i18n';
 
 interface ChatComposerProps {
   disabled: boolean;
   busy: boolean;
+  labels: UiLabels;
   fundedGoals: FundedGoalOption[];
   hasActiveGoals: boolean;
   proofBlockedHint: string | null;
@@ -23,6 +25,7 @@ interface ChatComposerProps {
 export function ChatComposer({
   disabled,
   busy,
+  labels,
   fundedGoals,
   hasActiveGoals,
   proofBlockedHint,
@@ -85,7 +88,7 @@ export function ChatComposer({
       await onSendText(trimmed);
     } catch (err) {
       setText(trimmed);
-      setNotice(err instanceof Error ? err.message : 'Message failed to send.');
+      setNotice(err instanceof Error ? err.message : labels.errMsgFailed);
     }
   };
 
@@ -114,7 +117,7 @@ export function ChatComposer({
       !navigator.mediaDevices?.getUserMedia ||
       typeof MediaRecorder === 'undefined'
     ) {
-      setNotice('Voice recording is not supported in this browser. Type your message instead.');
+      setNotice(labels.errVoiceUnsupported);
       return;
     }
 
@@ -145,7 +148,7 @@ export function ChatComposer({
             }, 0);
           }
         } catch (err) {
-          setNotice(err instanceof Error ? err.message : 'Voice transcription failed.');
+          setNotice(err instanceof Error ? err.message : labels.errVoiceTranscribe);
         } finally {
           setTranscribing(false);
         }
@@ -154,7 +157,7 @@ export function ChatComposer({
       recorder.start();
       setRecording(true);
     } catch {
-      setNotice('Microphone access was denied or unavailable. Type your message instead.');
+      setNotice(labels.errMicDenied);
     }
   };
 
@@ -169,16 +172,12 @@ export function ChatComposer({
 
     const check = validateUploadFile(file);
     if (!check.ok) {
-      setNotice(check.error);
+      setNotice(labels[check.errorKey]);
       return;
     }
 
     if (check.kind !== expected) {
-      setNotice(
-        expected === 'image'
-          ? 'Please select a JPG, PNG, or WebP proof photo.'
-          : 'Please select a PDF document.'
-      );
+      setNotice(expected === 'image' ? labels.errSelectImage : labels.errSelectPdf);
       return;
     }
 
@@ -200,7 +199,7 @@ export function ChatComposer({
       fundedGoals[0]?.goal.id ??
       null;
     if (!targetGoalId) {
-      setNotice(proofBlockedHint ?? "Today's envelope is settled. No funded goal left today.");
+      setNotice(proofBlockedHint ?? labels.settledHint);
       return;
     }
 
@@ -233,7 +232,8 @@ export function ChatComposer({
       {fundedGoals.length === 1 && activeTarget && (
         <div className="mb-2 flex items-center justify-between rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-1.5 text-[12px]">
           <span className="truncate text-[var(--ink-secondary)]">
-            Proof for: <strong className="text-[var(--ink-primary)]">{activeTarget.goal.title}</strong>
+            {labels.proofFor}{' '}
+            <strong className="text-[var(--ink-primary)]">{activeTarget.goal.title}</strong>
           </span>
           <span className="tabular-nums shrink-0 font-semibold text-[var(--accent-primary)]">
             {formatInr(activeTarget.envelope.amountInr)}
@@ -244,7 +244,7 @@ export function ChatComposer({
       {fundedGoals.length > 1 && (
         <div className="no-scrollbar mb-2 flex items-center gap-1.5 overflow-x-auto">
           <span className="shrink-0 text-[12px] font-medium text-[var(--ink-muted)]">
-            Proof for:
+            {labels.proofFor}
           </span>
           {fundedGoals.map(({ goal, envelope }) => {
             const active = goal.id === activeTarget?.goal.id;
@@ -278,7 +278,7 @@ export function ChatComposer({
           <button
             type="button"
             onClick={() => setNotice(null)}
-            aria-label="Dismiss notice"
+            aria-label={labels.cancel}
             className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md"
           >
             <X className="h-4 w-4" />
@@ -288,21 +288,23 @@ export function ChatComposer({
 
       {recording && (
         <div className="mb-2 flex items-center justify-between gap-2 rounded-xl border border-[var(--state-danger)]/30 bg-[var(--state-danger-bg)] px-3 py-2 text-[12.5px] text-[var(--state-danger)]">
-          <span className="tabular-nums font-medium">Recording ({recordSeconds}s)…</span>
+          <span className="tabular-nums font-medium">
+            {labels.recordingLabel} ({recordSeconds}s)…
+          </span>
           <div className="flex items-center gap-3">
             <button
               type="button"
               onClick={() => stopRecording(true)}
               className="min-h-[36px] font-medium text-[var(--ink-secondary)] underline"
             >
-              Cancel
+              {labels.cancel}
             </button>
             <button
               type="button"
               onClick={() => stopRecording(false)}
               className="min-h-[36px] font-semibold underline"
             >
-              Stop
+              {labels.stopBtn}
             </button>
           </div>
         </div>
@@ -310,7 +312,7 @@ export function ChatComposer({
 
       {transcribing && (
         <p className="mb-2 text-[12.5px] font-medium text-[var(--accent-primary)]">
-          Transcribing…
+          {labels.transcribing}
         </p>
       )}
 
@@ -320,7 +322,7 @@ export function ChatComposer({
             <button
               type="button"
               disabled={!canUploadProof}
-              title={proofBlockedHint ?? 'Take proof photo'}
+              title={proofBlockedHint ?? labels.cameraBtn}
               onClick={() => {
                 setAttachOpen(false);
                 onOpenCamera();
@@ -328,17 +330,17 @@ export function ChatComposer({
               className="flex min-h-[56px] flex-col items-center justify-center gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2 py-2 text-[12px] font-medium text-[var(--ink-primary)] transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--accent-soft)] disabled:cursor-not-allowed disabled:opacity-45"
             >
               <Camera className="h-4 w-4 text-[var(--accent-primary)]" />
-              <span>Camera</span>
+              <span>{labels.cameraBtn}</span>
             </button>
             <button
               type="button"
               disabled={!canUploadProof}
-              title={proofBlockedHint ?? 'Upload proof photo'}
+              title={proofBlockedHint ?? labels.proofPhotoBtn}
               onClick={() => imageInputRef.current?.click()}
               className="flex min-h-[56px] flex-col items-center justify-center gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2 py-2 text-[12px] font-medium text-[var(--ink-primary)] transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--accent-soft)] disabled:cursor-not-allowed disabled:opacity-45"
             >
               <ImageIcon className="h-4 w-4 text-[var(--state-verified)]" />
-              <span>Proof photo</span>
+              <span>{labels.proofPhotoBtn}</span>
             </button>
             <button
               type="button"
@@ -346,13 +348,11 @@ export function ChatComposer({
               className="flex min-h-[56px] flex-col items-center justify-center gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2 py-2 text-[12px] font-medium text-[var(--ink-primary)] transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--accent-soft)]"
             >
               <FileText className="h-4 w-4 text-[var(--state-warn)]" />
-              <span>PDF starter</span>
+              <span>{labels.pdfStarterBtn}</span>
             </button>
           </div>
           {!canUploadProof && proofBlockedHint && (
-            <p className="px-1 text-[11.5px] text-[var(--ink-secondary)]">
-              {proofBlockedHint}
-            </p>
+            <p className="px-1 text-[11.5px] text-[var(--ink-secondary)]">{proofBlockedHint}</p>
           )}
         </div>
       )}
@@ -363,7 +363,7 @@ export function ChatComposer({
           disabled={disabled || busy}
           onClick={() => setAttachOpen((prev) => !prev)}
           aria-expanded={attachOpen}
-          aria-label="Attach photo or PDF"
+          aria-label={labels.pdfStarterBtn}
           className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border transition-colors disabled:opacity-50 ${
             attachOpen
               ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)] text-[var(--accent-primary)]'
@@ -383,8 +383,8 @@ export function ChatComposer({
             adjustTextareaHeight(e.target);
           }}
           onKeyDown={handleKeyDown}
-          placeholder="Set a goal, explain an excuse, or ask for help…"
-          aria-label="Message PakkaKar"
+          placeholder={labels.composerPlaceholder}
+          aria-label={labels.composerPlaceholder}
           className="max-h-[108px] min-h-[44px] flex-1 resize-none rounded-xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] px-3.5 py-2.5 text-[15px] leading-snug text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] disabled:opacity-60"
         />
 
@@ -392,7 +392,7 @@ export function ChatComposer({
           type="button"
           disabled={disabled || busy}
           onClick={() => void handleToggleMic()}
-          aria-label={recording ? 'Stop recording' : 'Record voice note'}
+          aria-label={recording ? labels.stopBtn : labels.voiceBtn}
           className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border transition-colors disabled:opacity-50 ${
             recording
               ? 'border-[var(--state-danger)] bg-[var(--state-danger-bg)] text-[var(--state-danger)]'
@@ -406,7 +406,7 @@ export function ChatComposer({
           type="button"
           disabled={disabled || busy || !text.trim()}
           onClick={() => void handleSend()}
-          aria-label="Send message"
+          aria-label={labels.replyBtn}
           className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-primary)] text-white transition-colors hover:bg-[var(--accent-primary-hover)] disabled:opacity-45"
         >
           <Send className="h-4 w-4" />

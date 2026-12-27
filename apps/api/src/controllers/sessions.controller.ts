@@ -6,6 +6,7 @@ import {
   DownscaleAcceptDto,
   FirstStepDto,
   RecalibrateDto,
+  UpdateLanguageDto,
 } from '../api.dto';
 import { ChatService } from '../chat/chat.service';
 import { FirstStepService } from '../firststep/firststep.service';
@@ -40,6 +41,11 @@ export class SessionsController {
   @Post(':id/chat')
   sendMessage(@Param('id') id: string, @Body() dto: ChatDto) {
     return this.chat.chat(id, dto.text);
+  }
+
+  @Post(':id/language')
+  updateLanguage(@Param('id') id: string, @Body() dto: UpdateLanguageDto) {
+    return this.chat.updateLanguage(id, dto.preferredLanguage);
   }
 
   @Post(':id/goals')

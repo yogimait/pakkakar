@@ -34,12 +34,6 @@ export type CardType =
   | 'verification_result'
   | 'recalibrate';
 
-export type PresetKey =
-  | 'pdf_first_step'
-  | 'genuine_excuse_downscale'
-  | 'valid_handwritten_unlock'
-  | 'fake_recycled_rejected';
-
 export interface SessionDto {
   id: string;
   name: string | null;
@@ -192,6 +186,7 @@ export interface ChatMessage {
   id: string;
   sessionId: string;
   role: 'user' | 'assistant';
+  language: string;
   text: string;
   audioUrl: string | null;
   cardType: CardType | null;
@@ -231,18 +226,6 @@ export interface MessagesSessionResponse {
 export interface RecalibrateResponse {
   message: ChatMessage;
   session: SessionDto;
-}
-
-export interface DemoPresetInfo {
-  key: PresetKey;
-  title: string;
-  description: string;
-}
-
-export interface DemoPresetLoadResponse {
-  session: SessionDto;
-  messages: ChatMessage[];
-  vault: VaultDto;
 }
 
 export interface ApiSuccessEnvelope<T> {

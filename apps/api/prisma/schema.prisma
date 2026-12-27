@@ -128,6 +128,7 @@ model Message {
   id              String      @id @default(cuid())
   sessionId       String
   role            MessageRole
+  language        String      @default("en-IN")
   text            String      @db.Text
   audioUrl        String?
   cardType        String?

@@ -26,8 +26,16 @@ export type EnvelopeStatus =
   | 'forfeited'
   | 'rolled_over';
 
+export type ChecklistStatus =
+  | 'pending'
+  | 'verifying'
+  | 'verified'
+  | 'held'
+  | 'forfeited';
+
 export type CardType =
   | 'diagnosis'
+  | 'practicality'
   | 'first_step'
   | 'downscale'
   | 'proof_request'
@@ -37,6 +45,7 @@ export type CardType =
 export interface SessionDto {
   id: string;
   name: string | null;
+  ownerId?: string | null;
   preferredLanguage: LanguageCode;
   procrastinationType: ProcrastinationType | null;
   vaultLockedInr: number;
@@ -48,7 +57,64 @@ export interface SessionDto {
   dailyBudgetInr: number;
   durationDays: number;
   onboardingComplete: boolean;
+  practicalityScore?: number | null;
+  planSummary?: string | null;
+  cutoffAt?: string;
   createdAt: string;
+}
+
+export interface ChecklistItemDto {
+  id: string;
+  sessionId: string;
+  dayNumber: number;
+  dateIst: string;
+  orderIndex: number;
+  title: string;
+  proofRequirement: string;
+  status: ChecklistStatus;
+}
+
+export interface WalletDto {
+  allocatedInr: number;
+  lockedInr: number;
+  unlockedInr: number;
+  forfeitedInr: number;
+}
+
+export interface WorkspaceSummary {
+  id: string;
+  title: string;
+  category: string | null;
+  status: 'onboarding' | 'active' | 'archived' | 'completed';
+  preferredLanguage: LanguageCode;
+  allocatedInr: number;
+  dailyStakeInr: number;
+  vaultLockedInr: number;
+  vaultUnlockedInr: number;
+  vaultForfeitedInr: number;
+  currentStreak: number;
+  onboardingComplete: boolean;
+  practicalityScore: number | null;
+  planSummary: string | null;
+  todayChecklistDone: number;
+  todayChecklistTotal: number;
+  todayEnvelopeAmountInr: number | null;
+  todayEnvelopeStatus: string | null;
+  nextCutoffAt: string;
+  updatedAt: string;
+}
+
+export interface WorkspacesResponse {
+  ownerId: string;
+  wallet: WalletDto;
+  workspaces: WorkspaceSummary[];
+}
+
+export interface ChecklistResponse {
+  items: ChecklistItemDto[];
+  done: number;
+  total: number;
+  cutoffAt: string;
 }
 
 export interface GoalDto {
@@ -111,6 +177,20 @@ export interface DiagnosisCardPayload {
   confidence: number;
 }
 
+export interface PracticalityCardPayload {
+  verdict: 'accepted' | 'rejected';
+  score: number;
+  title: string;
+  reason: string;
+  summary: string | null;
+  timeframeDays: number;
+  dailyMinutes: number;
+  allocatedInr: number;
+  totalDays: number;
+  todayItems: { title: string; proofRequirement: string }[];
+  counterProposal: string | null;
+}
+
 export interface FirstStepCardPayload {
   goalTitle: string;
   steps: { title: string; minutes: number }[];
@@ -146,7 +226,7 @@ export interface VerificationResultCardPayload {
   submissionId: string;
   goalId: string;
   envelopeId: string;
-  verdict: 'verified' | 'clarify' | 'rejected';
+  verdict: 'verified' | 'clarify' | 'rejected' | 'held';
   confidence: number;
   title: string;
   reason: string;
@@ -176,6 +256,7 @@ export interface RecalibrateCardPayload {
 
 export type CardPayload =
   | DiagnosisCardPayload
+  | PracticalityCardPayload
   | FirstStepCardPayload
   | DownscaleCardPayload
   | ProofRequestCardPayload
@@ -205,6 +286,8 @@ export interface SessionStateResponse {
   session: SessionDto;
   goals: GoalDto[];
   messages: ChatMessage[];
+  checklist?: ChecklistItemDto[];
+  cutoffAt?: string;
 }
 
 export interface ChatReplyResponse {

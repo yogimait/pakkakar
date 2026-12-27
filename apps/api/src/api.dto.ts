@@ -21,6 +21,23 @@ export class CreateSessionDto {
   @IsOptional()
   @IsString()
   preferredLanguage?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  ownerId?: string;
+}
+
+export class ClaimWorkspaceDto {
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(120)
+  sessionId: string;
+
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(100)
+  ownerId: string;
 }
 
 export class UpdateLanguageDto {
@@ -50,6 +67,11 @@ export class CreateGoalDto {
   @IsString()
   @MaxLength(400)
   proofRule?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(16)
+  language?: string;
 }
 
 export class ProofDto {

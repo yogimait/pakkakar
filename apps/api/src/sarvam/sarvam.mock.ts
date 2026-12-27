@@ -3,12 +3,15 @@ import {
   DiagnosisResult,
   FirstStepPlan,
   GoalCategory,
+  GoalDiscovery,
   GoalExtraction,
+  GoalPlan,
   ExcuseAnalysis,
   MessageAnalysis,
   MessageAnalysisInput,
   OnboardingTurnResult,
   OverloadResult,
+  PracticalityResult,
   PrismInput,
   PrismVerdictResult,
   ProcrastinationType,
@@ -32,7 +35,78 @@ export function looksMeaningful(text: string): boolean {
   return longWords.every((word) => /[aeiouy]/.test(word) && !/[bcdfghjklmnpqrstvwxz]{4,}/.test(word));
 }
 
-export function mockAnalyzeOnboarding(turns: string[], turnNumber: number): OnboardingTurnResult {
+export function mockDiscovery(turns: string[]): GoalDiscovery {
+  const text = turns.join(' ');
+  const dayMatch = text.match(/(\d+)\s*(?:din|days?|day)/i);
+  const minuteMatch = text.match(/(\d+)\s*(?:min|mins|minutes?|minute)/i);
+  const hourMatch = text.match(/(\d+)\s*(?:hour|hours?|ghante|ghanta)/i);
+  const timeframeDays = dayMatch ? Math.max(1, Math.min(60, Number(dayMatch[1]))) : 10;
+  let dailyMinutes = minuteMatch ? Number(minuteMatch[1]) : hourMatch ? Number(hourMatch[1]) * 60 : 30;
+  dailyMinutes = Math.max(5, Math.min(240, dailyMinutes));
+  return { timeframeDays, dailyMinutes };
+}
+
+export function mockPracticalityCheck(goalTitle: string, discovery: GoalDiscovery, contextText = ''): PracticalityResult {
+  const text = `${goalTitle} ${contextText}`.toLowerCase();
+  const unrealistic =
+    /khali|impossible|overnight|10\s*hours?|1000\s*pages?|30\s*days?.*(bollywood|khali|abs|six pack)|1\s*month.*gym.*(khali|abs)|marathon.*tomorrow/.test(text) ||
+    discovery.dailyMinutes > 180 ||
+    discovery.timeframeDays < 2;
+  const score = unrealistic ? 18 : 84;
+  if (score >= 50) {
+    return {
+      score,
+      verdict: 'accepted',
+      reason: `Realistic for ${discovery.timeframeDays} days at ${discovery.dailyMinutes} focused minutes per day.`,
+      counterProposal: null,
+    };
+  }
+  return {
+    score,
+    verdict: 'rejected',
+    reason: `Too ambitious for ${discovery.timeframeDays} days at ${discovery.dailyMinutes} minutes per day.`,
+    counterProposal: `Try a 10-day plan with one small daily action. Example: 20 focused minutes on "${goalTitle.slice(0, 50)}" and one proof photo per day.`,
+  };
+}
+
+export function mockGeneratePlan(goalTitle: string, category: GoalCategory, proofRule: string): GoalPlan {
+  const lower = goalTitle.toLowerCase();
+  const templates: Record<GoalCategory, string[]> = {
+    reading: ['Read the planned pages', 'Write 3 key points in your own words', 'Say the main idea in one line'],
+    study: ['Revise the first topic', 'Write 3 rough notes or formulas', 'Explain one concept aloud'],
+    fitness: ['5-minute warm-up', 'Complete the main workout sets', 'Log reps and take a gym photo'],
+    cleaning: ['Clear one surface for 5 minutes', 'Finish the main cleaning zone', 'Put everything back in place'],
+    custom: ['Do the first 5-minute step', 'Finish the main task for today', 'Review what you completed'],
+  };
+  const base = templates[category] ?? templates.custom;
+  const days = Array.from({ length: 10 }, (_, index) => {
+    const day = index + 1;
+    const focus = lower ? `Day ${day}: ${goalTitle}` : `Day ${day} focus`;
+    return {
+      day,
+      focus,
+      items: base.map((title, order) => ({
+        title: day === 1 ? title : `${title} (day ${day})`,
+        proofRequirement:
+          order === base.length - 1
+            ? proofRule || 'Send one fresh photo of today\'s finished work and answer one grounded question.'
+            : title,
+      })),
+    };
+  });
+  const summary = `10-day action plan for "${goalTitle}": ${base.join(', ')}.`;
+  return {
+    summary,
+    proofRule: proofRule || 'Send one fresh photo of today\'s finished work and answer one grounded question.',
+    days,
+  };
+}
+
+export function mockAnalyzeOnboarding(
+  turns: string[],
+  turnNumber: number,
+  previousRejection?: { goalTitle: string; counterProposal: string } | null,
+): OnboardingTurnResult {
   const latest = turns[turns.length - 1] ?? '';
   if (!turns.length || !looksMeaningful(latest)) {
     return {
@@ -43,23 +117,29 @@ export function mockAnalyzeOnboarding(turns: string[], turnNumber: number): Onbo
       diagnosis: null,
     };
   }
+  const discovery = mockDiscovery(previousRejection ? [latest] : turns);
+  const goalSource = previousRejection
+    ? [latest]
+    : [turns.find((turn) => looksMeaningful(turn)) ?? turns[0]];
   if (turnNumber < 3) {
     return {
       meaningful: true,
       reply: turnNumber === 1
         ? 'Namaste! I am PakkaKar. Tell me one goal you want to finish today, and by when.'
-        : 'Got it. What usually stops you when you sit down to start: blank mind, too much pressure, phone distraction, or wanting it perfect?',
-      suggestions: turnNumber === 1 ? ['Read 10 pages', 'Clear my desk'] : ['Phone distraction', 'Too much pressure'],
-      goal: mockExtractGoal(turns),
+        : 'Got it. How many minutes can you give daily, and what usually stops you when you sit down to start: blank mind, too much pressure, phone distraction, or wanting it perfect?',
+      suggestions: turnNumber === 1 ? ['Read 10 pages in 10 days', 'Clear my desk in 30 min daily'] : ['Phone distraction', 'Too much pressure'],
+      goal: mockExtractGoal(goalSource),
       diagnosis: null,
+      discovery,
     };
   }
   return {
     meaningful: true,
-    reply: '',
+    reply: 'Thanks. I found your pattern and built a small daily plan for you.',
     suggestions: ['How do I send proof?'],
-    goal: mockExtractGoal(turns),
-    diagnosis: mockDiagnose(turns),
+    goal: mockExtractGoal(goalSource),
+    diagnosis: mockDiagnose(previousRejection ? [latest] : turns),
+    discovery,
   };
 }
 
@@ -75,6 +155,20 @@ export function mockAnalyzeMessage(input: MessageAnalysisInput): MessageAnalysis
   }
   const lower = text.toLowerCase();
   const goalTitle = input.goalTitle ?? 'your goal';
+  if (
+    input.goalTitle &&
+    /what proof|which proof|proof do you want|proof chahiye|proof kya|proof kaise|kaisa proof|कैसा प्रमाण|क्या प्रमाण/.test(lower)
+  ) {
+    return {
+      intent: 'proof_help',
+      meaningful: true,
+      reply: input.proofRule
+        ? `Proof needed: ${input.proofRule}`
+        : 'Send one fresh photo of the finished work, then answer one short question about it.',
+      suggestions: ['How do I send proof?', 'I feel stuck'],
+      newGoal: null,
+    };
+  }
   if (/\b(stuck|boring|bore|freeze|frozen|can'?t start|how to start|kahan se|confus|help me start|blank)\b/i.test(lower)) {
     return {
       intent: 'stuck',
@@ -103,7 +197,7 @@ export function mockAnalyzeMessage(input: MessageAnalysisInput): MessageAnalysis
       newGoal: null,
     };
   }
-  if (/\b(change goal|new goal|add goal|another goal|instead)\b/i.test(lower)) {
+  if (/\b(change (?:my )?goal|update (?:my )?goal|new goal|add goal|another goal|instead)\b/i.test(lower)) {
     return {
       intent: 'goal_change',
       meaningful: true,
@@ -209,7 +303,7 @@ export function mockExtractGoal(turns: string[]): GoalExtraction {
   return {
     title,
     category,
-    proofRule: 'A fresh photo or short voice note showing the finished work.',
+    proofRule: 'Send one fresh photo of today\'s finished work and answer one grounded question.',
   };
 }
 
@@ -300,7 +394,6 @@ export function mockPrismVerdict(input: PrismInput): PrismVerdictResult {
   let score = 30;
   if (ocrLength >= 8) score += 15;
   if (answer.length >= 8) score += 25;
-  else if (answer.length >= 3) score += 5;
   if (input.clef.relevance >= 0.7) score += 15;
   if (input.clef.authenticity >= 0.7) score += 15;
   if (input.retakeClef && input.retakeClef.relevance >= 0.7) score += 5;

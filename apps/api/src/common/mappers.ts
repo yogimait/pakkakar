@@ -6,11 +6,24 @@ import type {
   Session,
   VaultLedgerEntry,
 } from '@prisma/client';
+import { todayCutoffIso } from './ist';
+
+function planSummaryOf(session: Pick<Session, 'planJson' | 'preferredLanguage'>): string | null {
+  const planJson = session.planJson;
+  if (!planJson || typeof planJson !== 'object' || Array.isArray(planJson)) return null;
+  const record = planJson as Record<string, unknown>;
+  if (record.rejected === true) return null;
+  if (record.summaryLanguage === session.preferredLanguage && typeof record.summaryLocalized === 'string') {
+    return record.summaryLocalized;
+  }
+  return typeof record.summary === 'string' ? record.summary : null;
+}
 
 export function toSessionDto(session: Session) {
   return {
     id: session.id,
     name: session.name,
+    ownerId: session.ownerId ?? null,
     preferredLanguage: session.preferredLanguage,
     procrastinationType: session.procrastinationType,
     vaultLockedInr: session.vaultLockedInr,
@@ -22,6 +35,10 @@ export function toSessionDto(session: Session) {
     dailyBudgetInr: session.dailyBudgetInr,
     durationDays: session.durationDays,
     onboardingComplete: session.onboardingComplete,
+    onboardingTurns: session.onboardingTurns,
+    practicalityScore: session.practicalityScore ?? null,
+    planSummary: planSummaryOf(session),
+    cutoffAt: todayCutoffIso(),
     createdAt: session.createdAt.toISOString(),
   };
 }

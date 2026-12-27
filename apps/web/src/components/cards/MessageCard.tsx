@@ -25,6 +25,7 @@ import type {
   DownscaleCardPayload,
   EnvelopeDto,
   FirstStepCardPayload,
+  PracticalityCardPayload,
   ProcrastinationType,
   ProofRequestCardPayload,
   RecalibrateCardPayload,
@@ -47,6 +48,7 @@ export interface CardActionHandlers {
     options?: { newDailyBudgetInr?: number; procrastinationType?: ProcrastinationType }
   ) => Promise<void>;
   onOpenRetakeCamera: (submissionId: string) => void;
+  onPrefillText?: (text: string) => void;
   onRecordingChange?: (recording: boolean) => void;
   onAudioPlayingChange?: (playing: boolean) => void;
 }
@@ -82,6 +84,14 @@ export function MessageCard({
         <DiagnosisCard
           payload={message.cardPayload as DiagnosisCardPayload}
           labels={labels}
+        />
+      );
+    case 'practicality':
+      return (
+        <PracticalityCard
+          payload={message.cardPayload as PracticalityCardPayload}
+          labels={labels}
+          onPrefillText={actions.onPrefillText}
         />
       );
     case 'first_step':
@@ -180,6 +190,143 @@ function DiagnosisCard({
           {pct}%
         </p>
       </details>
+    </div>
+  );
+}
+
+function PracticalityCard({
+  payload,
+  labels,
+  onPrefillText,
+}: {
+  payload: PracticalityCardPayload;
+  labels: UiLabels;
+  onPrefillText?: (text: string) => void;
+}) {
+  const score = Math.max(0, Math.min(100, Math.round(payload.score)));
+  const accepted = payload.verdict === 'accepted';
+  const stakeNote =
+    payload.allocatedInr === 200 && payload.totalDays === 10
+      ? labels.plan10DayStake
+      : `${formatInr(payload.allocatedInr)} ${labels.locked} · ${payload.totalDays}d`;
+
+  return (
+    <div className="mt-3 border-t border-[var(--border-hairline)] pt-3">
+      <div className="flex items-start justify-between gap-2.5 border-b border-dashed border-[var(--border-hairline)] pb-2.5">
+        <div className="min-w-0">
+          <span className="text-[11.5px] font-semibold uppercase tracking-wide text-[var(--ink-muted)]">
+            {labels.practicalityScore}
+          </span>
+          <h3 className="font-display mt-0.5 text-[18px] font-semibold leading-snug text-[var(--ink-primary)]">
+            {payload.title}
+          </h3>
+        </div>
+        <span
+          className={`inline-flex shrink-0 items-center gap-1 rounded border px-2.5 py-1 text-[11.5px] font-semibold ${
+            accepted
+              ? 'border-[var(--state-verified)] bg-[var(--state-verified-bg)] text-[var(--state-verified)]'
+              : 'border-[var(--state-danger)] bg-[var(--state-danger-bg)] text-[var(--state-danger)]'
+          }`}
+        >
+          {accepted ? (
+            <CheckCircle2 className="h-3.5 w-3.5" />
+          ) : (
+            <XCircle className="h-3.5 w-3.5" />
+          )}
+          <span className="tabular-nums">{score}%</span>
+        </span>
+      </div>
+
+      <div className="mt-2.5">
+        <div
+          role="progressbar"
+          aria-label={labels.practicalityScore}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={score}
+          className="h-2 w-full overflow-hidden rounded-full border border-[var(--border-hairline)] bg-[var(--bg-subtle)]"
+        >
+          <div
+            className={`h-full w-full origin-left ${
+              accepted ? 'bg-[var(--state-verified)]' : 'bg-[var(--state-danger)]'
+            }`}
+            style={{ transform: `scaleX(${score / 100})` }}
+          />
+        </div>
+        <p className="mt-2 text-[13.5px] leading-relaxed text-[var(--ink-secondary)]">
+          {payload.reason}
+        </p>
+      </div>
+
+      {accepted ? (
+        <div className="mt-3 space-y-2.5">
+          <div className="flex flex-wrap items-center gap-2 text-[12px]">
+            <span className="tabular-nums rounded border border-[var(--state-verified)]/30 bg-[var(--state-verified-bg)] px-2 py-0.5 font-semibold text-[var(--state-verified)]">
+              {stakeNote}
+            </span>
+            {payload.dailyMinutes > 0 && (
+              <span className="tabular-nums rounded border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2 py-0.5 font-medium text-[var(--ink-secondary)]">
+                {payload.dailyMinutes} {labels.minutesUnit}
+                {labels.perDay}
+              </span>
+            )}
+          </div>
+
+          {payload.summary && (
+            <p className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 text-[13px] leading-relaxed text-[var(--ink-primary)]">
+              {payload.summary}
+            </p>
+          )}
+
+          {payload.todayItems.length > 0 && (
+            <div className="space-y-1.5">
+              <div className="text-[12px] font-semibold text-[var(--ink-muted)]">
+                {labels.todaysChecklist}
+              </div>
+              <ol className="space-y-1.5">
+                {payload.todayItems.map((item, idx) => (
+                  <li
+                    key={`${idx}-${item.title}`}
+                    className="flex items-start gap-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 text-[13px]"
+                  >
+                    <span className="tabular-nums mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--accent-primary)] text-[11px] font-semibold text-[var(--on-accent)]">
+                      {idx + 1}
+                    </span>
+                    <div className="min-w-0">
+                      <div className="font-medium text-[var(--ink-primary)]">{item.title}</div>
+                      {item.proofRequirement && (
+                        <div className="mt-0.5 text-[12px] text-[var(--ink-muted)]">
+                          {item.proofRequirement}
+                        </div>
+                      )}
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
+        </div>
+      ) : (
+        payload.counterProposal && (
+          <div className="mt-3 rounded-xl border border-[var(--state-warn)]/35 bg-[var(--state-warn-bg)] px-3 py-2.5 text-[13px]">
+            <div className="text-[11.5px] font-semibold text-[var(--state-warn)]">
+              {labels.counterProposal}
+            </div>
+            <p className="mt-1 leading-relaxed text-[var(--ink-primary)]">
+              {payload.counterProposal}
+            </p>
+            {onPrefillText && (
+              <button
+                type="button"
+                onClick={() => onPrefillText(payload.counterProposal ?? '')}
+                className="mt-2 min-h-[36px] rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 text-[12.5px] font-semibold text-[var(--ink-primary)] transition-colors hover:border-[var(--accent-primary)] hover:bg-[var(--accent-soft)]"
+              >
+                {labels.trySmallerTarget}
+              </button>
+            )}
+          </div>
+        )
+      )}
     </div>
   );
 }
@@ -557,7 +704,9 @@ function VerificationResultCard({
 }) {
   const pct = Math.max(0, Math.min(100, Math.round(payload.confidence)));
   const isVerified = payload.verdict === 'verified';
+  const isHeld = payload.verdict === 'held';
   const isClarify = payload.verdict === 'clarify';
+  const isWarnTone = isClarify || isHeld;
   const isDhashReject =
     payload.verdict === 'rejected' &&
     pct === 0 &&
@@ -565,31 +714,35 @@ function VerificationResultCard({
 
   const outcomeHeadline = isVerified
     ? `${formatInr(payload.unlockedInr)} ${labels.unlockedPast}`
-    : isClarify
-      ? labels.anotherCheckNeeded
-      : labels.proofRejected;
+    : isHeld
+      ? labels.rewardHeld
+      : isClarify
+        ? labels.anotherCheckNeeded
+        : labels.proofRejected;
 
   const sealText = isVerified
     ? labels.sealVerified
-    : isClarify
-      ? labels.sealClarify
-      : labels.sealRejected;
+    : isHeld
+      ? labels.heldStatus
+      : isClarify
+        ? labels.sealClarify
+        : labels.sealRejected;
 
   const stampStyle = isVerified
     ? 'border-[var(--state-verified)] bg-[var(--state-verified-bg)] text-[var(--state-verified)]'
-    : isClarify
+    : isWarnTone
       ? 'border-[var(--state-warn)] bg-[var(--state-warn-bg)] text-[var(--state-warn)]'
       : 'border-[var(--state-danger)] bg-[var(--state-danger-bg)] text-[var(--state-danger)]';
 
   const barColor = isVerified
     ? 'bg-[var(--state-verified)]'
-    : isClarify
+    : isWarnTone
       ? 'bg-[var(--state-warn)]'
       : 'bg-[var(--state-danger)]';
 
   const pctColor = isVerified
     ? 'text-[var(--state-verified)]'
-    : isClarify
+    : isWarnTone
       ? 'text-[var(--state-warn)]'
       : 'text-[var(--state-danger)]';
 
@@ -611,7 +764,7 @@ function VerificationResultCard({
         >
           {isVerified ? (
             <CheckCircle2 className="h-3.5 w-3.5" />
-          ) : isClarify ? (
+          ) : isWarnTone ? (
             <AlertTriangle className="h-3.5 w-3.5" />
           ) : (
             <XCircle className="h-3.5 w-3.5" />
@@ -639,7 +792,7 @@ function VerificationResultCard({
           <>
             <div className="mb-1.5 flex items-baseline justify-between gap-2">
               <span className="text-[12.5px] font-medium text-[var(--ink-secondary)]">
-                {labels.proofScore}
+                {isHeld ? labels.confidenceLabel : labels.proofScore}
               </span>
               <span className={`tabular-nums text-[16px] font-semibold ${pctColor}`}>
                 {pct}%
@@ -647,7 +800,7 @@ function VerificationResultCard({
             </div>
             <div
               role="progressbar"
-              aria-label={labels.proofScore}
+              aria-label={isHeld ? labels.confidenceLabel : labels.proofScore}
               aria-valuemin={0}
               aria-valuemax={100}
               aria-valuenow={pct}

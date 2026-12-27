@@ -7,6 +7,8 @@ import type {
   GoalDto,
   LanguageCode,
   ProcrastinationType,
+  SessionDto,
+  WalletDto,
 } from './types';
 
 export type ColdStartKind = 'proof' | 'retake' | 'followup' | 'first_step' | 'voice';
@@ -53,6 +55,10 @@ const SKIP_CARD_KEYS = new Set([
   'language',
   'createdAt',
   'dateIst',
+  'cutoffAt',
+  'nextCutoffAt',
+  'updatedAt',
+  'ownerId',
 ]);
 
 export function formatInr(amount: number): string {
@@ -86,6 +92,70 @@ export function formatDateIst(iso: string, locale = 'en-IN'): string {
 export function istDateKey(at: Date = new Date()): string {
   const shifted = new Date(at.getTime() + (330 - 180) * 60_000);
   return shifted.toISOString().slice(0, 10);
+}
+
+const OWNER_STORAGE_KEY = 'pakkakar_owner_id';
+let fallbackOwnerId: string | null = null;
+
+function generateUuidV4Fallback(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return `owner-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+}
+
+export function getOrCreateOwnerId(): string {
+  const existing = safeStorageGet(OWNER_STORAGE_KEY)?.trim();
+  if (existing && existing.length >= 8) {
+    fallbackOwnerId = existing;
+    return existing;
+  }
+  if (!fallbackOwnerId) {
+    fallbackOwnerId = generateUuidV4Fallback();
+  }
+  safeStorageSet(OWNER_STORAGE_KEY, fallbackOwnerId);
+  return fallbackOwnerId;
+}
+
+export function buildFallbackWallet(session: SessionDto | null): WalletDto {
+  if (!session) {
+    return { allocatedInr: 0, lockedInr: 0, unlockedInr: 0, forfeitedInr: 0 };
+  }
+  return {
+    allocatedInr:
+      session.depositInr ??
+      session.vaultLockedInr + session.vaultUnlockedInr + session.vaultForfeitedInr,
+    lockedInr: session.vaultLockedInr,
+    unlockedInr: session.vaultUnlockedInr,
+    forfeitedInr: session.vaultForfeitedInr,
+  };
+}
+
+export function formatCountdown(
+  targetIso: string | null | undefined,
+  nowMs: number = Date.now()
+): string | null {
+  if (!targetIso) return null;
+  const targetMs = Date.parse(targetIso);
+  if (Number.isNaN(targetMs)) return null;
+  const remainingSec = Math.max(0, Math.floor((targetMs - nowMs) / 1000));
+  const hours = Math.floor(remainingSec / 3600);
+  const minutes = Math.floor((remainingSec % 3600) / 60);
+  const seconds = remainingSec % 60;
+  return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+}
+
+export function needsLocaleTranslation(
+  text: string | null | undefined,
+  targetLang: LanguageCode
+): boolean {
+  if (!text) return false;
+  const trimmed = text.trim();
+  if (trimmed.length < 2) return false;
+  if (targetLang === 'en-IN') {
+    return /[\u0900-\u0DFF]/.test(trimmed);
+  }
+  return /[A-Za-z]/.test(trimmed) && !/[\u0900-\u0DFF]/.test(trimmed);
 }
 
 export interface FundedGoalOption {

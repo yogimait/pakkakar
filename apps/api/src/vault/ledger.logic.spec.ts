@@ -78,18 +78,18 @@ describe('dHash duplicate logic', () => {
 });
 
 describe('verdict thresholds', () => {
-  it('uses >=85 verified, 60-84 clarify, <60 rejected', () => {
-    expect(verdictFromScore(85)).toBe('verified');
+  it('uses >=80 verified, 60-79 clarify, <60 rejected', () => {
+    expect(verdictFromScore(80)).toBe('verified');
     expect(verdictFromScore(100)).toBe('verified');
-    expect(verdictFromScore(84)).toBe('clarify');
+    expect(verdictFromScore(79)).toBe('clarify');
     expect(verdictFromScore(60)).toBe('clarify');
     expect(verdictFromScore(59)).toBe('rejected');
     expect(verdictFromScore(0)).toBe('rejected');
   });
 
-  it('retake is the last check: only >=85 passes', () => {
-    expect(finalRetakeVerdict(85)).toBe('verified');
-    expect(finalRetakeVerdict(84)).toBe('rejected');
+  it('retake is the last check: only >=80 passes', () => {
+    expect(finalRetakeVerdict(80)).toBe('verified');
+    expect(finalRetakeVerdict(79)).toBe('rejected');
   });
 });
 

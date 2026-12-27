@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {
-  absentId, api, balances, card, chat, createGoal, createSession, envelopeStatus,
-  followup, goodAnswer, progress, proofImage, providerLabel, retake, sessionPath, submit, vault, wav,
+  absentId, acceptedPracticality, api, assertProofRetry, balances, card, chat, createGoal, createSession, envelopeStatus,
+  followup, goodAnswer, progress, proofImage, proofThreshold, providerLabel, retake, sessionPath, submit, vault, wav,
 } from '../evals/harness.mjs';
 
 const deposit = ['deposit'];
@@ -36,7 +36,7 @@ function verified(messages, amount, rollover = 0) {
   assert.equal(result.verdict, 'verified');
   assert.equal(result.unlockedInr, amount);
   assert.equal(result.rolledOverInr, rollover);
-  assert.ok(result.confidence >= 85);
+  assert.ok(result.confidence >= proofThreshold);
 }
 
 function duplicate(messages) {
@@ -86,6 +86,9 @@ if (provider) {
     assertChatLanguage(third, 'en-IN');
     const diagnosis = card(third.replies, 'diagnosis');
     assert.ok(diagnosis.title.trim() && diagnosis.summary.trim());
+    const plan = acceptedPracticality(third.replies);
+    assert.deepEqual([plan.timeframeDays, plan.dailyMinutes, plan.allocatedInr, plan.totalDays], [10, 30, 200, 10]);
+    assert.equal(third.session.practicalityScore, plan.score);
     assert.equal(third.session.onboardingComplete, true);
     const state = await vault(session.id, locked, deposit);
     assert.equal(state.goals.length, 1);
@@ -217,10 +220,8 @@ if (provider) {
         const { submissionId } = card(proof.messages, 'proof_request', 'followup');
         const borderline = await followup(submissionId, 'idk');
         const result = card(borderline.messages, 'verification_result');
-        assert.equal(result.verdict, 'clarify');
-        assert.ok(result.confidence >= 60 && result.confidence <= 84);
-        const request = card(borderline.messages, 'proof_request', 'retake');
-        assert.equal(request.submissionId, submissionId);
+        assert.deepEqual([result.verdict, result.confidence, result.unlockedInr], ['held', 75, 0]);
+        assertProofRetry(borderline.messages, submissionId, true);
         envelopeStatus(await vault(session.id, locked, deposit), envelope.id, 'locked');
 
         const afterRetake = await retake(submissionId, useOriginal ? original : await proofImage(32, 'png'));
@@ -239,15 +240,16 @@ if (provider) {
       const original = await proofImage(41);
       const first = await submit(goal.id, original);
       const { submissionId } = card(first.messages, 'proof_request', 'followup');
-      const clarified = await followup(submissionId, 'idk');
-      card(clarified.messages, 'proof_request', 'retake');
+      const held = await followup(submissionId, 'idk');
+      assertProofRetry(held.messages, submissionId, true);
 
       for (const seed of [42, 43]) {
         const another = await submit(goal.id, await proofImage(seed));
         const pending = card(another.messages, 'proof_request', 'followup');
         const answer = await followup(pending.submissionId, 'idk');
-        assert.equal(card(answer.messages, 'verification_result').verdict, 'rejected');
-        assert.ok(answer.messages.every(({ cardType }) => cardType !== 'proof_request'));
+        const result = card(answer.messages, 'verification_result');
+        assert.deepEqual([result.verdict, result.confidence, result.unlockedInr], ['held', 75, 0]);
+        assertProofRetry(answer.messages, pending.submissionId, false);
         if (seed === 42) {
           const consumed = await retake(submissionId, original);
           duplicate(consumed.messages);

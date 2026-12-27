@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
 import sharp from 'sharp';
-import { assertVault, balances, card, envelopeStatus, goodAnswer, proofImage } from './harness.mjs';
+import {
+  acceptedPracticality, assertProofRetry, assertVault, balances, card, envelopeStatus, goodAnswer, proofImage, proofThreshold,
+} from './harness.mjs';
 
 const base = 'http://localhost:4010';
 const invalid = { status: 400, code: 'VALIDATION_FAILED' };
@@ -75,6 +78,8 @@ async function create(body = {}) {
 const sessionPath = (session) => `/sessions/${session.id}`;
 const vault = async (session, expected, types) => checked(await request(`${sessionPath(session)}/vault`), expected, types);
 const state = (session) => request(`${sessionPath(session)}/state`);
+const checklist = (session) => request(`${sessionPath(session)}/checklist`);
+const workspaces = (ownerId) => request(`/workspaces?ownerId=${encodeURIComponent(ownerId)}`);
 const goal = (session, title = 'Summarize 10 study pages') => request(`${sessionPath(session)}/goals`, { title, category: 'study' });
 const chat = (session, text, options) => request(`${sessionPath(session)}/chat`, { text }, options);
 const decide = (session, envelopeId, accept, options) => request(`${sessionPath(session)}/downscale/accept`, { envelopeId, accept }, options);
@@ -82,6 +87,33 @@ const submit = (goalId, image, options) => request(`/goals/${goalId}/proofs`, im
 const answer = (proofId, answerText, options) => request(`/proofs/${proofId}/followup`, { answerText }, options);
 const retake = (proofId, image, options) => request(`/proofs/${proofId}/retake`, image, options);
 const progress = (session, query = '') => request(`${sessionPath(session)}/progress?q=${encodeURIComponent(query)}`);
+
+async function onboard(session, firstTurn = 'I want to review algebra for 20 minutes a day for 10 days.') {
+  assert.equal((await chat(session, firstTurn)).session.onboardingTurns, 1);
+  assert.equal((await chat(session, 'I can study before dinner.')).session.onboardingTurns, 2);
+  return chat(session, 'My phone distracts me when I start.');
+}
+
+async function assertChecklist(session, status) {
+  const view = await checklist(session);
+  const snapshot = await state(session);
+  assert.deepEqual(snapshot.checklist, view.items);
+  assert.equal(snapshot.cutoffAt, view.cutoffAt);
+  assert.equal(new Date(view.cutoffAt).toISOString(), view.cutoffAt);
+  assert.ok(view.total > 0);
+  assert.equal(view.total, view.items.length);
+  assert.equal(view.done, status === 'verified' ? view.total : 0);
+  assert.equal(new Set(view.items.map(({ id }) => id)).size, view.total);
+  for (const item of view.items) {
+    assert.equal(item.sessionId, session.id);
+    assert.equal(item.status, status);
+    assert.ok(item.id && item.title?.trim() && item.proofRequirement?.trim());
+    assert.ok(Number.isInteger(item.dayNumber) && item.dayNumber > 0);
+    assert.ok(Number.isInteger(item.orderIndex) && item.orderIndex >= 0);
+    assert.match(item.dateIst, /^\d{4}-\d{2}-\d{2}$/);
+  }
+  return view;
+}
 
 async function fixture(count = 1, options = {}) {
   const session = await create(options);
@@ -176,6 +208,7 @@ add('C05', 'P0', 'Gibberish, emoji and numbers do not advance onboarding', async
   }
   const finished = await chat(session, 'The first page is hard to start.');
   card(finished.replies, 'diagnosis');
+  acceptedPracticality(finished.replies);
   assert.equal(finished.session.onboardingComplete, true);
   assert.equal((await state(session)).goals.length, 1);
   await vault(session, locked, ['deposit']);
@@ -201,7 +234,10 @@ add('C07', 'P1', 'Hinglish onboarding preserves mixed-script input', async () =>
     assert.equal(reply.userMessage.text, text);
     assert.equal(reply.userMessage.language, 'hi-IN');
     assert.equal(reply.session.onboardingComplete, index === 2);
-    if (index === 2) card(reply.replies, 'diagnosis');
+    if (index === 2) {
+      card(reply.replies, 'diagnosis');
+      acceptedPracticality(reply.replies);
+    }
   }
   assert.equal((await state(session)).goals.length, 1);
   evidence.notes.push('Mock language metadata and intent only. Mock translations can pass English through.');
@@ -221,6 +257,8 @@ add('C08', 'P1', 'Off-topic and rude chat receive calm replies without side effe
 add('C09', 'P0', 'Goal and unlocked amount replies reflect persisted vault data', async () => {
   const session = await create();
   const { goal: activeGoal } = await goal(session, 'Review algebra notebook');
+  const proofHelp = await chat(session, 'What proof do you want?');
+  assert.equal(proofHelp.replies.map(({ text }) => text).join(' '), `Proof needed: ${activeGoal.proofRule}`);
   const proofId = await pending(activeGoal.id, await proofImage(15));
   verdict(await answer(proofId, goodAnswer), 'verified', 20);
   const snapshot = await vault(session, [180, 20, 0], ['deposit', 'unlock']);
@@ -273,6 +311,121 @@ add('C14', 'P1', 'Suggestions contain up to three strings and can be sent as tex
     assert.ok(Array.isArray(message.suggestions) && message.suggestions.length <= 3);
     assert.ok(message.suggestions.every((text) => typeof text === 'string' && text.trim()));
   }
+});
+
+add('W01', 'P0', 'Two workspaces share an owner wallet and keep goals and onboarding isolated', async () => {
+  const ownerId = randomUUID();
+  const first = await create({ ownerId, name: 'Edge algebra' });
+  const second = await create({ ownerId, name: 'Edge reading' });
+  assert.equal(first.ownerId, ownerId);
+  assert.equal(second.ownerId, ownerId);
+  const initial = await workspaces(ownerId);
+  assert.equal(initial.ownerId, ownerId);
+  assert.deepEqual(initial.wallet, { allocatedInr: 400, lockedInr: 400, unlockedInr: 0, forfeitedInr: 0 });
+  assert.deepEqual(initial.workspaces.map(({ id }) => id).sort(), [first.id, second.id].sort());
+  assert.ok(initial.workspaces.every(({ status, onboardingComplete }) => status === 'onboarding' && !onboardingComplete));
+  assert.deepEqual((await workspaces(randomUUID())).workspaces, []);
+
+  const before = await state(second);
+  const turn = await onboard(first);
+  card(turn.replies, 'diagnosis');
+  const plan = acceptedPracticality(turn.replies);
+  assert.deepEqual([plan.timeframeDays, plan.dailyMinutes], [10, 20]);
+  assert.equal(turn.session.onboardingComplete, true);
+  const { goals } = await state(first);
+  assert.equal(goals.length, 1);
+  assert.match(goals[0].title, /algebra/i);
+  await chat(first, 'I want to change my goal to review geometry instead.');
+  const revised = (await state(first)).goals;
+  assert.deepEqual(revised.map(({ id }) => id), [goals[0].id]);
+  assert.match(revised[0].title, /geometry/i);
+  assert.deepEqual(await state(second), before);
+  const current = await workspaces(ownerId);
+  assert.deepEqual(current.wallet, initial.wallet);
+  const active = current.workspaces.find(({ id }) => id === first.id);
+  assert.deepEqual([active.title, active.status, active.onboardingComplete], [revised[0].title, 'active', true]);
+  assert.deepEqual([active.practicalityScore, active.planSummary], [plan.score, plan.summary]);
+  assert.deepEqual(current.workspaces.find(({ id }) => id === second.id), initial.workspaces.find(({ id }) => id === second.id));
+});
+
+add('W02', 'P0', 'Rejected practicality leaves an empty workspace and revised goal creates a checklist', async () => {
+  const session = await create({ ownerId: randomUUID() });
+  const rejected = await onboard(session, 'I want to read 1000 pages overnight.');
+  const plan = card(rejected.replies, 'practicality');
+  assert.equal(plan.verdict, 'rejected');
+  assert.ok(plan.score >= 0 && plan.score < 50);
+  assert.ok(plan.counterProposal?.trim());
+  assert.equal(rejected.session.onboardingComplete, false);
+  const snapshot = await vault(session, locked, ['deposit']);
+  assert.deepEqual([snapshot.goals, snapshot.envelopes, (await state(session)).checklist], [[], [], []]);
+  const empty = await checklist(session);
+  assert.deepEqual([empty.items, empty.done, empty.total], [[], 0, 0]);
+
+  const revised = await chat(session, 'I want to read 5 pages each day for 10 days and spend 20 minutes daily.');
+  card(revised.replies, 'diagnosis');
+  const accepted = acceptedPracticality(revised.replies);
+  assert.equal(revised.session.onboardingComplete, true);
+  const after = await vault(session, locked, ['deposit']);
+  assert.equal(after.goals.length, 1);
+  assert.match(after.goals[0].title, /5 pages/i);
+  assert.deepEqual(after.envelopes.map(({ goalId, amountInr, status }) => [goalId, amountInr, status]),
+    [[after.goals[0].id, 20, 'locked']]);
+  const pendingView = await assertChecklist(session, 'pending');
+  assert.deepEqual(pendingView.items.map(({ title, proofRequirement }) => ({ title, proofRequirement })), accepted.todayItems);
+});
+
+add('W03', 'P0', 'Checklist tracks held proof and workspace rollup reflects retake settlement', async () => {
+  const ownerId = randomUUID();
+  const session = await create({ ownerId });
+  const other = await create({ ownerId });
+  acceptedPracticality((await onboard(session)).replies);
+  const { goals: [activeGoal] } = await state(session);
+  const before = await assertChecklist(session, 'pending');
+  const proofId = await pending(activeGoal.id, await proofImage(81));
+  await assertChecklist(session, 'verifying');
+  const response = await answer(proofId, 'idk');
+  assert.equal(verdict(response, 'held').confidence, 75);
+  assertProofRetry(response.messages, proofId, true);
+  const held = await assertChecklist(session, 'held');
+  assert.deepEqual(held.items.map(({ id }) => id), before.items.map(({ id }) => id));
+  const beforeRetake = await workspaces(ownerId);
+  assert.deepEqual(beforeRetake.wallet, { allocatedInr: 400, lockedInr: 400, unlockedInr: 0, forfeitedInr: 0 });
+  assert.equal(beforeRetake.workspaces.find(({ id }) => id === session.id).todayChecklistDone, 0);
+  const settled = verdict(await retake(proofId, await proofImage(82)), 'verified', 20);
+  assert.ok(settled.confidence >= proofThreshold);
+  const verified = await assertChecklist(session, 'verified');
+  assert.deepEqual(verified.items.map(({ id }) => id), before.items.map(({ id }) => id));
+  const rollup = await workspaces(ownerId);
+  assert.deepEqual(rollup.wallet, { allocatedInr: 400, lockedInr: 380, unlockedInr: 20, forfeitedInr: 0 });
+  const active = rollup.workspaces.find(({ id }) => id === session.id);
+  assert.deepEqual(
+    [active.todayChecklistDone, active.todayChecklistTotal, active.todayEnvelopeAmountInr, active.todayEnvelopeStatus, active.nextCutoffAt],
+    [verified.done, verified.total, 20, 'unlocked', verified.cutoffAt],
+  );
+  assert.deepEqual([active.vaultLockedInr, active.vaultUnlockedInr, active.vaultForfeitedInr], [180, 20, 0]);
+  assert.deepEqual(rollup.workspaces.find(({ id }) => id === other.id), beforeRetake.workspaces.find(({ id }) => id === other.id));
+  await vault(session, [180, 20, 0], ['deposit', 'unlock']);
+});
+
+add('W04', 'P1', 'Claimed workspace keeps its goal and checklist through a language switch', async () => {
+  const ownerId = randomUUID();
+  const session = await create();
+  assert.equal(session.ownerId, null);
+  acceptedPracticality((await onboard(session)).replies);
+  const claimed = await request('/workspaces/claim', { sessionId: session.id, ownerId });
+  assert.equal(claimed.ownerId, ownerId);
+  assert.deepEqual(claimed.workspaces.map(({ id }) => id), [session.id]);
+  assert.deepEqual(claimed.wallet, { allocatedInr: 200, lockedInr: 200, unlockedInr: 0, forfeitedInr: 0 });
+  const before = await state(session);
+  const beforeChecklist = await assertChecklist(session, 'pending');
+  const updated = await request(`${sessionPath(session)}/language`, { preferredLanguage: 'hi-IN' });
+  assert.deepEqual([updated.id, updated.ownerId, updated.preferredLanguage], [session.id, ownerId, 'hi-IN']);
+  const after = await state(session);
+  assert.equal(after.session.preferredLanguage, 'hi-IN');
+  assert.deepEqual(after.goals.map(({ id, title, proofRule }) => ({ id, title, proofRule })),
+    before.goals.map(({ id, title, proofRule }) => ({ id, title, proofRule })));
+  assert.deepEqual(await assertChecklist(session, 'pending'), beforeChecklist);
+  assert.equal((await workspaces(ownerId)).workspaces[0].preferredLanguage, 'hi-IN');
 });
 
 add('G11', 'P0', 'Downscale decline, acceptance replay and later offer preserve terms', async () => {
@@ -358,7 +511,7 @@ add('P01', 'P0', 'Grounded proof pays the exact share and produces one receipt a
   const proofId = await pending(activeGoal.id, await proofImage(24));
   await vault(session, locked, ['deposit']);
   const result = verdict(await answer(proofId, goodAnswer), 'verified', 10);
-  assert.ok(result.confidence >= 85);
+  assert.ok(result.confidence >= proofThreshold);
   assert.deepEqual([result.submissionId, result.envelopeId], [proofId, envelope.id]);
   const snapshot = await vault(session, [190, 10, 0], ['deposit', 'unlock']);
   envelopeStatus(snapshot, envelope.id, 'unlocked');
@@ -381,23 +534,30 @@ add('P04', 'P0', 'Same photo and its JPEG re-encode reject across funded goals',
   for (const { envelope } of goals) envelopeStatus(snapshot, envelope.id, 'locked');
 });
 
-add('P05', 'P0', 'Mock-reachable clarify, reject and verify scores stay on the correct sides of thresholds', async () => {
-  const samples = [['idk', 'clarify', 80, 0], ['My favorite pizza topping is pineapple.', 'rejected', 45, 0], [goodAnswer, 'verified', 100, 20]];
+add('P05', 'P0', 'Mock proof answers hold below 80 and unlock on a grounded answer', async () => {
+  const samples = [['idk', 'held', 75, 0], ['My favorite pizza topping is pineapple.', 'held', 45, 0], [goodAnswer, 'verified', 100, 20]];
   for (const [text, label, score, amount] of samples) {
     const { session, goal: activeGoal } = await fixture();
-    const response = await answer(await pending(activeGoal.id, await proofImage(25)), text);
+    const proofId = await pending(activeGoal.id, await proofImage(25));
+    const response = await answer(proofId, text);
     assert.equal(verdict(response, label, amount).confidence, score);
-    if (label === 'clarify') card(response.messages, 'proof_request', 'retake');
+    assertProofRetry(response.messages, proofId, label === 'held');
     await vault(session, [200 - amount, amount, 0], amount ? ['deposit', 'unlock'] : ['deposit']);
+    if (score === 45) {
+      const fresh = await retake(proofId, await proofImage(26));
+      assert.equal(verdict(fresh, 'rejected').confidence, score);
+      assertProofRetry(fresh.messages, proofId, false);
+      await vault(session, locked, ['deposit']);
+    }
   }
-  evidence.notes.push('The mock heuristic exposes these representative scores. Exact 59/60/84/85 boundaries cannot be forced via this API.');
+  evidence.notes.push('The mock heuristic exposes representative scores of 45, 75 and 100. Exact 79 and 80 are unavailable through mock HTTP.');
 });
 
 add('P07', 'P0', 'Resubmitting original proof during retake rejects and pays nothing', async () => {
   const { session, goal: activeGoal, envelope } = await fixture();
   const image = await proofImage(31);
   const proofId = await pending(activeGoal.id, image);
-  verdict(await answer(proofId, 'idk'), 'clarify');
+  verdict(await answer(proofId, 'idk'), 'held');
   duplicate(await retake(proofId, image));
   envelopeStatus(await vault(session, locked, ['deposit']), envelope.id, 'locked');
 });
@@ -410,8 +570,8 @@ add('P08', 'P0', 'One retake slot per envelope before reservation is consumed an
   const assertNoSecondRetake = async (seed) => {
     const other = await pending(activeGoal.id, await proofImage(seed));
     const response = await answer(other, 'idk');
-    verdict(response, 'rejected');
-    assert.ok(response.messages.every(({ cardType }) => cardType !== 'proof_request'));
+    verdict(response, 'held');
+    assertProofRetry(response.messages, other, false);
     await retake(other, await proofImage(44), conflict);
   };
   await assertNoSecondRetake(42);
@@ -455,7 +615,10 @@ add('P11', 'P0', 'Illegal follow-up and retake transitions return 409', async ()
   await retake(first, await proofImage(33), conflict);
   verdict(await answer(first, goodAnswer), 'verified', 10);
   await answer(first, goodAnswer, conflict);
-  verdict(await answer(second, 'My favorite pizza topping is pineapple.'), 'rejected');
+  await retake(first, await proofImage(33), conflict);
+  const held = await answer(second, 'My favorite pizza topping is pineapple.');
+  verdict(held, 'held');
+  assertProofRetry(held.messages, second, true);
   await answer(second, goodAnswer, conflict);
   await vault(session, [190, 10, 0], ['deposit', 'unlock']);
 });
@@ -559,7 +722,7 @@ add('H06', 'P0', 'Replay after an ambiguous client response cannot append anothe
 
 const notCovered = [
   { ids: ['G04', 'G05', 'G06', 'G07', 'G08', 'G09'], reason: 'Requires an injected backend clock and disposable DB fixtures.' },
-  { ids: ['P05', 'P08'], reason: 'Exact 59/60/84/85 thresholds and retake-slot release after upstream failure are not controllable through mock HTTP.' },
+  { ids: ['P05', 'P08'], reason: 'Mock HTTP cannot force scores of 79 or 80, Clef relevance/authenticity below 0.45, or upstream failure to exercise retake-slot release.' },
   { ids: ['P09', 'P16'], reason: 'Direct proof-row inspection and browser rendering checks use other test layers.' },
   { ids: ['C01', 'C02', 'C03', 'P02', 'P03', 'P14', 'V06', 'V07', 'V09', 'V11', 'L01'], reason: 'Targeted live-provider coverage is excluded.' },
 ];

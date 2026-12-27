@@ -51,8 +51,8 @@ flowchart LR
   SarvamSvc -.->|live API calls| SarvamAI
 ```
 
-- **Web (`apps/web`)**: single-page chat shell (`PakkaKarApp`), sticky vault strip, composer (text, mic via MediaRecorder, camera/file upload), six inline cards (`MessageCard`), Vault Ledger drawer, Progress Vault drawer, demo bar, 10-language switcher, cold-start progress lines, PWA manifest. `lib/api.ts` is the only network layer and unwraps the `{status, statusCode, data}` envelope.
-- **API (`apps/api`)**: all controllers are thin; services own behaviour. Global `ResponseInterceptor` wraps plain return values with `ok()`; `AllExceptionsFilter` normalizes `AppException`, validation, and Prisma errors into the error envelope. Swagger UI at `/docs`.
+- **Web (`apps/web`)**: Notes-style multi-workspace shell (`PakkaKarApp`): left `WorkspaceSidebar` (Bhai companion, Global Wallet, isolated goal workspaces, `+ New Goal Session`), center chat (`ChatStream`, `ChatComposer`, `MessageCard` incl. `practicality` meter card and `held` verdict, suggestion chips), right `ExecutionPane` (Practicality %, live 3:00 AM IST countdown, Today's Checklist, funded today + Send proof photo, Session Vault, Verified notes), Vault Ledger / Progress drawers, 6 themes, 11-language switcher, cold-start loader, PWA manifest. Owner token (`pakkakar_owner_id`) + active workspace id in localStorage. `lib/api.ts` is the only network layer and unwraps the `{status, statusCode, data}` envelope.
+- **API (`apps/api`)**: all controllers are thin; services own behaviour (`ChatService`, `WorkspaceService`, `VaultService`, `ProofService`, `FirstStepService`, `LocalizationService`, `SarvamService`). Global `ResponseInterceptor` wraps plain return values with `ok()`; `AllExceptionsFilter` normalizes `AppException`, validation, body-parser 413, and Prisma errors into the error envelope. Swagger UI at `/docs`.
 - **Database**: Prisma 6 + PostgreSQL on port **5435** (`tools/local-db.ps1`, user/db `pakkakar`). Migrations live in `apps/api/prisma/migrations/`.
 - **Storage**: `storage/audio/<sha1>.wav` holds cached TTS clips (also mock demo audio). Path comes from `STORAGE_DIR` relative to the API working directory.
 
@@ -63,8 +63,9 @@ flowchart LR
 | `SarvamService` | `src/sarvam/sarvam.service.ts` | One method per AI operation; live REST + retry/timeouts + error mapping. `SARVAM_PROVIDER=live` default never falls back to mock; `mock` is explicit test mode only. TTS SHA-1 cache |
 | `LocalizationService` | `src/common/localization.service.ts` | Translates deterministic assistant text/card strings into the session language via Mayura before saving (LLM content is generated in-language directly) |
 | `VaultService` | `src/vault/vault.service.ts` | Sessions, daily envelopes, proportional split, ledger hash chain, unlock/forfeit/rollover, 3:00 AM IST cron settlement, recalibration |
-| `ChatService` | `src/chat/chat.service.ts` | LLM-driven onboarding (3 meaningful turns, gibberish guard), goal creation, intent routing (excuse -> downscale, stuck -> first-step, goal change, general), language switch, message persistence |
-| `ProofService` | `src/proof/proof.service.ts` | Proof submission, dHash duplicate reject, Clef + Document AI, language-aware follow-up, Prism gate, retake cap, progress card |
+| `WorkspaceService` | `src/workspace/workspace.service.ts` | Workspace list + Global Wallet (`ownerId`), legacy claim, Practicality Gate plan storage, 10-day plan materialization, translated checklist rows + statuses, canonical-source language sync for goals/checklist/mini-goals/progress/plan summary |
+| `ChatService` | `src/chat/chat.service.ts` | LLM-driven onboarding (3 meaningful turns, gibberish guard, practicalalty score gate with reject/revise), plan + goal + checklist creation on acceptance, intent routing (excuse -> downscale, stuck -> first-step, goal change updates active goal, general/proof_help with proof rule + checklist context), language switch, message persistence |
+| `ProofService` | `src/proof/proof.service.ts` | 3-stage proof: dHash duplicate, Stage 1 Clef+Document AI instant reject (`<0.45`), Stage 2 language-aware 105B follow-up, Stage 3 Prism (`>=80` verified; `<80` held + retake while locked), checklist status sync, progress card |
 | `FirstStepService` | `src/firststep/firststep.service.ts` | PDF/photo/text -> micro-steps + cached audio brief in the selected language |
 | Controllers | `src/controllers/*` | `sessions`, `goals/:goalId/proofs`, `proofs/:id/followup|retake`, `voice`, `translate`, `media`, `health` |
 
@@ -77,7 +78,9 @@ stateDiagram-v2
   [*] --> Onboarding: new session
   Onboarding --> Onboarding: gibberish or off-topic, clarify reply, turn not counted
   Onboarding --> Onboarding: meaningful msg 1-2, LLM next question
-  Onboarding --> Diagnosed: meaningful msg 3, diagnosis card + goal + today envelope
+  Onboarding --> Practicality: meaningful msg 3, extract goal + discovery
+  Practicality --> Onboarding: score < 50, rejected + counter-proposal, revise goal
+  Practicality --> Diagnosed: score >= 50, plan + goal + envelope + checklist
   Diagnosed --> ClarifyReply: gibberish or off-topic
   ClarifyReply --> Diagnosed: next user message
   Diagnosed --> DownscaleOffer: excuse intent + genuine overload signal
@@ -94,10 +97,12 @@ stateDiagram-v2
   Verified --> Diagnosed: next day envelope
 ```
 
-- Every onboarding turn calls `SarvamService.analyzeOnboarding` (105B conversations, strict JSON with one parse retry, explicit 503 on failure). Gibberish never advances turns or creates goals.
-- Post-onboarding `analyzeMessage` returns an intent + reply in the session language. Only `excuse` triggers Prism `overloadCheck`.
-- Live errors surface as `503 SARVAM_UNAVAILABLE`; there is no silent mock fallback. `SARVAM_PROVIDER=mock` is explicit test mode only.
-- Direct `POST /sessions/:id/goals` still exists for tests/advanced use.
+- Every onboarding turn calls `SarvamService.analyzeOnboarding` (105B conversations, strict JSON with one parse retry, explicit 503 on failure). Gibberish never advances turns or creates goals. Turn 3 also extracts `discovery {timeframeDays, dailyMinutes}`.
+- Practicality Gate: `practicalityCheck` (Prism feasibility probability) scores 0–100. `<50` stores a rejected draft + counter-proposal (`practicality` card), creates no goal/envelope/checklist, and keeps onboarding open; next revised goal re-runs turn 3 with the rejection context. `>=50` generates a canonical English 10-day plan (`generatePlan`), saves it in `Session.planJson`, creates the goal + today's ₹20 envelope, materializes today's checklist (translated, English source kept), and returns `diagnosis` + `practicality` cards.
+- Each `Session` is one isolated goal workspace (own chat, goal, checklist, stake, vault, progress). An anonymous browser `ownerId` groups workspaces for `GET /workspaces` (Global Wallet) and the Notes-style sidebar. Fixed stake per workspace: ₹200 / 10 days / ₹20 daily. New UI flow keeps one goal per workspace; chat `goal_change` updates the active goal in place, while legacy `POST /sessions/:id/goals` keeps proportional split for compatibility/tests.
+- Post-onboarding `analyzeMessage` returns an intent + reply in the session language and receives active goal title, authoritative proof rule, accepted mini-goal, today's checklist, practicality score, diagnosis, streak and balances. `excuse` triggers Prism overload check + 105B/multilingual signals; `stuck` -> first-step; `goal_change` -> revise active goal; `proof_help` answers from stored proof rule (never invents "send Done note").
+- Proof is a strict 3-stage flow: duplicate dHash -> Stage 1 Clef + Document AI (`relevance/authenticity < 0.45` instant reject, no follow-up) -> Stage 2 specific grounded question -> Stage 3 Prism (`>=80` verified unlock; `<80` held + retake card when slot free, envelope stays locked; user can retry fresh proof while timer runs). Threshold constants live in `ledger.logic.ts` (`VERIFIED_MIN_SCORE = 80`).
+- Live errors surface as `503 SARVAM_UNAVAILABLE`; there is no silent mock fallback. `SARVAM_PROVIDER=mock` is explicit test mode only. No demo presets/seeded workspaces.
 
 ## Sarvam integration
 
@@ -108,12 +113,13 @@ Mock provider (test mode only): deterministic keyword diagnosis, overload heuris
 ## Localization flow (no English flash)
 
 - Session has `preferredLanguage`. New assistant messages/cards are saved in that language and carry `Message.language`: LLM endpoints (`analyzeOnboarding`, `analyzeMessage`, `firstStep`, `generateFollowup`) receive an explicit language rule and output native-script target-language strings; deterministic server strings/cards go through `LocalizationService` (Mayura) before saving.
-- Switching language calls `POST /sessions/:id/language`, then the frontend translates existing messages from each `message.language` and UI chrome labels before swapping the visible language under a localizing overlay. Raw English is never painted as an intermediate step.
+- Canonical source fields (`sourceTitle`/`sourceLanguage` on goals, progress cards, checklist items, `miniGoalSource`) prevent translation drift: switching language translates from the canonical source (not the already-translated value). `POST /sessions/:id/language` syncs goals, checklist items, mini-goals, progress titles and localized plan summary; the frontend also refetches state/vault/checklist/workspaces and translates existing messages/UI chrome labels before swapping atomically. Raw English is never painted as an intermediate step, and goal chips/Today's ledger never stay stuck in the old language.
+- Global Wallet + workspace list (`GET /workspaces?ownerId=`) sum each workspace's allocated/locked/unlocked/forfeited money; all ledger invariants stay per workspace. Live countdown uses `cutoffAt`/`nextCutoffAt` (next 03:00 IST).
 
 ## Key decisions
 
 - **Deterministic code owns money and verdict thresholds.** LLM/Prism output only feeds scores; `verdictFromScore`, duplicate checks, retry cap, and ledger transitions are pure functions.
-- **Zero-login session capability.** The session id in `localStorage` is the only identity. No cookies or auth headers; do not treat it as secure auth.
+- **Zero-login capability.** Active workspace id + browser-generated `ownerId` in `localStorage` are the only identity (plus `/workspaces/claim` for legacy sessions). No cookies or auth headers; do not treat as secure auth.
 - **No SSE for chat.** Simple request/response keeps the API easy to test. Frontend cold-start progress lines are UX placeholders while synchronous calls run.
 - **Local Postgres helper** port 5435 (Chat-Image-Pipeline uses 5434 on the same machine). Reused pattern from that project with attribution in DevVault.
 - **No demo presets.** Demo seeded sessions were removed by user request; every session uses real LLM/Sarvam flows (test mode mock is explicit and isolated to automated tests). Sample PDF remains at `apps/web/public/samples/sample-chapter.pdf` for real First-Step upload.
@@ -140,7 +146,7 @@ Adapted from `D:\Projects\chat-image-pipeline` (see DevVault `Chat-Image-Pipelin
 ## Concurrency and settlement hardening (from T04 review)
 
 - Per-session Postgres advisory lock (`pg_advisory_xact_lock(hashtext(sessionId))`) serializes ledger writers before their first read; envelope claims use conditional `updateMany where status = LOCKED` so one envelope settles once; duplicate retake slots are claimed atomically and released if an upstream failure leaves no final verdict.
-- Proof status transitions are guarded (`PENDING`/`CLARIFY` expected state) inside the same transaction that unlocks the envelope and creates the progress card.
+- Proof status transitions are guarded (`PENDING`/`CLARIFY`/`HELD` expected state) inside the same transaction that unlocks the envelope and creates the progress card. Retake eligibility requires `retryCount < 1`, no other HELD/CLARIFY proof on the envelope, no other retake used, and the single envelope retake slot; ineligible retakes return `409 INVALID_STATE` without side effects.
 - Plan window: daily envelopes exist only for `durationDays` business dates from the first envelope date; zero-share envelopes are never created; settlement materializes skipped days inside the window, forfeits due envelopes in date order, recomputes trailing consecutive misses, isolates per-session failures, and counts streak once per business day (not per goal).
 
 Related: [[API]], [[Data-Model]], [[Ledger]], [[Proof-Pipeline]], [[Sarvam-API]], [[Testing]]

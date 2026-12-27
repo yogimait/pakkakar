@@ -1,7 +1,7 @@
 # PakkaKar Browser E2E Results
 
-- Updated: 2026-12-27T10:20:30.064Z
-- Pass: 54 | Fail: 0 | Blocked: 0 | Unexercised: 0
+- Updated: 2026-12-27T15:28:16.478Z
+- Pass: 56 | Fail: 0 | Blocked: 0 | Unexercised: 0
 
 | ID | Priority | Mode | Locale | Status | Evidence |
 | --- | --- | --- | --- | --- | --- |
@@ -21,12 +21,15 @@
 | G11 | P0 | Mock | en-IN | pass | Downscale accept persists mini goal and remains locked cleanly. |
 | H05 | P0 | Mock + injected 503 | hi-IN | pass | UI hides upstream stack traces and raw English details on 503/429 responses. |
 | L01 | P0 | Mock + localized fixture | hi-IN / pa-IN | pass | Cold HI/PA boot verified with MutationObserver tracking first paint to ready without English UI leaks. |
-| L01-LIVE | P0 | Live (:4000) | pa-IN | pass | Fresh PA session localized via live /translate/ui with zero leftover English UI. |
 | L02 | P0 | Mock + localized fixture | hi-IN -> en-IN -> pa-IN -> hi-IN | pass | Atomic language switch updates UI labels, suggestions, cards, and persists across reload. |
-| L02-LIVE | P0 | Live (:4000) | pa-IN -> hi-IN | pass | Atomic language switch PA->HI via live /translate/ui + /language with <=2 paid calls total. |
 | L03 | P0 | Mock + injected 503 | hi-IN / en-IN | pass | Failed switch shows localized overlay Retry/Cancel without mixing UI locales. |
 | L04 | P1 | Mock + localized fixture | ALL | pass | Malformed UI dictionary in localStorage triggers clean fresh fetch without English flash. |
 | L05 | P0 | Mock + localized fixture | hi-IN / pa-IN | pass | Suggestions, status copy, aria-labels match active locale cleanly. |
+| MW01 | P0 | Browser Contract | en-IN | pass | Practicality rejected shows counter-proposal with empty checklist/disabled proof; accepted unlocks checklist, practicality %, 1s countdown, and ₹20 proof. |
+| MW02 | P0 | Browser Contract | en-IN | pass | Proof verdict held shows amber Reward held + Held stamp + Confidence bar and resolves to Verified + ₹20 unlocked cleanly. |
+| MW03 | P0 | Browser Contract | en-IN | pass | Isolated workspaces switch independently, Global Wallet sums ₹400 allocated across 2 workspaces, and Vault drawer removes Add-goal form. |
+| MW04 | P0 | Browser Contract | hi-IN -> en-IN | pass | Switching hi-IN -> en-IN refreshes goals, checklist, workspaces, progress, and cards atomically leaving zero Devanagari text. |
+| MW05 | P0 | Browser Contract | en-IN | pass | Legacy stored session claimed cleanly via /workspaces/claim and 409 claim failure keeps single-session fallback intact; 390px drawers trap focus and stay within viewport. |
 | P01 | P0 | Mock | en-IN | pass | Fresh PNG + grounded follow-up unlocks ₹10 share once and adds Progress Vault card. |
 | P04 | P0 | Mock | en-IN | pass | Same PNG uploaded on second funded goal rejected by dHash (confidence 0); Goal 2 stays locked. |
 | P07 | P0 | Mock | en-IN | pass | Duplicate PNG replay never unlocks additional funds. |
@@ -57,5 +60,4 @@
 | V01 | P1 | Mock | en-IN | pass | Sample PDF upload produces 3-step first_step card and playable brief. |
 | V02 | P1 | Mock | en-IN | pass | Oversize (>8 MiB) image rejected cleanly by composer validation without vault mutation. |
 | V04 | P1 | Mock | en-IN | pass | First-step audio WAV fetches 200 audio/wav RIFF/WAVE bytes. |
-| V11-LIVE | P0 | Live (:4000) | pa-IN / hi-IN | pass | /translate/ui served both PA and HI label dictionaries within 4-op cap. |
 | V12 | P0 | Mock | od-IN | pass | Unsupported language rejected 400 on /translate and /translate/ui; od-IN accepted and applied cleanly. |

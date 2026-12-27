@@ -2,9 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { ApiError, resolveMediaUrl, unwrapEnvelope } from '../api';
 import {
   applyMessageTranslations,
+  buildFallbackWallet,
   collectTranslatableStringsBySource,
   extractBase64FromDataUrl,
+  formatCountdown,
   getFundedGoals,
+  getOrCreateOwnerId,
   istDateKey,
   localizeAppError,
   translationCacheKey,
@@ -196,6 +199,123 @@ describe('File validation and message translation helpers', () => {
     expect(payload.steps[0].key).toBe('dhash');
     expect(payload.steps[0].status).toBe('passed');
     expect(payload.steps[0].label).toBe('छवि विशिष्टता');
+  });
+
+  it('collects and translates practicality card and held proof messages while skipping enums', () => {
+    const practicalityMsg: ChatMessage = {
+      id: 'm-prac',
+      sessionId: 's1',
+      role: 'assistant',
+      language: 'hi-IN',
+      text: 'योजना तैयार है।',
+      audioUrl: null,
+      cardType: 'practicality',
+      cardPayload: {
+        verdict: 'accepted',
+        score: 86,
+        title: '10-दिन की अध्ययन योजना',
+        reason: 'दैनिक लक्ष्य व्यावहारिक है।',
+        summary: 'रोज़ 2 पन्ने पढ़ें और मुख्य बिंदु लिखें।',
+        timeframeDays: 10,
+        dailyMinutes: 25,
+        allocatedInr: 200,
+        totalDays: 10,
+        todayItems: [{ title: '2 पन्ने पढ़ें', proofRequirement: 'हस्तलिखित नोट्स की फ़ोटो' }],
+        counterProposal: null,
+      },
+      createdAt: '2026-12-27T10:00:00.000Z',
+    };
+    const heldMsg: ChatMessage = {
+      id: 'm-held',
+      sessionId: 's1',
+      role: 'assistant',
+      language: 'hi-IN',
+      text: 'इनाम रोका गया है।',
+      audioUrl: null,
+      cardType: 'verification_result',
+      cardPayload: {
+        submissionId: 'sub-held',
+        goalId: 'g1',
+        envelopeId: 'e1',
+        verdict: 'held',
+        confidence: 68,
+        title: 'समीक्षा लंबित',
+        reason: 'फ़ोटो थोड़ी धुंधली है।',
+        unlockedInr: 0,
+        rolledOverInr: 0,
+        retryAvailable: true,
+        steps: [],
+      },
+      createdAt: '2026-12-27T10:05:00.000Z',
+    };
+
+    const grouped = collectTranslatableStringsBySource([practicalityMsg, heldMsg], 'en-IN');
+    const strings = grouped.get('hi-IN') ?? [];
+    expect(strings).toContain('2 पन्ने पढ़ें');
+    expect(strings).toContain('फ़ोटो थोड़ी धुंधली है।');
+    expect(strings).not.toContain('accepted');
+    expect(strings).not.toContain('held');
+
+    const cache = new Map<string, string>([
+      [translationCacheKey('hi-IN', 'en-IN', '2 पन्ने पढ़ें'), 'Read 2 pages'],
+      [translationCacheKey('hi-IN', 'en-IN', 'फ़ोटो थोड़ी धुंधली है।'), 'Photo is slightly blurry.'],
+    ]);
+    const [tPrac, tHeld] = [practicalityMsg, heldMsg].map((m) =>
+      applyMessageTranslations(m, 'en-IN', cache)
+    );
+    expect((tPrac.cardPayload as { verdict: string; todayItems: { title: string }[] }).verdict).toBe('accepted');
+    expect((tPrac.cardPayload as { todayItems: { title: string }[] }).todayItems[0].title).toBe('Read 2 pages');
+    expect((tHeld.cardPayload as { verdict: string; reason: string }).verdict).toBe('held');
+    expect((tHeld.cardPayload as { reason: string }).reason).toBe('Photo is slightly blurry.');
+  });
+});
+
+describe('Workspace owner, countdown, and fallback wallet helpers', () => {
+  it('generates and caches ownerId without window storage', () => {
+    const first = getOrCreateOwnerId();
+    const second = getOrCreateOwnerId();
+    expect(first.length).toBeGreaterThanOrEqual(8);
+    expect(second).toBe(first);
+  });
+
+  it('formats live countdown in HH:MM:SS and handles boundary states', () => {
+    const now = Date.parse('2026-12-27T18:00:00.000Z');
+    expect(formatCountdown('2026-12-27T21:30:05.000Z', now)).toBe('03:30:05');
+    expect(formatCountdown('2026-12-27T17:00:00.000Z', now)).toBe('00:00:00');
+    expect(formatCountdown(null, now)).toBeNull();
+    expect(formatCountdown('not-a-date', now)).toBeNull();
+  });
+
+  it('builds fallback single-session wallet metrics accurately', () => {
+    expect(buildFallbackWallet(null)).toEqual({
+      allocatedInr: 0,
+      lockedInr: 0,
+      unlockedInr: 0,
+      forfeitedInr: 0,
+    });
+    expect(
+      buildFallbackWallet({
+        id: 's1',
+        name: null,
+        preferredLanguage: 'en-IN',
+        procrastinationType: 'overwhelm',
+        vaultLockedInr: 180,
+        vaultUnlockedInr: 20,
+        vaultForfeitedInr: 0,
+        currentStreak: 1,
+        consecutiveMisses: 0,
+        depositInr: 200,
+        dailyBudgetInr: 20,
+        durationDays: 10,
+        onboardingComplete: true,
+        createdAt: '2026-12-27T10:00:00.000Z',
+      })
+    ).toEqual({
+      allocatedInr: 200,
+      lockedInr: 180,
+      unlockedInr: 20,
+      forfeitedInr: 0,
+    });
   });
 });
 

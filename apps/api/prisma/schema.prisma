@@ -50,13 +50,23 @@ enum LedgerEntryType {
 enum ProofFinalStatus {
   PENDING
   CLARIFY
+  HELD
   VERIFIED
   REJECTED
+}
+
+enum ChecklistStatus {
+  PENDING
+  VERIFYING
+  HELD
+  VERIFIED
+  FORFEITED
 }
 
 model Session {
   id                        String    @id @default(cuid())
   name                      String?
+  ownerId                   String?
   preferredLanguage         String    @default("hi-IN")
   procrastinationType       String?
   vaultLockedInr            Int       @default(0)
@@ -69,6 +79,8 @@ model Session {
   durationDays              Int       @default(10)
   onboardingTurns           Int       @default(0)
   onboardingComplete        Boolean   @default(false)
+  practicalityScore         Int?
+  planJson                  Json?
   isDemo                    Boolean   @default(false)
   ledgerHeadHash            String?
   createdAt                 DateTime  @default(now())
@@ -80,12 +92,17 @@ model Session {
   proofs        ProofSubmission[]
   ledgerEntries VaultLedgerEntry[]
   progressCards ProgressCard[]
+  checklistItems ChecklistItem[]
+
+  @@index([ownerId])
 }
 
 model Goal {
   id             String       @id @default(cuid())
   sessionId      String
   title          String
+  sourceTitle    String?
+  sourceLanguage String?
   category       GoalCategory @default(CUSTOM)
   dailyStakeInr  Int          @default(20)
   proofRule      String       @default("")
@@ -109,6 +126,7 @@ model DailyEnvelope {
   status             EnvelopeStatus @default(LOCKED)
   kind               EnvelopeKind   @default(DAILY)
   miniGoal           String?
+  miniGoalSource     String?
   downscaleAccepted  Boolean        @default(false)
   retakeClaimedByProofId String?
   settledAt          DateTime?
@@ -196,6 +214,8 @@ model ProgressCard {
   goalId        String?
   proofId       String?  @unique
   title         String
+  sourceTitle   String?
+  sourceLanguage String?
   extractedText String   @db.Text
   language      String   @default("en-IN")
   createdAt     DateTime @default(now())
@@ -204,4 +224,23 @@ model ProgressCard {
   proof   ProofSubmission? @relation(fields: [proofId], references: [id], onDelete: SetNull)
 
   @@index([sessionId, createdAt])
+}
+
+model ChecklistItem {
+  id                     String          @id @default(cuid())
+  sessionId              String
+  dayNumber              Int
+  dateIst                String
+  orderIndex             Int             @default(0)
+  title                  String
+  sourceTitle            String?
+  proofRequirement       String          @default("")
+  sourceProofRequirement String?
+  status                 ChecklistStatus @default(PENDING)
+  createdAt              DateTime        @default(now())
+  updatedAt              DateTime        @updatedAt
+
+  session Session @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId, dateIst])
 }

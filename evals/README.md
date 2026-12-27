@@ -7,6 +7,7 @@ For routine runs, use the API started with `SARVAM_PROVIDER=mock`:
 ```powershell
 $env:BASE_URL = 'http://localhost:4010'
 node tools/smoke-test.mjs
+node evals/e2e-edge.mjs
 node evals/run-evals.mjs
 ```
 
@@ -19,10 +20,12 @@ node evals/run-evals.mjs --live
 
 Smoke covers API envelopes, onboarding with a gibberish guard, chat routing, language changes and message metadata, proof and retake flows, downscaling, progress search, voice, translation and vault ledger links. The short-answer retake expectations in smoke exercise the mock provider.
 
+Edge E2E covers workspace ownership and wallet totals, goal revision, practicality rejection and recovery, checklist transitions, and language changes. It records request and response evidence in timestamped reports under `evals/reports/`.
+
 - **A — Overload vs Avoidance.** Checks whether nine messages produce a `downscale` card according to the expected classification. The report includes the request and reply snippet.
 - **B — 10-language smoke.** Translates Indian English to each target, using `od-IN` for Odia. It fetches and checks the generated WAV, then sends those same bytes to Saaras within its 30-second REST limit. Mock uses translation passthrough and speech fixtures. Live stops a case before TTS if the translation is unchanged. It checks for a nonempty transcript. The backend chooses the Bulbul v4 persona and may serve cached audio. This suite checks interoperability and leaves linguistic accuracy unscored.
 - **C — Anti-cheat.** Runs twelve scenarios covering valid proof, duplicate submissions and retakes, short and unrelated answers, empty input, invalid action order, unreadable images and replay of an already-rejected duplicate. Checks vault balances, ledger links and duplicate settlements. The live fixture is a legible synthetic study note, and the report records the generated follow-up. Model-driven verdicts may vary. Negative cases disallow an unlock. The report marks when a live outcome leaves no retake to exercise.
 
-Each completed eval run overwrites `evals/reports/latest.json` with the provider label, per-case expected and actual outcomes, failure evidence and totals. Live mode requires both the flag and a live health label. Health reports mode only. Missing credentials, rejected credentials and exhausted credits stop at the first affected case and save a partial report with `aborted`. A 429 or an ordinary model failure fails the case and the run continues. The runner does not retry. A failed case or provider guard sets exit code 1.
+Mock evals write `evals/reports/latest-mock.json`. Live evals write `evals/reports/latest.json`. Both include the provider label, per-case expected and actual outcomes, failure evidence and totals. Live mode requires both the flag and a live health label. Health reports mode only. Missing credentials, rejected credentials and exhausted credits stop at the first affected case and save a partial report with `aborted`. A 429 or an ordinary model failure fails the case and the run continues. The runner does not retry. A failed case or provider guard sets exit code 1.
 
 Typical live budget with a cold audio cache, before backend retries, is about **87–89 paid operations**. Suite A uses nine Chat Completions and typically nine Prism decisions, depending on intent. Suite B uses ten translations, up to ten TTS calls and ten STT calls. Suite C uses eleven one-page Document AI jobs, eleven Clef decisions, eleven chat questions, six Prism decisions and up to two more decisions if a fresh retake is offered. Document polling and result reads add HTTP requests. Document AI pages and Clef vision calls are the main cost drivers.

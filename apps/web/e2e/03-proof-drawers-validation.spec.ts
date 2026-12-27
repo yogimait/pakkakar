@@ -45,18 +45,11 @@ test('P01+P04+P07+P11+G02+V01+V02+V04+U13 proof unlock, dHash replay cannot unlo
   await page.goto('/');
   await expect(page.locator('header')).toBeVisible();
 
-  // Onboarding 3 turns -> Goal 1 created (₹20 locked)
+  // Onboarding 3 turns -> Goal 1 created (₹20 locked today)
   await sendChat(page, 'I want to read 10 pages of my textbook daily');
   await sendChat(page, 'My mind freezes on the blank page');
   await sendChat(page, 'First paragraph overwhelms me');
   await expect(page.getByText('Recommended approach')).toBeVisible();
-
-  // Add Goal 2 BEFORE verification so daily budget splits ₹10 + ₹10 across two funded goals
-  await page.getByRole('banner').getByRole('button', { name: 'Vault Ledger & Goals' }).click();
-  await page.getByRole('button', { name: 'Add goal' }).click();
-  await page.locator('[role="dialog"] input').first().fill('Revise 5 chemistry formulas');
-  await page.getByRole('button', { name: 'Save goal' }).click();
-  await page.keyboard.press('Escape');
 
   // U13 + V02: Reject invalid .exe and >8 MiB image cleanly in composer
   const imageInput = page.locator('footer input[accept="image/jpeg,image/png,image/webp"]');
@@ -74,7 +67,7 @@ test('P01+P04+P07+P11+G02+V01+V02+V04+U13 proof unlock, dHash replay cannot unlo
   });
   await expect(page.locator('footer')).toContainText('8 MB');
 
-  // P01: Upload valid PNG 1 -> capture submissionId -> submit grounded follow-up -> ₹10 unlocked!
+  // Capture first submissionId to test P11 replay guard later, fail followup so ₹20 stays locked for dHash test
   let capturedSubId = '';
   page.on('response', async (resp) => {
     if (resp.url().includes('/proofs') && !resp.url().includes('/followup') && resp.status() < 400) {
@@ -88,13 +81,12 @@ test('P01+P04+P07+P11+G02+V01+V02+V04+U13 proof unlock, dHash replay cannot unlo
 
   const png1 = createSyntheticPngBuffer(7);
   await imageInput.setInputFiles({ name: 'notes1.png', mimeType: 'image/png', buffer: png1 });
-  const followupInput = page.locator('main form input[type="text"]');
+  const followupInput = page.locator('main form input[type="text"]').first();
   await expect(followupInput).toBeVisible();
-  await followupInput.fill('Today I studied the first two pages and wrote three key points defining the main idea with one example.');
-  await page.locator('main form button[type="submit"]').click();
-  await expect(page.getByText('View 5 checks')).toBeVisible();
-  await expect(page.locator('header')).toContainText('₹10');
-  await page.screenshot({ path: path.join(SHOTS_DIR, '04-verified-receipt.png') });
+  await followupInput.fill('Unrelated short text');
+  await page.locator('main form button[type="submit"]').first().click();
+  await expect(page.getByRole('heading', { name: 'Reward held' })).toBeVisible();
+  await expect(page.locator('header')).toContainText('₹0');
 
   // P11: Replay follow-up on resolved submissionId -> 409 INVALID_STATE
   expect(capturedSubId).toBeTruthy();
@@ -105,24 +97,26 @@ test('P01+P04+P07+P11+G02+V01+V02+V04+U13 proof unlock, dHash replay cannot unlo
   });
   expect(replayRes.status).toBe(409);
 
-  // P04 + P07: Re-upload exact same PNG 1 on remaining funded Goal 2 -> dHash reject, ₹10 stays locked!
+  // P04 + P07: Re-upload exact same PNG 1 on same workspace -> dHash reject, ₹0 remains unlocked!
   await imageInput.setInputFiles({ name: 'notes1-replay.png', mimeType: 'image/png', buffer: png1 });
   await expect(page.getByText('Proof score unavailable')).toBeVisible();
-  await expect(page.locator('header')).toContainText('₹10'); // still ₹10 unlocked only!
+  await expect(page.locator('header')).toContainText('₹0');
 
-  // Finish Goal 2 cleanly with distinct PNG 2 -> settled state!
+  // P01: Finish cleanly with distinct PNG 2 + grounded follow-up -> ₹20 unlocked -> settled!
   const png2 = createSyntheticPngBuffer(99);
   await imageInput.setInputFiles({ name: 'notes2.png', mimeType: 'image/png', buffer: png2 });
-  await expect(followupInput).toBeVisible();
-  await followupInput.fill('Point 1 defines the main idea, Point 2 explains one example, and Point 3 revises before sleeping.');
-  await page.locator('main form button[type="submit"]').click();
+  const activeFollowup = page.locator('main form input[type="text"]').last();
+  await expect(activeFollowup).toBeVisible();
+  await activeFollowup.fill('Today I studied the first two pages and wrote three key points defining the main idea with one example.');
+  await page.locator('main form button[type="submit"]').last().click();
   await expect(page.locator('header')).toContainText('₹20');
+  await page.screenshot({ path: path.join(SHOTS_DIR, '04-verified-receipt.png') });
 
   // G02 + U13: Verify settled composer disables proof upload while PDF starter + chat stay active
   await expect(page.getByText("Today's envelope is settled")).toBeVisible();
   await page.locator('footer button[aria-expanded]').click();
-  await expect(page.getByRole('button', { name: 'Camera' })).toBeDisabled();
-  await expect(page.getByRole('button', { name: 'Upload photo' })).toBeDisabled();
+  await expect(page.locator('footer').getByRole('button', { name: 'Camera' })).toBeDisabled();
+  await expect(page.locator('footer').getByRole('button', { name: 'Upload photo' })).toBeDisabled();
 
   // Direct API proof submit against unfunded goal returns 409 INVALID_STATE
   const sid = await page.evaluate(() => localStorage.getItem('pakkakar_session_id'));

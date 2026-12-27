@@ -3,7 +3,9 @@ import {
   mockAnalyzeMessage,
   mockAnalyzeOnboarding,
   mockClef,
+  mockGeneratePlan,
   mockOverloadCheck,
+  mockPracticalityCheck,
   mockPrismVerdict,
   MOCK_HANDWRITTEN_TEXT,
 } from './sarvam.mock';
@@ -97,10 +99,27 @@ describe('mock Prism verdict heuristic', () => {
     expect(verdictFromScore(result.score)).toBe('rejected');
   });
 
-  it('keeps short answers borderline', () => {
+  it('keeps short answers below the 80 unlock gate', () => {
     const result = mockPrismVerdict({ ...base, followupAnswer: 'idk' });
     expect(result.score).toBeGreaterThanOrEqual(60);
-    expect(result.score).toBeLessThan(85);
+    expect(result.score).toBeLessThan(80);
     expect(verdictFromScore(result.score)).toBe('clarify');
+  });
+
+  it('practicality gate accepts normal goals and rejects unrealistic ones', () => {
+    const normal = mockPracticalityCheck('Read 10 pages daily', { timeframeDays: 10, dailyMinutes: 30 });
+    expect(normal.score).toBeGreaterThanOrEqual(50);
+    expect(normal.verdict).toBe('accepted');
+    const extreme = mockPracticalityCheck('1 month gym khali body like Bollywood star', { timeframeDays: 30, dailyMinutes: 30 });
+    expect(extreme.score).toBeLessThan(50);
+    expect(extreme.verdict).toBe('rejected');
+    expect(extreme.counterProposal).toBeTruthy();
+  });
+
+  it('generates a 10-day English plan with checklist items and proof rule', () => {
+    const plan = mockGeneratePlan('Read 10 pages daily', 'reading', 'Fresh photo of notes plus one answer.');
+    expect(plan.days).toHaveLength(10);
+    expect(plan.days[0].items.length).toBeGreaterThanOrEqual(2);
+    expect(plan.proofRule).toContain('Fresh photo');
   });
 });

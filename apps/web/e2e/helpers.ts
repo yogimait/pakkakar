@@ -54,7 +54,6 @@ const HI_UI_MAP: Partial<Record<UiLabelKey, string>> = {
   forfeited: 'ज़ब्त',
   simulatedVault: 'सिमुलेटेड वॉल्ट',
   dayStreak: 'दिन स्ट्रीक',
-  translating: 'आपका पासबुक खुल रहा है…',
   emptyHeading: 'आज कौन-सा एक काम पूरा करना है?',
   emptyBody: 'अपने ₹200 सिमुलेटेड डिपॉज़िट के लिए एक लक्ष्य लिखें या PDF जोड़ें।',
   exampleRead: '10 पन्ने पढ़ें',
@@ -82,7 +81,24 @@ const HI_UI_MAP: Partial<Record<UiLabelKey, string>> = {
   vaultTitle: 'वॉल्ट लेजर और लक्ष्य',
   retry: 'फिर कोशिश करें',
   goalsTitle: 'लक्ष्य',
-  addGoal: 'लक्ष्य जोड़ें',
+  goalSessions: 'लक्ष्य सत्र',
+  globalWallet: 'ग्लोबल वॉलेट',
+  newGoalSession: 'नया लक्ष्य सत्र',
+  totalAllocated: 'कुल आवंटित',
+  lockedAtRisk: 'लॉक / जोखिम में',
+  onboardingStatus: 'सेटअप जारी',
+  practicalityScore: 'व्यावहारिकता स्कोर',
+  timeLeftToProve: 'प्रमाण का समय शेष',
+  leftSuffix: 'शेष',
+  todaysChecklist: 'आज की चेकलिस्ट',
+  sessionVault: 'सत्र वॉल्ट',
+  rewardHeld: 'इनाम रोका गया',
+  heldStatus: 'रोका गया',
+  verifyingStatus: 'सत्यापन जारी',
+  pendingStatus: 'लंबित',
+  plan10DayStake: '₹200 लॉक · 10-दिन की योजना',
+  counterProposal: 'सुझाया गया बदलाव',
+  noChecklistYet: '3-चरण योजना स्वीकृत होने के बाद आज की चेकलिस्ट दिखेगी।',
   noStakeToday: 'आज कोई राशि नहीं',
   progressTitle: 'सत्यापित नोट्स',
   cancel: 'रद्द करें',
@@ -128,7 +144,6 @@ const PA_UI_MAP: Partial<Record<UiLabelKey, string>> = {
   forfeited: 'ਜ਼ਬਤ',
   simulatedVault: 'ਸਿਮੂਲੇਟਿਡ ਵਾਲਟ',
   dayStreak: 'ਦਿਨ ਸਟ੍ਰੀਕ',
-  translating: 'ਤੁਹਾਡੀ ਪਾਸਬੁੱਕ ਖੁੱਲ੍ਹ ਰਹੀ ਹੈ…',
   emptyHeading: 'ਅੱਜ ਕਿਹੜਾ ਇੱਕ ਕੰਮ ਪੂਰਾ ਕਰਨਾ ਹੈ?',
   emptyBody: 'ਆਪਣੇ ₹200 ਸਿਮੂਲੇਟਿਡ ਡਿਪਾਜ਼ਿਟ ਲਈ ਇੱਕ ਟੀਚਾ ਲਿਖੋ ਜਾਂ PDF ਜੋੜੋ।',
   exampleRead: '10 ਪੰਨੇ ਪੜ੍ਹੋ',
@@ -161,6 +176,12 @@ const PA_UI_MAP: Partial<Record<UiLabelKey, string>> = {
   contextTodayTitle: 'ਅੱਜ ਦਾ ਲੇਜਰ',
   contextFundedLabel: 'ਅੱਜ ਦੀ ਰਕਮ',
   contextNextAction: 'ਅਗਲਾ ਕਦਮ',
+  goalSessions: 'ਟੀਚਾ ਸੈਸ਼ਨ',
+  globalWallet: 'ਗਲੋਬਲ ਵਾਲਟ',
+  newGoalSession: 'ਨਵਾਂ ਟੀਚਾ ਸੈਸ਼ਨ',
+  todaysChecklist: 'ਅੱਜ ਦੀ ਚੈੱਕਲਿਸਟ',
+  timeLeftToProve: 'ਸਬੂਤ ਲਈ ਬਾਕੀ ਸਮਾਂ',
+  leftSuffix: 'ਬਾਕੀ',
   suggestionsAria: 'ਸੁਝਾਏ ਜਵਾਬ',
 };
 
@@ -280,6 +301,14 @@ export async function installLocalizedRouteFixtures(page: Page): Promise<void> {
               lang === 'hi-IN'
                 ? 'रोज़ पहले 2 पन्ने शांत मन से पढ़ें।'
                 : 'ਰੋਜ਼ ਪਹਿਲੇ 2 ਪੰਨੇ ਸ਼ਾਂਤੀ ਨਾਲ ਪੜ੍ਹੋ।';
+          }
+          if (reply.cardPayload && reply.cardType === 'practicality') {
+            reply.cardPayload.title =
+              lang === 'hi-IN' ? '10-दिन की अध्ययन योजना' : '10-ਦਿਨਾਂ ਦੀ ਪੜ੍ਹਾਈ ਯੋਜਨਾ';
+            reply.cardPayload.reason =
+              lang === 'hi-IN'
+                ? 'यह लक्ष्य 10 दिनों के लिए व्यावहारिक है।'
+                : 'ਇਹ ਟੀਚਾ 10 ਦਿਨਾਂ ਲਈ ਵਿਵਹਾਰਕ ਹੈ।';
           }
         }
       }

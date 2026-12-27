@@ -11,13 +11,11 @@ interface ChatComposerProps {
   busy: boolean;
   language: LanguageCode;
   labels: UiLabels;
-  fundedGoals: FundedGoalOption[];
+  activeTarget: FundedGoalOption | null;
   hasActiveGoals: boolean;
   proofBlockedHint: string | null;
-  selectedGoalId: string | null;
   prefillRequest: { text: string; seq: number } | null;
   proofTriggerSeq?: number;
-  onSelectGoal: (goalId: string) => void;
   onSendText: (text: string) => Promise<void>;
   onTranscribeAudio: (payload: { audioBase64: string; mimeType: string }) => Promise<string>;
   onSubmitProofImage: (goalId: string, payload: { imageBase64: string; mimeType: string }) => Promise<void>;
@@ -31,13 +29,11 @@ export function ChatComposer({
   busy,
   language,
   labels,
-  fundedGoals,
+  activeTarget,
   hasActiveGoals,
   proofBlockedHint,
-  selectedGoalId,
   prefillRequest,
   proofTriggerSeq,
-  onSelectGoal,
   onSendText,
   onTranscribeAudio,
   onSubmitProofImage,
@@ -213,10 +209,7 @@ export function ChatComposer({
       return;
     }
 
-    const targetGoalId =
-      fundedGoals.find((fg) => fg.goal.id === selectedGoalId)?.goal.id ??
-      fundedGoals[0]?.goal.id ??
-      null;
+    const targetGoalId = activeTarget?.goal.id ?? null;
     if (!targetGoalId) {
       setNotice(proofBlockedHint ?? labels.settledHint);
       return;
@@ -228,8 +221,7 @@ export function ChatComposer({
     });
   };
 
-  const canUploadProof = fundedGoals.length > 0;
-  const activeTarget = fundedGoals.find((fg) => fg.goal.id === selectedGoalId) ?? fundedGoals[0];
+  const canUploadProof = activeTarget !== null;
 
   return (
     <footer className="relative border-t border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:px-6">
@@ -248,8 +240,8 @@ export function ChatComposer({
         className="hidden"
       />
 
-      {fundedGoals.length === 1 && activeTarget && (
-        <div className="mb-2 flex items-center justify-between rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-1.5 text-[12px]">
+      {activeTarget && (
+        <div className="mb-2 flex items-center justify-between gap-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-1.5 text-[12px]">
           <span className="truncate text-[var(--ink-secondary)]">
             {labels.proofFor}{' '}
             <strong className="text-[var(--ink-primary)]">{activeTarget.goal.title}</strong>
@@ -257,31 +249,6 @@ export function ChatComposer({
           <span className="tabular-nums shrink-0 font-semibold text-[var(--accent-primary)]">
             {formatInr(activeTarget.envelope.amountInr)}
           </span>
-        </div>
-      )}
-
-      {fundedGoals.length > 1 && (
-        <div className="no-scrollbar mb-2 flex items-center gap-1.5 overflow-x-auto">
-          <span className="shrink-0 text-[12px] font-medium text-[var(--ink-muted)]">
-            {labels.proofFor}
-          </span>
-          {fundedGoals.map(({ goal, envelope }) => {
-            const active = goal.id === activeTarget?.goal.id;
-            return (
-              <button
-                key={goal.id}
-                type="button"
-                onClick={() => onSelectGoal(goal.id)}
-                className={`min-h-[36px] shrink-0 rounded-full border px-3 py-1 text-[12px] font-medium transition-colors ${
-                  active
-                    ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)] text-[var(--accent-primary)]'
-                    : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--ink-secondary)]'
-                }`}
-              >
-                {goal.title} ({formatInr(envelope.amountInr)})
-              </button>
-            );
-          })}
         </div>
       )}
 

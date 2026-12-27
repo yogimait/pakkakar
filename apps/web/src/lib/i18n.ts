@@ -11,7 +11,6 @@ export const EN_UI_LABELS = {
   forfeited: 'Forfeited',
   simulatedVault: 'Simulated vault',
   dayStreak: 'day streak',
-  translating: 'Opening your passbook…',
 
   // Empty state & chat stream
   emptyHeading: "What's one thing you want to finish today?",
@@ -67,7 +66,7 @@ export const EN_UI_LABELS = {
   dailyRetakeUsed: 'Daily retake limit (1 per goal per day) already used.',
   takePhoto: 'Take photo',
   uploadPhoto: 'Upload photo',
-  uploading: 'Uploading…',
+  uploading: 'Checking your proof…',
   errWriteAnswer: 'Write a brief answer or record a voice reply.',
   errVoiceUnsupported: 'Voice recording is unavailable in this browser. Type your reply instead.',
   errMicDenied: 'Microphone permission denied. Type your answer below.',
@@ -96,7 +95,7 @@ export const EN_UI_LABELS = {
   missedDays: 'missed days',
   planUpdated: 'Plan updated',
   trySmallerTarget: 'Try the smaller target',
-  chooseCoachingStyle: 'Choose coaching style',
+  chooseCoachingStyle: 'Change coaching style',
   changeCoachingStyle: 'Change coaching style',
   keepCurrentPlan: 'Keep current plan',
   cancel: 'Cancel',
@@ -111,9 +110,7 @@ export const EN_UI_LABELS = {
   proofPhotoBtn: 'Upload photo',
   pdfStarterBtn: 'PDF starter',
   recordingLabel: 'Recording',
-  transcribing: 'Transcribing…',
-  errMsgFailed: 'Request failed. Please try again.',
-  errVoiceTranscribe: 'Voice transcription failed.',
+  transcribing: 'Transcribing voice…',
   errSelectImage: 'Please select a JPG, PNG, or WebP proof photo.',
   errSelectPdf: 'Please select a PDF document.',
   errFileEmptyPdf: 'Selected PDF is empty.',
@@ -126,25 +123,17 @@ export const EN_UI_LABELS = {
   vaultTitle: 'Vault Ledger & Goals',
   vaultSubtitle: 'Simulated deposit · locked + unlocked + forfeited',
   retry: 'Retry',
-  loadingVault: 'Loading vault…',
+  loadingVault: 'Loading…',
   dayPlanSuffix: 'day simulated plan',
   daysUnlocked: 'days unlocked',
   ofWord: 'of',
   goalsTitle: 'Goals',
-  addGoal: 'Add goal',
-  goalTitleLabel: 'Goal title',
-  goalTitlePlaceholder: 'e.g. Read 10 pages with handwritten notes',
-  categoryLabel: 'Category',
-  proofRuleLabel: 'Proof rule (optional)',
-  proofRulePlaceholder: 'Photo of notes',
   catStudy: 'Study',
   catReading: 'Reading',
   catCleaning: 'Cleaning',
   catFitness: 'Fitness',
   catCustom: 'Custom',
-  saveGoal: 'Save goal',
-  enterGoalError: 'Enter a clear daily goal.',
-  noGoalsYet: 'No goals yet. Set one in chat or tap Add goal above.',
+  noGoalsYet: 'No goals yet. Set one in chat to start your 10-day plan.',
   noStakeToday: 'No stake today',
   todayWord: 'today',
   forfeitedToday: 'Forfeited today',
@@ -170,7 +159,7 @@ export const EN_UI_LABELS = {
   progressTitle: 'Verified notes',
   progressSubtitle: 'Searchable extracts saved from accepted proofs',
   searchNotesPlaceholder: 'Search verified notes…',
-  searchingNotes: 'Searching verified notes…',
+  searchingNotes: 'Loading…',
   noMatchingNotes: 'No matching notes found',
   noNotesYet: 'No verified notes yet',
   notesEmptyCopy: 'Verified notes will appear here after a proof is accepted.',
@@ -179,7 +168,7 @@ export const EN_UI_LABELS = {
 
   // Camera Modal
   liveProofPhoto: 'Live Proof Photo',
-  cameraUnavailable: 'Live camera is unavailable here. Choose a photo file instead.',
+  cameraUnavailable: 'Camera permission denied or no camera found. Upload a photo file instead.',
   cameraDenied: 'Camera permission denied or no camera found. Upload a photo file instead.',
   choosePhotoFile: 'Upload photo',
   chooseFile: 'Upload photo',
@@ -194,15 +183,6 @@ export const EN_UI_LABELS = {
   errRateLimited: 'Too many requests right now. Wait a moment and retry.',
   errAiUnavailable: 'AI helper is busy right now. Please try again.',
   errInternal: 'Request failed. Please try again.',
-  errProofSubmit: 'Request failed. Please try again.',
-  errPdfProcess: 'Request failed. Please try again.',
-  errDownscale: 'Request failed. Please try again.',
-  errFollowup: 'Request failed. Please try again.',
-  errRetake: 'Request failed. Please try again.',
-  errRecalibrate: 'Request failed. Please try again.',
-  errVoiceSpeak: 'Voice playback unavailable.',
-  errProgressLoad: 'Request failed. Please try again.',
-  errVaultRefresh: 'Request failed. Please try again.',
 
   // Bahi mascot, loader, themes, rails & suggestions
   wakingPassbook: 'Opening your passbook…',
@@ -238,6 +218,27 @@ export const EN_UI_LABELS = {
   contextStartChat: 'Set one daily goal',
   contextAllSettled: 'Settled for today',
   suggestionsAria: 'Suggested quick replies',
+
+  // Multi-workspace, practicality gate, live execution & held proofs
+  goalSessions: 'Goal sessions',
+  globalWallet: 'Global wallet',
+  newGoalSession: 'New goal session',
+  totalAllocated: 'Total allocated',
+  lockedAtRisk: 'Locked / at risk',
+  onboardingStatus: 'Setting up',
+  practicalityScore: 'Practicality score',
+  timeLeftToProve: 'Time left to prove',
+  leftSuffix: 'left',
+  todaysChecklist: "Today's checklist",
+  sessionVault: 'Session vault',
+  rewardHeld: 'Reward held',
+  confidenceLabel: 'Confidence',
+  heldStatus: 'Held',
+  verifyingStatus: 'Verifying',
+  pendingStatus: 'Pending',
+  plan10DayStake: '₹200 locked · 10-day plan',
+  counterProposal: 'Suggested adjustment',
+  noChecklistYet: 'Daily checklist items appear once your 3-step plan is accepted.',
 } as const;
 
 export type UiLabelKey = keyof typeof EN_UI_LABELS;
@@ -314,7 +315,7 @@ export function getUniqueLabelCount(): number {
 }
 
 const LABEL_KEYS = Object.keys(EN_UI_LABELS) as UiLabelKey[];
-const CACHE_PREFIX = 'pakkakar_ui_labels_v3_';
+const CACHE_PREFIX = 'pakkakar_ui_labels_v4_';
 const memoryLabelCache = new Map<LanguageCode, UiLabels>([['en-IN', { ...EN_UI_LABELS }]]);
 const inFlightLabelLoads = new Map<LanguageCode, Promise<UiLabels>>();
 

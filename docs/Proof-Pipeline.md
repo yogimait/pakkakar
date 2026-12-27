@@ -6,20 +6,22 @@ Sources: `apps/api/src/proof/proof.service.ts`, `apps/api/src/proof/dhash.ts`, `
 flowchart TD
   A[POST /goals/:goalId/proofs imageBase64] --> B[L1 dHash compute + duplicate check]
   B -->|near match in this session| R1[REJECTED confidence 0, envelope stays locked]
-  B -->|fresh| C[L2 Clef vision: relevance + authenticity on JPEG data URI]
-  B -->|fresh| D[L3 Document AI Parse: OCR text from photo]
-  C & D --> E[L4 Sarvam 105B generates 1 content-grounded follow-up question]
-  E --> P[proof_request card mode=followup]
+  B -->|fresh| C[Stage 1: Clef vision relevance + authenticity on JPEG data URI]
+  B -->|fresh| D[Stage 1: Document AI Parse OCR text from photo]
+  C & D --> S1{Stage 1 triage: Clef relevance >= 0.45 and authenticity >= 0.45?}
+  S1 -->|no| R0[Instant REJECTED: no follow-up, no money moves, checklist stays pending]
+  S1 -->|yes| E[Stage 2: 105B generates one content-grounded follow-up question]
+  E --> P[proof_request card mode=followup; checklist verifying]
   P --> F[POST /proofs/:id/followup text or voice Saaras v4]
-  F --> G[L5 Prism noul: probability proof is genuine]
+  F --> G[Stage 3: Prism noul probability proof is genuine]
   G --> H{score = round(p*100)}
-  H -->|>= 85| V[VERIFIED: unlock envelope + progress card]
-  H -->|60-84 and retry available| C1[CLARIFY + proof_request retake: fresh photo with two fingers]
+  H -->|>= 80| V[VERIFIED: unlock envelope + checklist verified + progress card]
+  H -->|< 80 and retake available| C1[HELD + proof_request retake: fresh photo with two fingers]
   C1 --> RT[POST /proofs/:id/retake fresh image]
-  RT --> G2[Clef liveness + Prism final]
-  G2 -->|>= 85| V
-  G2 -->|< 85| R2[REJECTED final]
-  H -->|< 60| R3[REJECTED, logged]
+  RT --> G2[Clef liveness >= 0.7 + Prism final]
+  G2 -->|>= 80| V
+  G2 -->|< 80| R2[Attempt REJECTED final; envelope stays locked]
+  H -->|< 80 and no retake slot| R3[HELD only; user can send fresh proof while timer runs]
 ```
 
 ## Layers as implemented
@@ -27,25 +29,29 @@ flowchart TD
 | Layer | Spec | Implementation |
 |---|---|---|
 | L1 Duplicate image rejection | Deterministic dHash | `computeDhash` via sharp: grayscale 9x8, horizontal neighbour bits, 16 hex chars. Duplicate when Hamming distance <= **8** to any `imageDhash` / `retakeDhash` already stored in the session. Duplicate returns `verification_result` rejected (confidence 0) with no Sarvam calls. |
-| L2 Visual authenticity | Clef vision | `SarvamService.clefCheck`: `POST /v2/systemone`, `model: "clef"`, `images: [data:image/jpeg;base64,...]` (uploads are normalized to JPEG), two `noul` questions: `relevant` and `authentic`. Stores `{relevance, authenticity}`. |
-| L3 Handwriting/document extraction | Document AI | `documentParse`: async `POST /doc-ai/v1/job/parse` (file, output_format md/json, content_type printed/handwritten, language), poll `/status`, read `/results` text blocks. Used for notebook photos in proofs and PDFs/photos in first-step. |
-| L4 Live content cross-check | 105B question + Saaras answer | `generateFollowup` asks `sarvam-105b-conversations` for one short question grounded in extracted text. Follow-up answer accepts text or voice (`audioBase64` -> `POST /speech-to-text`, `saaras:v4`, mode transcribe). |
-| L5 Calibrated verdict | Prism | `prismVerdict`: `POST /v2/systemone`, `model: "sarvam-prism"`, text/JSON telemetry only (goal, proof rule, OCR text, question, answer, Clef scores, retake flag). `noul` probability -> score 0-100. |
+| L2 Visual authenticity | Clef vision | `SarvamService.clefCheck`: `POST /v2/systemone`, `model: "clef"`, `images: [data:image/jpeg;base64,...]` (uploads are normalized to JPEG), two `noul` questions: `relevant` and `authentic`. Stores `{relevance, authenticity}`. **Stage 1 hard reject** when either score `< 0.45` (instant `verification_result` rejected, no follow-up). |
+| L3 Handwriting/document extraction | Document AI | `documentParse`: async `POST /doc-ai/v1/job/parse`, poll `/status`, read `/results`. Used for notebook photos and first-step PDFs/photos. Runs in parallel with Clef in Stage 1. |
+| L4 Live content cross-check | 105B question + Saaras answer | `generateFollowup(ocrText, task, language, proofRule)`: one short specific question grounded in OCR/task; short/empty OCR asks for one concrete detail; forbids yes/no "marked done" questions. Accepts text or Saaras voice answer. |
+| L5 Calibrated verdict | Prism | `prismVerdict`: `POST /v2/systemone`, `model: "sarvam-prism"`, telemetry goal/proofRule/OCR/question/answer/Clef/retake flags. `noul` probability -> score 0-100. |
 
 ## Deterministic gate
 
-- `verdictFromScore`: `>= 85` verified, `60-84` clarify, `< 60` rejected.
-- Clarify with `retryCount < 1` (and no other retake used on the same envelope) -> proof `CLARIFY`, returns a `verification_result` clarify card plus a `proof_request` retake card ("fresh photo of the same scene holding up two fingers").
-- `POST /proofs/:id/retake`: new image subjected to dHash duplicate check again, Clef in retake/liveness mode, then Prism with both Clef signals. `finalRetakeVerdict`: only `>= 85` verifies; anything else is final rejected.
-- Retake cap: `retryCount < 1` per submission; a duplicate retake is rejected without calling Sarvam.
-- On verified: one transaction settles the envelope via `VaultService.unlockForVerifiedProof`, marks proof `VERIFIED`, creates a `ProgressCard` (extracted text or answer, title `goal — dateIst`), then emits the `verification_result` card with unlocked/rolled-over amounts and per-step evidence.
-- Verified or rejected attempts never delete the envelope; rejected leaves it `LOCKED` (forfeits at settlement if the day ends).
+- `VERIFIED_MIN_SCORE = 80`: `score >= 80` verified (unlocks envelope, marks today's checklist `verified`, creates progress card in one transaction). `< 80` -> proof `HELD`, `verification_result` verdict `held` (reward held, checklist `held`, envelope stays locked) plus a retake card when available.
+- Retake availability: `retryCount < 1` and no other retake/held attempt on the envelope; `POST /proofs/:id/retake` accepts `HELD`/`CLARIFY`, re-checks dHash, Clef liveness (`relevance >= 0.7`, `authenticity >= 0.7`), Prism with both Clef signals; retake verifies only at `>= 80`, otherwise that retake is rejected and the retake slot is consumed. The envelope stays locked, so the user can still send a fresh main proof while the day timer runs.
+- Retake slot claims are transactional (`retakeClaimedByProofId` + `retryCount`) and released if an upstream failure leaves no final verdict.
+- Verified or rejected attempts never delete the envelope; rejected/held leaves it `LOCKED` (forfeits at 3 AM IST settlement if the day ends unsettled).
+- Day cutoff timer exposed as `cutoffAt`/`nextCutoffAt` (next 03:00 IST); frontend shows live countdown.
+
+## Practicality gate (onboarding)
+
+- Turn 3 extracts `discovery { timeframeDays, dailyMinutes }` plus goal/diagnosis.
+- `SarvamService.practicalityCheck`: Prism `noul` feasibility probability -> score 0–100. `< 50` rejected (no goal/envelope/checklist; `practicality` card with counter-proposal; onboarding stays open for revision). `>= 50` accepted: `generatePlan` produces canonical English 10-day plan (2–3 checklist items/day + concrete photo+answer proof rule), saved in `Session.planJson`; goal + today's ₹20 envelope created; today's checklist materialized and translated; `practicality` accepted card returns score/summary/today items.
 
 ## Hardening details
 
 - **Retake liveness gate:** `POST /proofs/:id/retake` claims the single retry slot in one transaction on `DailyEnvelope.retakeClaimedByProofId` + proof `retryCount`, rejects when Clef `relevance < 0.7` or `authenticity < 0.7` (deterministic reject), passes both retake Clef scores into live Prism as `retakeClefRelevance` / `retakeClefAuthenticity` with a liveness-specific question, and releases the slot if an upstream failure leaves no final verdict.
 - **Accepted downscale task:** if the envelope has `downscaleAccepted = true`, Clef, follow-up generation, Prism verification and retake all use the persisted `miniGoal` as the task instead of the original full goal. A new overload message cannot overwrite an accepted offer.
-- **State guards:** follow-up verification claims `PENDING` conditionally; retake verification claims `CLARIFY`; envelope unlock claims `LOCKED`; all happen inside the same transaction as progress card creation. Replayed or concurrent requests get `409 INVALID_STATE`.
+- **State guards:** follow-up verification claims `PENDING` conditionally; retake verification claims `HELD`/`CLARIFY`; envelope unlock claims `LOCKED`; all happen inside the same transaction as progress card creation. Replayed or concurrent requests get `409 INVALID_STATE`.
 - **OCR normalization:** proof images are converted to JPEG buffers for Document AI (never raw WebP), first-step images are normalized too, and audio uploads get audio-appropriate filename extensions. Live Document AI results are read in `reading_order`; empty live output stays empty (proof falls back to a generic follow-up question, first-step returns `400 VALIDATION_FAILED` instead of using mock fixture text).
 - **Document AI time budget:** job creation is not retried (avoids duplicate jobs on ambiguous timeout); status/results polling shares one 75-second deadline.
 - **Translation/TTS:** translation only skips when explicit source equals target; missing upstream `translated_text` is a 503 error; TTS accepts the full 2,500-character limit.
@@ -53,7 +59,7 @@ flowchart TD
 
 ## Mock provider behaviour (no API key)
 
-- L1 is always real (sharp dHash). L2 returns constant `{relevance: 0.86, authenticity: 0.9}`. L3 returns fixed sample handwritten/PDF text. L4 returns a template question; STT returns a fixed transcript. L5 heuristic: `30 + 15 (OCR >= 8 chars) + 25 (answer >= 8 chars, else 5 for >= 3) + 15 (relevance >= 0.7) + 15 (authenticity >= 0.7) + 5 (retake)` capped at 100. Typical: good answer 100 verified; 3-7 char answer 80 clarify; retake 85 verified. This is deterministic test logic, not AI judgement.
+- L1 always real (sharp dHash). L2 returns constant `{relevance: 0.86, authenticity: 0.9}` (mock cannot trigger Stage 1 reject). L3 fixed sample text; short OCR (`< 12` chars) gets a concrete-detail question. L4 template question; STT fixed transcript. L5 heuristic: `30 + 15 (OCR >= 8 chars) + 25 (answer >= 8 chars) + 15 (relevance >= 0.7) + 15 (authenticity >= 0.7) + 5 (retake)`, no-overlap cap 45. Typical: good answer 100 verified; short "idk" 75 held; unrelated 45 held; retake 85+ verified. Mock practicality heuristic: unrealistic keywords/time >180 min/<2 days -> 18 rejected else 84 accepted. Deterministic test logic, not AI judgement.
 
 ## Frontend progress labels
 

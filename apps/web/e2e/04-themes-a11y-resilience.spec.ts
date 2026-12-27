@@ -170,7 +170,11 @@ test('U03+U04+U05+U06+U12+U14+C15+C16+H05+U10 mobile/desktop 200% zoom, 44px tar
 
   // Verify 44px touch targets & zero horizontal overflow at 390x844 with PA text
   const metrics390 = await page.evaluate(() => {
-    const btns = Array.from(document.querySelectorAll('header button, header select, footer button, footer textarea'));
+    const btns = Array.from(
+      document.querySelectorAll(
+        'header button, header select, main button, footer button, footer textarea, [aria-label="ਟੀਚਾ ਸੈਸ਼ਨ"], [aria-label="ਅੱਜ ਦੀ ਚੈੱਕਲਿਸਟ"]'
+      )
+    ).filter((el) => el.getBoundingClientRect().height > 0);
     const undersized = btns
       .filter((el) => el.getBoundingClientRect().height < 43.5)
       .map((el) => el.tagName + ':' + el.getBoundingClientRect().height);

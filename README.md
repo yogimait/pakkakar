@@ -43,15 +43,17 @@ Highlights: compact "Simulated vault" strip led by Unlocked, grouped chat with o
 
 ## What works (implemented)
 
-- **Real LLM chat (no seeded demos):** every onboarding turn is analyzed by Sarvam 105B. Gibberish/off-topic gets a clarifying reply and does **not** advance onboarding, create goals, or fake a diagnosis. Three meaningful turns produce a diagnosis card (`blank_page_freeze | overwhelm | distraction_loop | perfectionism`) + goal. Live errors surface explicitly — no silent mock fallback.
-- **Simulated ₹200 vault:** fixed daily envelopes (₹20/day, 10 days), hash-chained ledger, 3:00 AM IST settlement cron, 2 consecutive-miss recalibration card.
+- **Notes-style isolated goal workspaces (multi-workspace):** each goal gets its own workspace with private chat, 10-day plan, checklist, countdown, ₹200 stake, vault and progress. Left sidebar switches workspaces + `+ New Goal Session` + Global Wallet; owner token in localStorage groups workspaces; fixed stake per workspace (₹200 / 10 days / ₹20/day).
+- **Onboarding + Practicality Gate (no seeded demos):** every onboarding turn is analyzed by Sarvam 105B; gibberish never advances turns. Three meaningful turns extract goal/diagnosis + realistic timeframe/daily minutes. Prism + 105B practicality score: `<50` rejects with counter-proposal and creates no goal/stake/checklist; `>=50` generates a 10-day action plan + daily checklist, locks stake, starts countdown, and shows diagnosis + practicality cards.
+- **3-pane live execution:** center chat + Bhai cards; right pane shows Practicality %, live countdown to **3:00 AM IST**, Today's Checklist (`pending/verifying/held/verified/forfeited`), funded-today + Send proof, Session Vault, Verified notes. Global Wallet sums allocated/unlocked/locked-at-risk/forfeited across workspaces.
+- **Strict 3-stage proof gate:** (1) dHash duplicate + Clef/Document AI triage (irrelevant/fake `<0.45` → instant reject, no follow-up); (2) one content-grounded 105B follow-up (text or Saaras voice); (3) Prism confidence: **≥80 verified** unlocks envelope + marks checklist verified + saves progress; **<80 held** with reason + optional fresh two-finger retake (one slot per envelope) while the timer runs. Zero false unlocks enforced by deterministic code; ineligible retakes return 409.
+- **Simulated ₹200 vault:** fixed daily envelopes (₹20/day, 10 days), hash-chained ledger, 3:00 AM IST settlement cron (forfeits missed days, marks checklist forfeited), 2 consecutive-miss recalibration card.
 - **Smart Downscale:** Prism-backed Genuine Overload vs Avoidance check; accepted mini-goal unlocks ₹10 and rolls ₹10 into a locked Buffer day envelope.
-- **5-layer proof gate:** dHash duplicate rejection, Clef vision, Document AI OCR, 105B content-grounded follow-up (text or Saaras voice), Prism calibrated verdict (≥85 verified, 60–84 one live-photo retake, <60 rejected). Zero false unlocks enforced by deterministic code.
 - **First-Step Agent:** PDF/photo/text -> 3 micro-steps + spoken brief (Bulbul v4 Flash, SHA-1 cached WAV).
 - **Progress Vault:** verified proofs become searchable revision cards.
 - **10 Indian languages + English:** language switcher, Mayura translation endpoint, Saaras STT, Bulbul TTS cache.
-- **Full selected-language UI (no English flash):** every `ChatMessage` stores its `language`; LLM replies, diagnosis, follow-up questions and first-step plans are generated in the session's language/script; deterministic assistant text and card strings are translated server-side via Mayura before saving. Switching language (`POST /sessions/:id/language`) translates history + UI labels under a localizing overlay and swaps atomically; English appears only when `en-IN` is selected.
-- **Mobile-first PWA UI:** Next.js 15 App Router, React 19, Tailwind v4, Passbook Ledger design system, single-surface receipt cards, IST-grouped ledger + searchable notes drawers, mic + camera/file upload, honest pending status row, PWA manifest.
+- **Drift-free selected-language UI (no English flash, no mixed titles):** every `ChatMessage` stores its `language`; canonical source titles are stored for goals/checklist/mini-goals/progress/plan summary. Switching language (`POST /sessions/:id/language`) translates from canonical sources, frontend refetches state/vault/checklist/workspaces before swapping labels/history/data atomically; English view never shows leftover Hindi goal/checklist titles and chat context never mixes multiple goals.
+- **Mobile-first PWA UI:** Next.js 15 App Router, React 19, Tailwind v4, Passbook Ledger design system, 6 themes incl. coffee Library, Bhai mascot, receipt cards, drawers, mic + camera/file upload, honest pending/held states, PWA manifest.
 - **Real-only flows:** demo presets were removed. Every session uses live Sarvam calls; `SARVAM_PROVIDER=mock` is an explicit offline test mode only. `apps/web/public/samples/sample-chapter.pdf` is a real PDF sample for First-Step uploads; 90-second walkthrough in `docs/Demo-Script.md`; deployment guide in `docs/Deployment.md`.
 
 ## Tech stack and layout
@@ -111,7 +113,7 @@ node tools/e2e-live-languages.mjs # 44 live Hindi/English/Punjabi API checks (sp
 npm run e2e --workspace @pakkakar/web  # 10 Playwright browser specs (mock API :4010 + web :3100)
 ```
 
-Current verification (2026-12-27, live Sarvam): API Jest **29/29**, web Vitest **14/14**, typecheck/lint/build pass, Impeccable detector exit 0, smoke 16/16, mock evals 31/31, **live evals 31/31 with 0 false unlocks**, **API edge E2E 36/36**, **DB-clock/settlement E2E 38/38**, **live HI/EN/PA E2E 44/44**, and **browser Playwright E2E 54/54 matrix rows** (mock 10 specs + capped live; screenshots/evidence in `apps/web/e2e/`). All ledger hash-chain/replay/invariant audits clean. Full details, fixes found and remaining manual gaps in `docs/Testing.md` and `docs/E2E-Test-Plan.md`.
+Current verification (branch `feat/multi-workspace`, 2026-12-27): API Jest **31/31**, API typecheck/build pass; web typecheck/lint/build pass, Vitest **18/18**, Impeccable exit 0; mock smoke **16/16**, mock evals **31/31** (0 false unlocks), API edge E2E **40/40**, DB-clock/settlement E2E **38/38** on disposable Postgres, Playwright browser E2E **12 specs / 56 matrix rows pass** against real `:4010` backend; live local Hindi onboarding + HI↔EN workspace/checklist/summary switch verified with real Sarvam (clean Devanagari/Latin scripts). Previous `main` baseline live evals 31/31 preserved in `evals/reports/latest.json`. Full details/fixes in `docs/Testing.md`.
 
 ## Team and docs
 
@@ -119,7 +121,7 @@ Three-agent build (lead `opencode`, Antigravity frontend + Stitch MCP design, Co
 
 ## Status and limits
 
-See `docs/Roadmap.md` and `docs/Testing.md`. Remaining: real-photo live verified unlock (synthetic eval note scored clarify 84% — honest anti-cheat), real Android/iOS hardware camera/mic + installed PWA pass, Render cold-wake observation, demo video/submission forms. Current limits: anonymous sessions (no auth), per-session duplicate detection, one retake per envelope, buffer envelopes have no redemption path yet, local audio disk cache (ephemeral on Render free), live Sarvam calls consume the shared credit pool (no free demo presets anymore), mock test mode is deterministic test logic not AI judgement.
+See `docs/Roadmap.md` and `docs/Testing.md`. Remaining: real-photo live verified unlock on latest branch, live browser E2E for new multi-workspace UI, real Android/iOS hardware camera/mic + installed PWA pass, Render cold-wake observation, demo video/submission forms. Current limits: anonymous capability tokens (no auth), per-session duplicate detection, one retake slot per envelope (fresh main proofs still allowed while locked), buffer envelopes have no redemption path yet, fixed stake per workspace ₹200/10 days/₹20 day, local audio disk cache (ephemeral on Render free), live Sarvam calls consume the shared credit pool, mock test mode is deterministic test logic not AI judgement. Latest multi-workspace work lives on branch `feat/multi-workspace` (not merged/deployed yet).
 
 ## Credits
 

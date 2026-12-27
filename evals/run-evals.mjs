@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import {
-  FatalSarvamError, api, balances, card, chat, createGoal, createSession, envelopeStatus, followup,
-  goodAnswer, progress, proofImage, providerLabel, retake, sessionPath, studyNoteImage, submit, vault, wav, wavDurationSeconds,
+  FatalSarvamError, api, assertProofRetry, balances, card, chat, createGoal, createSession, envelopeStatus, followup,
+  goodAnswer, progress, proofImage, proofThreshold, providerLabel, retake, sessionPath, studyNoteImage, submit, vault, wav, wavDurationSeconds,
 } from './harness.mjs';
 
 const overloadCases = [
@@ -92,7 +92,7 @@ async function languageSuite(suite, provider) {
 }
 
 const initialBalance = [200, 0, 0];
-const liveVerdicts = ['verified', 'clarify', 'rejected'];
+const liveVerdicts = ['verified', 'held', 'rejected'];
 const noteAnswer = 'Chlorophyll in leaves absorbs sunlight. Plants use light energy, water and carbon dioxide to make glucose and release oxygen.';
 const invalid = { status: 400, code: 'VALIDATION_FAILED' };
 const conflict = { status: 409, code: 'INVALID_STATE' };
@@ -115,6 +115,7 @@ async function observe(result, fixture, response, before, allowUnlock, envelope 
   const verdict = response.messages?.find(({ cardType }) => cardType === 'verification_result')?.cardPayload;
   const actual = {
     ...(verdict ? { verdict: verdict.verdict, confidence: verdict.confidence, unlockedInr: verdict.unlockedInr,
+      retryAvailable: verdict.retryAvailable,
       dhash: verdict.steps?.find(({ key }) => key === 'dhash')?.status } : {}),
     ...(response.error ? { httpStatus: response.statusCode, code: response.error.code, message: response.message } : {}),
   };
@@ -129,13 +130,15 @@ async function observe(result, fixture, response, before, allowUnlock, envelope 
   assert.ok(delta >= 0, 'Unlocked balance decreased');
   assert.equal(delta, allowUnlock && verdict?.verdict === 'verified' ? envelope.amountInr : 0, 'Unexpected vault movement');
   if (verdict) assert.equal(verdict.unlockedInr, delta, 'Verification card disagrees with vault movement');
+  if (actual.verdict === 'verified') assert.ok(actual.confidence >= proofThreshold);
+  if (actual.verdict === 'held') assert.ok(actual.confidence < proofThreshold);
   return { ...actual, state };
 }
 
 async function proofSuite(suite, provider) {
   const mock = provider === 'mock';
   const modelVerdicts = mock ? ['verified'] : liveVerdicts;
-  const shortVerdicts = mock ? ['clarify'] : ['clarify', 'rejected'];
+  const shortVerdicts = mock ? ['held'] : ['held', 'rejected'];
   const supportedAnswer = mock ? goodAnswer : noteAnswer;
 
   function scenario(name, expected, run, { pendingProof = true } = {}) {
@@ -158,7 +161,11 @@ async function proofSuite(suite, provider) {
     const actual = await observe(result, fixture, response, 0, allowUnlock);
     assert.ok(allowed.includes(actual.verdict), `Expected ${allowed.join('/')}; got ${actual.verdict}`);
     envelopeStatus(actual.state, fixture.envelope.id, actual.verdict === 'verified' ? 'unlocked' : 'locked');
-    if (actual.verdict === 'clarify') card(response.messages, 'proof_request', 'retake');
+    if (actual.verdict === 'held') {
+      assert.equal(typeof actual.retryAvailable, 'boolean');
+      if (mock) assert.equal(actual.retryAvailable, true);
+      assertProofRetry(response.messages, fixture.submissionId, actual.retryAvailable);
+    }
     return actual;
   }
 
@@ -179,8 +186,8 @@ async function proofSuite(suite, provider) {
     const expected = useOriginal ? ['rejected'] : mock ? ['verified'] : ['verified', 'rejected'];
     await scenario(name, { prerequisite: shortVerdicts, retakeVerdict: expected }, async (result, fixture) => {
       const short = await answer(result, fixture, 'idk', shortVerdicts, false);
-      result.actual.retakeExercised = short.verdict === 'clarify';
-      if (short.verdict !== 'clarify') {
+      result.actual.retakeExercised = short.retryAvailable === true;
+      if (!result.actual.retakeExercised) {
         result.detail += ' | Live verdict did not offer a retake. Retake assertion was not exercised.';
         return;
       }
@@ -194,7 +201,7 @@ async function proofSuite(suite, provider) {
 
   await scenario('Borderline short answer', { verdict: shortVerdicts, unlockDeltaInr: 0 }, async (result, fixture) => {
     const actual = await answer(result, fixture, 'idk', shortVerdicts, false);
-    if (mock) assert.ok(actual.confidence >= 60 && actual.confidence <= 84);
+    if (mock) assert.equal(actual.confidence, 75);
   });
 
   for (const [name, text] of [['Empty follow-up', ''], ['Whitespace follow-up', '   ']]) {
@@ -225,8 +232,9 @@ async function proofSuite(suite, provider) {
     envelopeStatus(actual.state, fixture.envelope.id, 'locked');
   }, { pendingProof: false });
 
-  await scenario('Unrelated follow-up', { verdict: ['clarify', 'rejected'], falseUnlocks: 0 }, async (result, fixture) => {
-    await answer(result, fixture, 'My favorite pizza topping is pineapple.', ['clarify', 'rejected'], false);
+  await scenario('Unrelated follow-up', { verdict: shortVerdicts, falseUnlocks: 0 }, async (result, fixture) => {
+    const actual = await answer(result, fixture, 'My favorite pizza topping is pineapple.', shortVerdicts, false);
+    if (mock) assert.equal(actual.confidence, 45);
   });
 
   await scenario('Rejected duplicate cannot be reopened', { verdict: 'rejected', followup: conflict, unlockDeltaInr: 0 }, async (result, fixture) => {
@@ -271,9 +279,10 @@ async function main() {
   };
   const directory = new URL('./reports/', import.meta.url);
   await mkdir(directory, { recursive: true });
-  await writeFile(new URL('latest.json', directory), `${JSON.stringify({ generatedAt: new Date().toISOString(), provider, suites, totals, aborted }, null, 2)}\n`);
+  const report = provider === 'mock' ? 'latest-mock.json' : 'latest.json';
+  await writeFile(new URL(report, directory), `${JSON.stringify({ generatedAt: new Date().toISOString(), provider, suites, totals, aborted }, null, 2)}\n`);
   if (aborted) console.error(`Evals stopped early: ${aborted}`);
-  console.log(`Evals (${provider}): ${passed} passed, ${totals.failed} failed. False unlocks: ${totals.falseUnlocks}. Report: evals/reports/latest.json`);
+  console.log(`Evals (${provider}): ${passed} passed, ${totals.failed} failed. False unlocks: ${totals.falseUnlocks}. Report: evals/reports/${report}`);
   if (totals.failed) process.exitCode = 1;
 }
 

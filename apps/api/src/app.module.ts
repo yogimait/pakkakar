@@ -9,11 +9,13 @@ import { MediaController } from './controllers/media.controller';
 import { ProofController } from './controllers/proof.controller';
 import { SessionsController } from './controllers/sessions.controller';
 import { VoiceController } from './controllers/voice.controller';
+import { WorkspacesController } from './controllers/workspaces.controller';
 import { FirstStepService } from './firststep/firststep.service';
 import { HealthController } from './health.controller';
 import { ProofService } from './proof/proof.service';
 import { SarvamService } from './sarvam/sarvam.service';
 import { VaultService } from './vault/vault.service';
+import { WorkspaceService } from './workspace/workspace.service';
 
 @Module({
   imports: [
@@ -30,6 +32,7 @@ import { VaultService } from './vault/vault.service';
   controllers: [
     HealthController,
     SessionsController,
+    WorkspacesController,
     ProofController,
     VoiceController,
     MediaController,
@@ -42,6 +45,7 @@ import { VaultService } from './vault/vault.service';
     ChatService,
     FirstStepService,
     ProofService,
+    WorkspaceService,
   ],
 })
 export class AppModule {}

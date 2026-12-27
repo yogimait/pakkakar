@@ -10,10 +10,13 @@ import {
   mockAnalyzeOnboarding,
   mockClassifyExcuse,
   mockClef,
+  mockDiscovery,
   mockDocumentText,
   mockFirstStep,
   mockFollowupQuestion,
+  mockGeneratePlan,
   mockOverloadCheck,
+  mockPracticalityCheck,
   mockPrismVerdict,
   mockToneWav,
   mockTranscribe,
@@ -24,11 +27,15 @@ import {
   DiagnosisResult,
   ExcuseAnalysis,
   FirstStepPlan,
+  GoalCategory,
+  GoalDiscovery,
   GoalExtraction,
+  GoalPlan,
   MessageAnalysis,
   MessageAnalysisInput,
   OnboardingTurnResult,
   OverloadResult,
+  PracticalityResult,
   PrismInput,
   PrismVerdictResult,
   TranscribeResult,
@@ -426,17 +433,25 @@ export class SarvamService {
     };
   }
 
-  async analyzeOnboarding(turns: string[], language: string, turnNumber: number): Promise<OnboardingTurnResult> {
-    if (!this.isLive()) return mockAnalyzeOnboarding(turns, turnNumber);
+  async analyzeOnboarding(
+    turns: string[],
+    language: string,
+    turnNumber: number,
+    previousRejection?: { goalTitle: string; counterProposal: string } | null,
+  ): Promise<OnboardingTurnResult> {
+    if (!this.isLive()) return mockAnalyzeOnboarding(turns, turnNumber, previousRejection);
     const system = `You are PakkaKar, a warm anti-procrastination accountability coach for Indian students and young professionals.
 ${languageRule(language)}
-Return strict JSON only, ONE object, no text outside JSON: {"meaningful":boolean,"reply":string,"suggestions":string[],"goal":{"title":string,"category":"reading|cleaning|fitness|study|custom","proofRule":string}|null,"diagnosis":{"procrastinationType":"blank_page_freeze|overwhelm|distraction_loop|perfectionism","title":string,"summary":string,"dailyBehavior":string,"confidence":number}|null}.
+Return strict JSON only, ONE object, no text outside JSON: {"meaningful":boolean,"reply":string,"suggestions":string[],"goal":{"title":string,"category":"reading|cleaning|fitness|study|custom","proofRule":string}|null,"diagnosis":{"procrastinationType":"blank_page_freeze|overwhelm|distraction_loop|perfectionism","title":string,"summary":string,"dailyBehavior":string,"confidence":number}|null,"discovery":{"timeframeDays":number,"dailyMinutes":number}}.
 Rules:
 - suggestions: 2 short quick-reply options the user might tap next (max 28 chars each, in the required language).
 - If the latest user message is gibberish, random characters, has no understandable words, is off-topic small talk, or contains no useful goal/blocker information: set meaningful=false, write ONE short friendly clarifying question in the required language asking for one daily goal, and set goal=null, diagnosis=null.
-- If meaningful and turnNumber is 1 or 2: meaningful=true; reply with ONE short context-aware question in the required language (acknowledge what they said in their own words, then ask next onboarding question: their goal/deadline or what stops them from starting); diagnosis=null; goal can be extracted when clear.
-- If meaningful and turnNumber is 3 or more: meaningful=true; reply must be a short encouraging confirmation sentence in the required language; goal MUST be a concrete extracted goal from their messages; diagnosis MUST be complete with one of the four procrastinationType values, a short title, summary and dailyBehavior in the required language.`;
-    const userPrompt = `turnNumber: ${turnNumber}\nConversation user messages so far (oldest to newest):\n${turns.map((turn, index) => `${index + 1}. ${turn}`).join('\n').slice(-3000)}`;
+- If meaningful and turnNumber is 1 or 2: meaningful=true; reply with ONE short context-aware question in the required language (acknowledge what they said, then ask next onboarding question: turn 1 ask goal + deadline/timeframe; turn 2 ask daily minutes available and what stops them from starting); diagnosis=null; goal can be extracted when clear; discovery can be filled from what they said.
+- If meaningful and turnNumber is 3 or more: meaningful=true; reply must be a short encouraging confirmation sentence in the required language; goal MUST be a concrete extracted goal from their messages; diagnosis MUST be complete; discovery MUST estimate realistic timeframeDays (days, 1-30) and dailyMinutes (minutes per day, 5-180) from what the user said, defaulting to 10 days and 30 minutes if not stated.`;
+    const rejectionNote = previousRejection
+      ? `\nPrevious goal was rejected as unrealistic: "${previousRejection.goalTitle}". Suggested counter-proposal: "${previousRejection.counterProposal}". If the user accepts or revises the goal, extract the revised realistic goal.`
+      : '';
+    const userPrompt = `turnNumber: ${turnNumber}${rejectionNote}\nConversation user messages so far (oldest to newest):\n${turns.map((turn, index) => `${index + 1}. ${turn}`).join('\n').slice(-3000)}`;
     let parsed: Partial<OnboardingTurnResult>;
     try {
       parsed = await this.chatJson<Partial<OnboardingTurnResult>>(system, userPrompt, 900);
@@ -475,7 +490,100 @@ Rules:
     if (turnNumber >= 3 && (!goal || !diagnosis)) {
       throw new AppException('SARVAM_UNAVAILABLE', 'The AI could not complete the diagnosis. Please send your last message again.');
     }
-    return { meaningful: true, reply, suggestions, goal, diagnosis };
+    const fallbackDiscovery = mockDiscovery(turns);
+    const rawDiscovery = parsed.discovery as Partial<GoalDiscovery> | undefined;
+    const discovery: GoalDiscovery = {
+      timeframeDays: Math.max(1, Math.min(30, Math.round(Number(rawDiscovery?.timeframeDays) || fallbackDiscovery.timeframeDays))),
+      dailyMinutes: Math.max(5, Math.min(180, Math.round(Number(rawDiscovery?.dailyMinutes) || fallbackDiscovery.dailyMinutes))),
+    };
+    return { meaningful: true, reply, suggestions, goal, diagnosis, discovery };
+  }
+
+  /** Prism practicality gate: probability that the goal is realistic for the stated timeframe and daily time. */
+  async practicalityCheck(
+    goalTitle: string,
+    discovery: GoalDiscovery,
+    contextText: string,
+  ): Promise<PracticalityResult> {
+    if (!this.isLive()) return mockPracticalityCheck(goalTitle, discovery, contextText);
+    const answers = await this.liveJson<{ answers?: Record<string, { noul?: number }> }>('/v2/systemone', {
+      json: {
+        model: PRISM_MODEL,
+        state: {
+          goalTitle,
+          timeframeDays: discovery.timeframeDays,
+          dailyMinutes: discovery.dailyMinutes,
+          context: contextText.slice(0, 1200),
+          planLengthDays: 10,
+        },
+        questions: {
+          feasible: {
+            type: 'noul',
+            instructions: 'Is this goal realistically achievable by a normal busy Indian student or young professional with the stated timeframe and daily minutes?',
+            criteria: {
+              true: 'Concrete, safe, doable daily action within the timeframe and daily time (for example reading pages, study revision, beginner workouts, cleaning a room, small coding task).',
+              false: 'Unrealistic, unsafe, vague or extreme transformation (for example bodybuilder physique in 1 month, 10+ hours daily, overnight mastery, marathon tomorrow).',
+            },
+          },
+        },
+      },
+    });
+    const probability = clamp01(answers.answers?.feasible?.noul ?? 0);
+    const score = Math.round(probability * 100);
+    const accepted = score >= 50;
+    return {
+      score,
+      verdict: accepted ? 'accepted' : 'rejected',
+      reason: accepted
+        ? `Feasible for ${discovery.timeframeDays} days at ${discovery.dailyMinutes} focused minutes per day.`
+        : `Too ambitious for ${discovery.timeframeDays} days at ${discovery.dailyMinutes} minutes per day.`,
+      counterProposal: accepted
+        ? null
+        : `Try a 10-day plan with one small daily action: 20 focused minutes on "${goalTitle.slice(0, 50)}" and one proof photo per day.`,
+    };
+  }
+
+  /** Generates a canonical English 10-day plan; UI/checklist translation happens on materialization. */
+  async generatePlan(
+    goalTitle: string,
+    category: GoalCategory,
+    proofRule: string,
+  ): Promise<GoalPlan> {
+    const fallback = mockGeneratePlan(goalTitle, category, proofRule);
+    if (!this.isLive()) return fallback;
+    try {
+      const parsed = await this.chatJson<Partial<GoalPlan>>(
+        `You create concise, realistic 10-day anti-procrastination action plans.
+Write every string in simple English only (it will be translated later).
+Return strict JSON only: {"summary":string,"proofRule":string,"days":[{"day":number,"focus":string,"items":[{"title":string,"proofRequirement":string}]}]} exactly 10 days (day 1 to 10), each with 2-3 concrete short checklist items. proofRule must be one concrete proof instruction (fresh photo + one grounded question; never "send a Done text").`,
+        `Goal: ${goalTitle}\nCategory: ${category}\nExisting proof rule: ${proofRule || 'fresh photo of finished work'}`,
+        1600,
+      );
+      const days = Array.isArray(parsed.days)
+        ? parsed.days
+            .filter((day) => day && typeof day.day === 'number' && Array.isArray(day.items))
+            .slice(0, 10)
+            .map((day, index) => ({
+              day: index + 1,
+              focus: String(day.focus ?? `Day ${index + 1}`).trim().slice(0, 140),
+              items: day.items
+                .filter((item) => item && typeof item.title === 'string' && item.title.trim())
+                .slice(0, 3)
+                .map((item) => ({
+                  title: item.title.trim().slice(0, 140),
+                  proofRequirement: String(item.proofRequirement ?? '').trim().slice(0, 200) || item.title.trim().slice(0, 140),
+                })),
+            }))
+            .filter((day) => day.items.length > 0)
+        : [];
+      const summary = typeof parsed.summary === 'string' ? parsed.summary.trim() : '';
+      const rule = typeof parsed.proofRule === 'string' && parsed.proofRule.trim() ? parsed.proofRule.trim() : fallback.proofRule;
+      if (!summary || days.length < 10) return fallback;
+      return { summary: summary.slice(0, 300), proofRule: rule.slice(0, 300), days };
+    } catch (error) {
+      this.logger.warn(`generatePlan failed; using deterministic English plan: ${String(error)}`);
+      return fallback;
+    }
   }
 
   async analyzeMessage(input: MessageAnalysisInput): Promise<MessageAnalysis> {
@@ -488,9 +596,10 @@ Rules:
 - Gibberish, random characters, meaningless text or unrelated chatter: intent="gibberish" or "off_topic", meaningful=false, reply is ONE short friendly clarifying question in the required language asking about their goal. overload=null, reason=null, miniGoal=null, newGoal=null.
 - User gives an excuse/reason for not doing the goal today in ANY language (Hindi, Punjabi, Hinglish, English, etc.): intent="excuse", meaningful=true. Set overload="genuine" for real constraints (exam/paper tomorrow, illness/fever, travel, family emergency, real pressure); set overload="avoidance" for laziness, boredom, "baad me", reels/phone, "man nahi hai". reply is ONE short empathetic line in the required language, reason explains briefly in the required language, miniGoal is a smaller version of the current goal (e.g. 10 pages -> 2 pages) in the required language. Handle exam/paper mentions in Punjabi/Hindi/Hinglish as genuine overload even if phrased simply.
 - User feels stuck, bored, overwhelmed about starting, or asks how to start: intent="stuck", meaningful=true, reply is ONE encouraging line in the required language pointing to the first micro-step. reason/miniGoal/newGoal=null.
-- User asks to change or add a goal: intent="goal_change", meaningful=true, newGoal is the extracted goal in the required language, reply confirms it in the required language.
-- Normal message / asks about proof / sends proof note text / asks about their goals or progress: intent="general" or "proof_help", meaningful=true, reply is 1-2 short sentences in the required language with the next concrete action or a clear answer from the session context. If the user asks about "my goals", "my progress", "what should I do today" or similar, ALWAYS answer directly using the provided active goal, diagnosis, streak and balances — never ask "which goal?" when an active goal is provided.`;
-    const context = `User's active goal (authoritative, use it directly): ${input.goalTitle ?? 'none yet'}\nProcrastination pattern: ${input.diagnosisType ?? 'unknown'}\nStreak: ${input.streak ?? 0} day(s); vault unlocked ₹${input.unlockedInr ?? 0}; vault locked ₹${input.lockedInr ?? 0} (daily envelope reward up to ₹20)\nRecent conversation:\n${input.history.slice(-6).map((item) => `${item.role}: ${item.text}`).join('\n').slice(-2500)}\nNewest user message: ${input.userText}`;
+- User asks to change or revise their goal: intent="goal_change", meaningful=true, newGoal is the revised goal in the required language, reply confirms the update in the required language. Do not create extra goals in this workspace; each workspace tracks one goal.
+- User asks what proof is needed / how to send proof: intent="proof_help", meaningful=true. Answer ONLY from the provided Proof requirement context. Never invent "send a text note", "say Done", or a different proof format when the proof requirement asks for a photo + answer. Recommend a fresh photo of the finished work and one short grounded answer.
+- Normal message / asks about their goals or progress: intent="general" or "proof_help", meaningful=true, reply is 1-2 short sentences in the required language with the next concrete action or a clear answer from the session context. If the user asks about "my goals", "my progress", "what should I do today" or similar, ALWAYS answer directly using the provided active goal, diagnosis, streak and balances — never ask "which goal?" when an active goal is provided.`;
+    const context = `User's active goal (authoritative, use it directly): ${input.goalTitle ?? 'none yet'}\nProof requirement (authoritative, use verbatim meaning): ${input.proofRule ?? 'fresh photo of finished work plus one grounded answer'}\nAccepted mini-goal today: ${input.miniGoal ?? 'none'}\nToday's checklist: ${(input.checklist ?? []).join(' | ') || 'none'}\nPracticality score: ${input.practicalityScore ?? 'unknown'}\nProcrastination pattern: ${input.diagnosisType ?? 'unknown'}\nStreak: ${input.streak ?? 0} day(s); vault unlocked ₹${input.unlockedInr ?? 0}; vault locked ₹${input.lockedInr ?? 0} (daily envelope reward up to ₹20)\nRecent conversation:\n${input.history.slice(-6).map((item) => `${item.role}: ${item.text}`).join('\n').slice(-2500)}\nNewest user message: ${input.userText}`;
     let parsed: Partial<MessageAnalysis>;
     try {
       parsed = await this.chatJson<Partial<MessageAnalysis>>(system, context, 850);
@@ -642,11 +751,20 @@ Return strict JSON only: {"summary":string,"briefScript":string (90-140 words, c
     return { summary, briefScript, steps };
   }
 
-  async generateFollowup(ocrText: string, goalTitle: string, language: string): Promise<string> {
-    if (!this.isLive()) return mockFollowupQuestion(ocrText);
-    const system = `You are a verification agent. ${languageRule(language)}
-Write ONE short follow-up question (max 20 words) that checks the user truly understood the extracted proof content. Ground it in the exact content. Return only the question text, no quotes, no extra explanation.`;
-    const answer = await this.liveChatText(system, `Goal: ${goalTitle}\nExtracted content:\n${ocrText.slice(0, 1500)}`, 160);
+  async generateFollowup(ocrText: string, goalTitle: string, language: string, proofRule = ''): Promise<string> {
+    if (!this.isLive()) {
+      if (ocrText.trim().length < 12) {
+        return 'Which exact part did you finish, and what is one detail from it?';
+      }
+      return mockFollowupQuestion(ocrText);
+    }
+    const system = `You are a strict verification agent. ${languageRule(language)}
+Write ONE specific follow-up question (max 24 words) that checks the user really did today's task and understood the proof. Ground it in the extracted content when present. If extracted content is empty or too short, ask for one concrete detail about what they completed today. Never ask a yes/no question like "is it marked done". Return only the question text, no quotes, no extra explanation.`;
+    const answer = await this.liveChatText(
+      system,
+      `Goal: ${goalTitle}\nProof requirement: ${proofRule}\nExtracted content:\n${ocrText.slice(0, 1500)}`,
+      160,
+    );
     if (!answer) {
       throw new AppException('SARVAM_UNAVAILABLE', 'The AI returned an unreadable response. Please try again.');
     }

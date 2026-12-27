@@ -1,6 +1,7 @@
 import type {
   ApiEnvelope,
   ChatReplyResponse,
+  ChecklistResponse,
   CreateGoalResponse,
   GoalCategory,
   HealthResponse,
@@ -12,6 +13,7 @@ import type {
   SessionDto,
   SessionStateResponse,
   VaultDto,
+  WorkspacesResponse,
 } from './types';
 
 export const API_BASE_URL = (
@@ -102,11 +104,34 @@ export const api = {
   createSession(body?: {
     name?: string;
     preferredLanguage?: LanguageCode;
+    ownerId?: string;
   }): Promise<SessionDto> {
     return request<SessionDto>('/api/v1/sessions', {
       method: 'POST',
       body: JSON.stringify(body ?? {}),
     });
+  },
+
+  listWorkspaces(ownerId: string): Promise<WorkspacesResponse> {
+    return request<WorkspacesResponse>(
+      `/api/v1/workspaces?ownerId=${encodeURIComponent(ownerId)}`
+    );
+  },
+
+  claimWorkspace(body: {
+    sessionId: string;
+    ownerId: string;
+  }): Promise<WorkspacesResponse> {
+    return request<WorkspacesResponse>('/api/v1/workspaces/claim', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
+  },
+
+  getChecklist(sessionId: string): Promise<ChecklistResponse> {
+    return request<ChecklistResponse>(
+      `/api/v1/sessions/${encodeURIComponent(sessionId)}/checklist`
+    );
   },
 
   getSession(sessionId: string): Promise<SessionDto> {

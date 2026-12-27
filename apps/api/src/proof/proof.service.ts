@@ -10,12 +10,14 @@ import { VaultService } from '../vault/vault.service';
 import {
   finalRetakeVerdict,
   isDuplicateDhash,
-  verdictFromScore,
 } from '../vault/ledger.logic';
 import { ChatService } from '../chat/chat.service';
+import { WorkspaceService } from '../workspace/workspace.service';
 import { computeDhash, decodeBase64Payload, toJpeg } from './dhash';
 
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
+const STAGE1_MIN_RELEVANCE = 0.45;
+const STAGE1_MIN_AUTHENTICITY = 0.45;
 
 type ProofWithRelations = ProofSubmission & {
   goal: Goal;
@@ -53,6 +55,7 @@ export class ProofService {
     private readonly vault: VaultService,
     private readonly sarvam: SarvamService,
     private readonly chat: ChatService,
+    private readonly workspaces: WorkspaceService,
   ) {}
 
   private decodeImage(imageBase64: string): Buffer {
@@ -174,7 +177,49 @@ export class ProofService {
       this.sarvam.documentParse(jpegBuffer, 'image/jpeg', language),
     ]);
     const extractedText = (parsed.text ?? '').trim();
-    const question = await this.sarvam.generateFollowup(extractedText, effectiveTask, language);
+    const stage1Passed = clef.relevance >= STAGE1_MIN_RELEVANCE && clef.authenticity >= STAGE1_MIN_AUTHENTICITY;
+    if (!stage1Passed) {
+      const lowScore = Math.round(Math.min(clef.relevance, clef.authenticity) * 100);
+      const reason = 'Stage 1 rejected: this photo does not clearly match today\'s task or does not look like a fresh camera photo.';
+      const proof = await this.prisma.proofSubmission.create({
+        data: {
+          sessionId: session.id,
+          goalId,
+          envelopeId: envelope.id,
+          imageDhash: dhash,
+          extractedText,
+          clefScoresJson: { relevance: clef.relevance, authenticity: clef.authenticity },
+          finalStatus: 'REJECTED',
+          confidence: lowScore,
+          failureReason: reason,
+        },
+      });
+      const message = await this.chat.addAssistantMessage(session.id, {
+        text: `Not verified: ${reason}`,
+        cardType: 'verification_result',
+        cardPayload: {
+          submissionId: proof.id,
+          goalId,
+          envelopeId: envelope.id,
+          verdict: 'rejected',
+          confidence: lowScore,
+          title: 'Stage 1 rejected: wrong or fake photo',
+          reason,
+          unlockedInr: 0,
+          rolledOverInr: 0,
+          retryAvailable: false,
+          steps: [
+            { key: 'dhash', label: 'Image uniqueness', status: 'passed', detail: 'Fresh photo, not a duplicate.' },
+            { key: 'clef', label: 'Stage 1 visual triage', status: 'failed', detail: clefDetail(clef) },
+            { key: 'document_ai', label: 'Content extraction', status: extractedText ? 'info' : 'skipped', detail: extractedText ? `Read ${extractedText.length} characters.` : 'No readable text.' },
+            { key: 'followup', label: 'Live cross-check', status: 'skipped', detail: 'Stopped at Stage 1 triage.' },
+            { key: 'prism', label: 'Prism verdict', status: 'skipped', detail: 'Stopped at Stage 1 triage.' },
+          ],
+        },
+      });
+      return { messages: [message], session: await this.vault.getSession(session.id) };
+    }
+    const question = await this.sarvam.generateFollowup(extractedText, effectiveTask, language, proofRule);
 
     const proof = await this.prisma.proofSubmission.create({
       data: {
@@ -188,10 +233,15 @@ export class ProofService {
         finalStatus: 'PENDING',
       },
     });
+    try {
+      await this.workspaces.markTodayChecklist(session.id, 'VERIFYING');
+    } catch {
+      // Checklist state is best-effort; proof remains authoritative.
+    }
     const message = await this.chat.addAssistantMessage(
       session.id,
       {
-        text: `Proof received for "${goalTitle}". One quick check before I unlock today's reward.`,
+        text: `Stage 1 passed for "${goalTitle}". One quick question before I unlock today's reward.`,
         cardType: 'proof_request',
         cardPayload: {
           submissionId: proof.id,
@@ -215,7 +265,7 @@ export class ProofService {
     answer: string,
     isRetake: boolean,
     retakeClef: ClefResult | undefined,
-    expectedStatus: 'PENDING' | 'CLARIFY',
+    expectedStatus: 'PENDING' | 'CLARIFY' | 'HELD',
   ) {
     const alreadyHasCard = await this.prisma.progressCard.findUnique({ where: { proofId: proof.id } });
     const { session, unlockedInr, rolledOverInr } = await this.prisma.$transaction(async (tx) => {
@@ -234,12 +284,15 @@ export class ProofService {
       const result = await this.vault.unlockForVerifiedProof(tx, proof.sessionId, proof.envelopeId);
       if (!alreadyHasCard) {
         const cardText = (proof.extractedText ?? '').trim() || answer.trim() || 'Verified proof';
+        const cardTitle = `${this.taskFor(proof)} — ${istDateKey()}`;
         await tx.progressCard.create({
           data: {
             sessionId: proof.sessionId,
             goalId: proof.goalId,
             proofId: proof.id,
-            title: `${this.taskFor(proof)} — ${istDateKey()}`,
+            title: cardTitle,
+            sourceTitle: cardTitle,
+            sourceLanguage: proof.session.preferredLanguage,
             extractedText: cardText.slice(0, 4000),
             language: proof.session.preferredLanguage,
           },
@@ -247,6 +300,11 @@ export class ProofService {
       }
       return result;
     });
+    try {
+      await this.workspaces.markTodayChecklist(proof.sessionId, 'VERIFIED');
+    } catch {
+      // Checklist update is best-effort; ledger settlement is authoritative.
+    }
 
     const originalClef = readClef(proof.clefScoresJson);
     const activeClef = retakeClef ?? originalClef;
@@ -376,7 +434,6 @@ export class ProofService {
       retakeCount: proof.retryCount,
     });
     const score = verdictResult.score;
-    const verdict = verdictFromScore(score);
     const claimed = await this.prisma.proofSubmission.updateMany({
       where: { id: proof.id, finalStatus: 'PENDING' },
       data: {
@@ -389,107 +446,86 @@ export class ProofService {
       throw new AppException('INVALID_STATE', 'This proof is already being processed.');
     }
 
-    if (verdict === 'verified') {
+    if (score >= 80) {
       const result = await this.finalizeVerified(proof, score, verdictResult.reasoning, answer, false, undefined, 'PENDING');
       return { messages: [result.message], session: result.session };
     }
 
-    if (verdict === 'clarify') {
-      const otherRetry = await this.prisma.proofSubmission.count({
-        where: {
-          envelopeId: proof.envelopeId,
-          id: { not: proof.id },
-          OR: [{ finalStatus: 'CLARIFY' }, { retryCount: { gte: 1 } }],
-        },
-      });
-      const retryAvailable = proof.retryCount < 1 && otherRetry === 0;
-      if (retryAvailable) {
-        const clarified = await this.prisma.proofSubmission.updateMany({
-          where: { id: proof.id, finalStatus: 'PENDING' },
-          data: { finalStatus: 'CLARIFY' },
-        });
-        if (clarified.count !== 1) {
-          throw new AppException('INVALID_STATE', 'This proof was already processed.');
-        }
-        const resultMessage = await this.chat.addAssistantMessage(proof.sessionId, {
-          text: 'Almost there. Prism needs one more live check before unlocking.',
-          cardType: 'verification_result',
-          cardPayload: {
-            submissionId: proof.id,
-            goalId: proof.goalId,
-            envelopeId: proof.envelopeId,
-            verdict: 'clarify',
-            confidence: score,
-            title: 'One live check needed',
-            reason: verdictResult.reasoning || 'Borderline confidence. One fresh live photo can settle it.',
-            unlockedInr: 0,
-            rolledOverInr: 0,
-            retryAvailable: true,
-            steps: [
-              { key: 'dhash', label: 'Image uniqueness', status: 'passed', detail: 'Fresh photo, not a duplicate.' },
-              { key: 'clef', label: 'Visual authenticity', status: 'passed', detail: clefDetail(clef) },
-              { key: 'document_ai', label: 'Content extraction', status: 'info', detail: 'Extracted content was used for the follow-up.' },
-              { key: 'followup', label: 'Live cross-check', status: 'info', detail: 'Answer was partially convincing.' },
-              { key: 'prism', label: 'Prism verdict', status: 'info', detail: `Borderline confidence ${score}% (60-84).` },
-            ],
-          },
-        });
-        const requestMessage = await this.chat.addAssistantMessage(proof.sessionId, {
-          text: 'One fresh live photo will settle it: same scene, holding up two fingers.',
-          cardType: 'proof_request',
-          cardPayload: {
-            submissionId: proof.id,
-            goalId: proof.goalId,
-            envelopeId: proof.envelopeId,
-            mode: 'retake',
-            question: 'Take a fresh photo of the same scene while holding up two fingers.',
-            instruction: 'Live camera photo only. Old or reused images are rejected.',
-            retryAllowed: false,
-          },
-        });
-        return {
-          messages: [resultMessage, requestMessage],
-          session: await this.vault.getSession(proof.sessionId),
-        };
-      }
-      const rejected = await this.prisma.proofSubmission.updateMany({
-        where: { id: proof.id, finalStatus: 'PENDING' },
-        data: { finalStatus: 'REJECTED', failureReason: 'Borderline confidence with no retries left.' },
-      });
-      if (rejected.count !== 1) {
-        throw new AppException('INVALID_STATE', 'This proof was already processed.');
-      }
-      const message = await this.rejectedMessage(
-        proof,
-        score,
-        'Borderline confidence and no retries left today.',
-        'Rejected: retry limit reached',
-        { clef },
-      );
-      return { messages: [message], session: await this.vault.getSession(proof.sessionId) };
-    }
-
-    const rejected = await this.prisma.proofSubmission.updateMany({
-      where: { id: proof.id, finalStatus: 'PENDING' },
-      data: { finalStatus: 'REJECTED', failureReason: verdictResult.reasoning },
+    // Below 80: hold reward (no money moves). Offer one fresh live retake while the day cutoff remains.
+    const otherRetry = await this.prisma.proofSubmission.count({
+      where: {
+        envelopeId: proof.envelopeId,
+        id: { not: proof.id },
+        OR: [{ finalStatus: { in: ['CLARIFY', 'HELD'] } }, { retryCount: { gte: 1 } }],
+      },
     });
-    if (rejected.count !== 1) {
+    const retryAvailable = proof.retryCount < 1 && otherRetry === 0;
+    const heldProof = await this.prisma.proofSubmission.updateMany({
+      where: { id: proof.id, finalStatus: 'PENDING' },
+      data: {
+        finalStatus: 'HELD',
+        confidence: score,
+        prismVerdictJson: { score, reasoning: verdictResult.reasoning },
+        failureReason: verdictResult.reasoning,
+      },
+    });
+    if (heldProof.count !== 1) {
       throw new AppException('INVALID_STATE', 'This proof was already processed.');
     }
-    const message = await this.rejectedMessage(
-      proof,
-      score,
-      'The follow-up answer did not convincingly match the proof content.',
-      'Proof rejected',
-      { clef },
-    );
-    return { messages: [message], session: await this.vault.getSession(proof.sessionId) };
+    try {
+      await this.workspaces.markTodayChecklist(proof.sessionId, 'HELD');
+    } catch {
+      // Checklist update is best-effort.
+    }
+    const resultMessage = await this.chat.addAssistantMessage(proof.sessionId, {
+      text: `Reward held. Confidence ${score}% is below the 80% unlock gate.`,
+      cardType: 'verification_result',
+      cardPayload: {
+        submissionId: proof.id,
+        goalId: proof.goalId,
+        envelopeId: proof.envelopeId,
+        verdict: 'held',
+        confidence: score,
+        title: 'Reward held',
+        reason: verdictResult.reasoning || 'Prism confidence is below 80%. Send a fresh proof before the timer ends.',
+        unlockedInr: 0,
+        rolledOverInr: 0,
+        retryAvailable,
+        steps: [
+          { key: 'dhash', label: 'Image uniqueness', status: 'passed', detail: 'Fresh photo, not a duplicate.' },
+          { key: 'clef', label: 'Stage 1 visual triage', status: 'passed', detail: clefDetail(clef) },
+          { key: 'document_ai', label: 'Content extraction', status: 'info', detail: 'Extracted content was used for the follow-up.' },
+          { key: 'followup', label: 'Live cross-check', status: 'failed', detail: 'Answer did not clear the gate.' },
+          { key: 'prism', label: 'Prism verdict', status: 'failed', detail: `Calibrated confidence ${score}% (below 80%).` },
+        ],
+      },
+    });
+    if (!retryAvailable) {
+      return { messages: [resultMessage], session: await this.vault.getSession(proof.sessionId) };
+    }
+    const requestMessage = await this.chat.addAssistantMessage(proof.sessionId, {
+      text: 'One fresh live photo can still settle it: same scene, holding up two fingers.',
+      cardType: 'proof_request',
+      cardPayload: {
+        submissionId: proof.id,
+        goalId: proof.goalId,
+        envelopeId: proof.envelopeId,
+        mode: 'retake',
+        question: 'Take a fresh photo of the same scene while holding up two fingers.',
+        instruction: 'Live camera photo only. Old or reused images are rejected.',
+        retryAllowed: true,
+      },
+    });
+    return {
+      messages: [resultMessage, requestMessage],
+      session: await this.vault.getSession(proof.sessionId),
+    };
   }
 
   async submitRetake(proofId: string, dto: { imageBase64: string; mimeType?: string }) {
     this.assertSupportedImageMime(dto.mimeType);
     const proof = await this.requireProof(proofId);
-    if (proof.finalStatus !== 'CLARIFY') {
+    if (proof.finalStatus !== 'CLARIFY' && proof.finalStatus !== 'HELD') {
       throw new AppException('INVALID_STATE', 'This proof is not waiting for a retake.');
     }
     if (proof.retryCount >= 1) {
@@ -499,10 +535,18 @@ export class ProofService {
       throw new AppException('INVALID_STATE', 'Today\'s envelope is already settled.');
     }
     const otherRetake = await this.prisma.proofSubmission.count({
-      where: { envelopeId: proof.envelopeId, id: { not: proof.id }, retryCount: { gte: 1 } },
+      where: {
+        envelopeId: proof.envelopeId,
+        id: { not: proof.id },
+        OR: [
+          { retryCount: { gte: 1 } },
+          // Only the earliest held proof keeps the single envelope retake offer.
+          { finalStatus: { in: ['CLARIFY', 'HELD'] }, createdAt: { lt: proof.createdAt } },
+        ],
+      },
     });
     if (otherRetake > 0) {
-      throw new AppException('INVALID_STATE', 'A retake was already used for today\'s envelope.');
+      throw new AppException('INVALID_STATE', 'A retake was already offered or used for today\'s envelope.');
     }
     const buffer = this.decodeImage(dto.imageBase64);
     let dhash: string;
@@ -524,7 +568,7 @@ export class ProofService {
         throw new AppException('INVALID_STATE', 'A retake was already used for today\'s envelope.');
       }
       const claim = await tx.proofSubmission.updateMany({
-        where: { id: proof.id, finalStatus: 'CLARIFY', retryCount: 0 },
+        where: { id: proof.id, finalStatus: { in: ['CLARIFY', 'HELD'] }, retryCount: 0 },
         data: { retryCount: 1 },
       });
       if (claim.count !== 1) {
@@ -536,7 +580,7 @@ export class ProofService {
       const hashes = await this.knownHashes(proof.sessionId);
       if (isDuplicateDhash(dhash, hashes)) {
         const duplicate = await this.prisma.proofSubmission.updateMany({
-          where: { id: proof.id, finalStatus: 'CLARIFY', retryCount: 1 },
+          where: { id: proof.id, finalStatus: { in: ['CLARIFY', 'HELD'] }, retryCount: 1 },
           data: {
             retakeDhash: dhash,
             finalStatus: 'REJECTED',
@@ -567,7 +611,7 @@ export class ProofService {
       if (clef.relevance < 0.7 || clef.authenticity < 0.7) {
         const lowScore = Math.round(Math.min(clef.relevance, clef.authenticity) * 100);
         const rejected = await this.prisma.proofSubmission.updateMany({
-          where: { id: proof.id, finalStatus: 'CLARIFY', retryCount: 1 },
+          where: { id: proof.id, finalStatus: { in: ['CLARIFY', 'HELD'] }, retryCount: 1 },
           data: {
             retakeDhash: dhash,
             finalStatus: 'REJECTED',
@@ -604,7 +648,7 @@ export class ProofService {
       });
       const score = verdictResult.score;
       await this.prisma.proofSubmission.updateMany({
-        where: { id: proof.id, finalStatus: 'CLARIFY', retryCount: 1 },
+        where: { id: proof.id, finalStatus: { in: ['CLARIFY', 'HELD'] }, retryCount: 1 },
         data: {
           retakeDhash: dhash,
           confidence: score,
@@ -619,13 +663,13 @@ export class ProofService {
           proof.followupAnswer ?? '',
           true,
           clef,
-          'CLARIFY',
+          proof.finalStatus as 'CLARIFY' | 'HELD',
         );
         settled = true;
         return { messages: [result.message], session: result.session };
       }
       const rejected = await this.prisma.proofSubmission.updateMany({
-        where: { id: proof.id, finalStatus: 'CLARIFY', retryCount: 1 },
+        where: { id: proof.id, finalStatus: { in: ['CLARIFY', 'HELD'] }, retryCount: 1 },
         data: { finalStatus: 'REJECTED', failureReason: verdictResult.reasoning },
       });
       if (rejected.count !== 1) {
@@ -635,7 +679,7 @@ export class ProofService {
       const message = await this.rejectedMessage(
         proof,
         score,
-        'The live retake did not clear Prism\'s confidence gate (85%).',
+        'The live retake did not clear Prism\'s confidence gate (80%).',
         'Retake rejected',
         { clef },
       );
@@ -646,7 +690,7 @@ export class ProofService {
         await this.prisma
           .$transaction(async (tx) => {
             await tx.proofSubmission.updateMany({
-              where: { id: proof.id, finalStatus: 'CLARIFY', retryCount: 1 },
+              where: { id: proof.id, finalStatus: { in: ['CLARIFY', 'HELD'] }, retryCount: 1 },
               data: { retryCount: 0 },
             });
             await tx.dailyEnvelope.updateMany({

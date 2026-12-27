@@ -6,10 +6,11 @@ Sources: `apps/api/src/vault/ledger.logic.ts` (pure), `apps/api/src/vault/vault.
 
 `vaultLockedInr + vaultUnlockedInr + vaultForfeitedInr == depositInr` at every ledger append. `appendLedger` computes the next balances with `applyVaultMovement`, runs `assertVaultInvariant`, writes the hash-chained entry, updates the session balances, and advances `ledgerHeadHash` inside one Prisma transaction. Any ledger mutation that would make a balance negative throws and rolls back.
 
-## Session defaults
+## Workspace defaults (fixed stake)
 
-- Simulated deposit: **₹200** locked at session creation (`DEPOSIT` ledger entry, note "Simulated deposit locked").
-- Daily budget: **₹20**, duration **10 days**. Each day's budget is split across active daily goals.
+- Each `Session` is one isolated goal workspace. Simulated deposit: **₹200** locked at creation (`DEPOSIT` entry, "Simulated deposit locked").
+- Fixed daily budget **₹20**, duration **10 days**. New UI flow keeps one goal per workspace; legacy/direct multi-goal split is retained in `syncTodayEnvelopes` (proportional split across active goals).
+- Global wallet (`GET /workspaces`) sums allocated/locked/unlocked/forfeited across all workspaces sharing `ownerId`; ledgers and invariants stay strictly per workspace.
 - Reward amounts are integer rupees. No real money moves.
 
 ## Movements
@@ -41,6 +42,6 @@ Sources: `apps/api/src/vault/ledger.logic.ts` (pure), `apps/api/src/vault/vault.
 
 ## Test coverage
 
-`ledger.logic.spec.ts` proves: budget split sums (1/2/3 goals), full escrow walk (deposit 200, forfeit 20, unlock 20, downscale 10+10 rollover -> locked 150, unlocked 30, forfeited 20, invariant holds), over-unlock/over-forfeit rejection, broken invariant detection, dHash hamming + duplicate threshold, verdict thresholds (85 / 60), retake finality, deterministic hash chain + tamper detection.
+`ledger.logic.spec.ts` proves: budget split sums (1/2/3 goals), full escrow walk (deposit 200, forfeit 20, unlock 20, downscale 10+10 rollover -> locked 150, unlocked 30, forfeited 20, invariant holds), over-unlock/over-forfeit rejection, broken invariant detection, dHash hamming + duplicate threshold, verdict thresholds (80 / 60; retake finality at 80), deterministic hash chain + tamper detection.
 
 Related: [[Data-Model]], [[Proof-Pipeline]], [[Architecture]]

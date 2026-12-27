@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { Plus, X } from 'lucide-react';
 import {
   formatDateIst,
@@ -8,11 +8,10 @@ import {
   formatProcrastinationType,
   formatTimeIst,
   istDateKey,
-  localizeAppError,
   trapDialogTabFocus,
 } from '@/lib/helpers';
 import type { UiLabels } from '@/lib/i18n';
-import type { EnvelopeStatus, GoalCategory, LanguageCode, LedgerEntryDto, VaultDto } from '@/lib/types';
+import type { EnvelopeStatus, GoalCategory, LedgerEntryDto, VaultDto } from '@/lib/types';
 
 interface VaultDrawerProps {
   open: boolean;
@@ -23,7 +22,7 @@ interface VaultDrawerProps {
   loading: boolean;
   error: string | null;
   onRefresh: () => void;
-  onCreateGoal: (input: { title: string; category: GoalCategory; proofRule?: string }) => Promise<void>;
+  onNewWorkspace?: () => void;
 }
 
 export function VaultDrawer({
@@ -35,14 +34,8 @@ export function VaultDrawer({
   loading,
   error,
   onRefresh,
-  onCreateGoal,
+  onNewWorkspace,
 }: VaultDrawerProps) {
-  const [showGoalForm, setShowGoalForm] = useState(false);
-  const [goalTitle, setGoalTitle] = useState('');
-  const [goalCategory, setGoalCategory] = useState<GoalCategory>('study');
-  const [proofRule, setProofRule] = useState('');
-  const [savingGoal, setSavingGoal] = useState(false);
-  const [goalFormError, setGoalFormError] = useState<string | null>(null);
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
   const dialogRef = useRef<HTMLElement | null>(null);
 
@@ -128,31 +121,6 @@ export function VaultDrawer({
     list.push(entry);
     ledgerByDate.set(dateLabel, list);
   }
-
-  const handleCreateGoal = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const trimmed = goalTitle.trim();
-    if (!trimmed) {
-      setGoalFormError(labels.enterGoalError);
-      return;
-    }
-    setSavingGoal(true);
-    setGoalFormError(null);
-    try {
-      await onCreateGoal({
-        title: trimmed,
-        category: goalCategory,
-        proofRule: proofRule.trim() || undefined,
-      });
-      setGoalTitle('');
-      setProofRule('');
-      setShowGoalForm(false);
-    } catch (err) {
-      setGoalFormError(localizeAppError(err, locale as LanguageCode, labels));
-    } finally {
-      setSavingGoal(false);
-    }
-  };
 
   return (
     <div className="fixed inset-0 z-40 flex justify-end bg-[var(--backdrop)]">
@@ -276,88 +244,24 @@ export function VaultDrawer({
               )}
 
               <section>
-                <div className="mb-2 flex items-center justify-between">
+                <div className="mb-2 flex items-center justify-between gap-2">
                   <h3 className="font-display text-[16px] font-semibold text-[var(--ink-primary)]">
                     {labels.goalsTitle} ({goals.length})
                   </h3>
-                  <button
-                    type="button"
-                    onClick={() => setShowGoalForm((prev) => !prev)}
-                    className="flex min-h-[44px] items-center gap-1 rounded-lg px-2.5 text-[13px] font-semibold text-[var(--accent-primary)] transition-colors hover:bg-[var(--accent-soft)]"
-                  >
-                    <Plus className="h-4 w-4" />
-                    <span>{labels.addGoal}</span>
-                  </button>
+                  {onNewWorkspace && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        onNewWorkspace();
+                      }}
+                      className="flex min-h-[44px] items-center gap-1 rounded-lg px-2.5 text-[13px] font-semibold text-[var(--accent-primary)] transition-colors hover:bg-[var(--accent-soft)]"
+                    >
+                      <Plus className="h-4 w-4" />
+                      <span>{labels.newGoalSession}</span>
+                    </button>
+                  )}
                 </div>
-
-                {showGoalForm && (
-                  <form
-                    onSubmit={handleCreateGoal}
-                    className="mb-3 space-y-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3.5"
-                  >
-                    <div>
-                      <label className="mb-1 block text-[12px] font-medium text-[var(--ink-secondary)]">
-                        {labels.goalTitleLabel}
-                      </label>
-                      <input
-                        type="text"
-                        value={goalTitle}
-                        onChange={(e) => setGoalTitle(e.target.value)}
-                        placeholder={labels.goalTitlePlaceholder}
-                        className="min-h-[44px] w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] px-3 py-2 text-[14px] text-[var(--ink-primary)]"
-                      />
-                    </div>
-                    <div className="grid grid-cols-2 gap-2">
-                      <div>
-                        <label className="mb-1 block text-[12px] font-medium text-[var(--ink-secondary)]">
-                          {labels.categoryLabel}
-                        </label>
-                        <select
-                          value={goalCategory}
-                          onChange={(e) => setGoalCategory(e.target.value as GoalCategory)}
-                          className="min-h-[44px] w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] px-2.5 py-2 text-[13px] text-[var(--ink-primary)]"
-                        >
-                          <option value="study">{labels.catStudy}</option>
-                          <option value="reading">{labels.catReading}</option>
-                          <option value="cleaning">{labels.catCleaning}</option>
-                          <option value="fitness">{labels.catFitness}</option>
-                          <option value="custom">{labels.catCustom}</option>
-                        </select>
-                      </div>
-                      <div>
-                        <label className="mb-1 block text-[12px] font-medium text-[var(--ink-secondary)]">
-                          {labels.proofRuleLabel}
-                        </label>
-                        <input
-                          type="text"
-                          value={proofRule}
-                          onChange={(e) => setProofRule(e.target.value)}
-                          placeholder={labels.proofRulePlaceholder}
-                          className="min-h-[44px] w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] px-2.5 py-2 text-[13px] text-[var(--ink-primary)]"
-                        />
-                      </div>
-                    </div>
-                    {goalFormError && (
-                      <p className="text-[12.5px] text-[var(--state-danger)]">{goalFormError}</p>
-                    )}
-                    <div className="flex justify-end gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setShowGoalForm(false)}
-                        className="min-h-[44px] rounded-lg px-3.5 text-[13px] font-medium text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)]"
-                      >
-                        {labels.cancel}
-                      </button>
-                      <button
-                        type="submit"
-                        disabled={savingGoal}
-                        className="min-h-[44px] rounded-lg bg-[var(--accent-primary)] px-4 text-[13px] font-semibold text-[var(--on-accent)] hover:bg-[var(--accent-primary-hover)] disabled:opacity-60"
-                      >
-                        {savingGoal ? labels.saving : labels.saveGoal}
-                      </button>
-                    </div>
-                  </form>
-                )}
 
                 {goals.length === 0 ? (
                   <p className="rounded-xl border border-dashed border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3.5 text-[13px] text-[var(--ink-muted)]">

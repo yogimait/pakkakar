@@ -1,24 +1,28 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { RefreshCw, WifiOff, X } from 'lucide-react';
+import { CheckSquare, Clock, FolderKanban, RefreshCw, WifiOff, X } from 'lucide-react';
 import { Bahi, BrandWordmark, type BahiState } from '@/components/Bahi';
-import { BahiRail } from '@/components/BahiRail';
 import { CameraCaptureModal } from '@/components/CameraCaptureModal';
 import { ChatComposer } from '@/components/ChatComposer';
 import { ChatStream, type PendingProgressState } from '@/components/ChatStream';
-import { ContextRail } from '@/components/ContextRail';
+import { ExecutionDrawer, ExecutionPane } from '@/components/ExecutionPane';
 import { ProgressDrawer } from '@/components/ProgressDrawer';
 import { VaultDrawer } from '@/components/VaultDrawer';
 import { VaultHeader } from '@/components/VaultHeader';
+import { WorkspaceDrawer, WorkspaceSidebar } from '@/components/WorkspaceSidebar';
 import { api, ApiError } from '@/lib/api';
 import {
   applyMessageTranslations,
+  buildFallbackWallet,
   collectTranslatableStringsBySource,
+  formatCountdown,
   formatInr,
   getFundedGoals,
+  getOrCreateOwnerId,
   getPendingLabelKey,
   localizeAppError,
+  needsLocaleTranslation,
   safeStorageGet,
   safeStorageRemove,
   safeStorageSet,
@@ -46,8 +50,8 @@ import {
 } from '@/lib/themes';
 import type {
   ChatMessage,
+  ChecklistItemDto,
   EnvelopeDto,
-  GoalCategory,
   GoalDto,
   LanguageCode,
   ProcrastinationType,
@@ -56,7 +60,50 @@ import type {
   SessionDto,
   VaultDto,
   VerificationResultCardPayload,
+  WalletDto,
+  WorkspaceSummary,
+  WorkspacesResponse,
 } from '@/lib/types';
+
+const EMPTY_WALLET: WalletDto = {
+  allocatedInr: 0,
+  lockedInr: 0,
+  unlockedInr: 0,
+  forfeitedInr: 0,
+};
+
+function buildFallbackWorkspaceSummary(
+  session: SessionDto,
+  goals: readonly GoalDto[],
+  checklist: readonly ChecklistItemDto[],
+  fundedAmount: number | null,
+  fundedStatus: string | null,
+  cutoffAt: string | null
+): WorkspaceSummary {
+  const done = checklist.filter((item) => item.status === 'verified').length;
+  return {
+    id: session.id,
+    title: goals[0]?.title ?? session.name ?? '',
+    category: goals[0]?.category ?? null,
+    status: session.onboardingComplete ? 'active' : 'onboarding',
+    preferredLanguage: session.preferredLanguage,
+    allocatedInr: session.depositInr,
+    dailyStakeInr: session.dailyBudgetInr,
+    vaultLockedInr: session.vaultLockedInr,
+    vaultUnlockedInr: session.vaultUnlockedInr,
+    vaultForfeitedInr: session.vaultForfeitedInr,
+    currentStreak: session.currentStreak,
+    onboardingComplete: session.onboardingComplete,
+    practicalityScore: session.practicalityScore ?? null,
+    planSummary: session.planSummary ?? null,
+    todayChecklistDone: done,
+    todayChecklistTotal: checklist.length,
+    todayEnvelopeAmountInr: fundedAmount,
+    todayEnvelopeStatus: fundedStatus,
+    nextCutoffAt: cutoffAt ?? session.cutoffAt ?? '',
+    updatedAt: session.createdAt,
+  };
+}
 
 const SESSION_STORAGE_KEY = 'pakkakar_session_id';
 const LANG_STORAGE_KEY = 'pakkakar_preferred_language';
@@ -112,11 +159,103 @@ async function translateMessagesBatch(
   );
 }
 
+async function localizeEntityStrings(
+  targetLang: LanguageCode,
+  cache: Map<string, string>,
+  data: {
+    goals: GoalDto[];
+    vault: VaultDto;
+    checklist: ChecklistItemDto[];
+    workspaces: WorkspaceSummary[];
+    progressCards?: ProgressCardDto[] | null;
+  }
+) {
+  const candidates = new Set<string>();
+  const consider = (text: string | null | undefined) => {
+    if (text && needsLocaleTranslation(text, targetLang)) {
+      candidates.add(text.trim());
+    }
+  };
+  for (const g of data.goals) consider(g.title);
+  for (const g of data.vault.goals) consider(g.title);
+  for (const env of data.vault.envelopes) consider(env.miniGoal);
+  for (const item of data.checklist) {
+    consider(item.title);
+    consider(item.proofRequirement);
+  }
+  for (const ws of data.workspaces) consider(ws.title);
+  for (const p of data.progressCards ?? []) {
+    consider(p.title);
+    consider(p.extractedText);
+  }
+
+  const missing = Array.from(candidates).filter(
+    (str) => !cache.has(translationCacheKey('auto', targetLang, str))
+  );
+  for (let i = 0; i < missing.length; i += 15) {
+    const chunk = missing.slice(i, i + 15);
+    const res = await withTransientRetry(() =>
+      api.translate({ texts: chunk, targetLanguage: targetLang })
+    );
+    res.translations.forEach((translated, idx) => {
+      const src = chunk[idx];
+      if (src && translated) {
+        cache.set(translationCacheKey('auto', targetLang, src), translated);
+      }
+    });
+  }
+
+  const resolve = (text: string): string => {
+    const trimmed = text.trim();
+    if (!needsLocaleTranslation(trimmed, targetLang)) return text;
+    return cache.get(translationCacheKey('auto', targetLang, trimmed)) ?? text;
+  };
+  const resolveOpt = (text: string | null): string | null =>
+    text === null ? null : resolve(text);
+
+  return {
+    goals: data.goals.map((g) => ({ ...g, title: resolve(g.title) })),
+    vault: {
+      ...data.vault,
+      goals: data.vault.goals.map((g) => ({ ...g, title: resolve(g.title) })),
+      envelopes: data.vault.envelopes.map((e) => ({
+        ...e,
+        miniGoal: resolveOpt(e.miniGoal),
+      })),
+    },
+    checklist: data.checklist.map((item) => ({
+      ...item,
+      title: resolve(item.title),
+      proofRequirement: resolve(item.proofRequirement),
+    })),
+    workspaces: data.workspaces.map((ws) => ({
+      ...ws,
+      title: resolve(ws.title),
+    })),
+    progressCards: data.progressCards?.map((p) => ({
+      ...p,
+      title: resolve(p.title),
+      extractedText: resolve(p.extractedText),
+    })),
+  };
+}
+
 export function PakkaKarApp() {
   const [session, setSession] = useState<SessionDto | null>(null);
   const [goals, setGoals] = useState<GoalDto[]>([]);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [vault, setVault] = useState<VaultDto | null>(null);
+  const [checklist, setChecklist] = useState<ChecklistItemDto[]>([]);
+  const [cutoffAt, setCutoffAt] = useState<string | null>(null);
+  const [workspaces, setWorkspaces] = useState<WorkspaceSummary[]>([]);
+  const [wallet, setWallet] = useState<WalletDto>(EMPTY_WALLET);
+  const ownerIdRef = useRef<string>('');
+  const workspaceReqSeqRef = useRef(0);
+  const [creatingWorkspace, setCreatingWorkspace] = useState(false);
+  const [switchingWorkspaceId, setSwitchingWorkspaceId] = useState<string | null>(null);
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+  const [workspaceDrawerOpen, setWorkspaceDrawerOpen] = useState(false);
+  const [executionDrawerOpen, setExecutionDrawerOpen] = useState(false);
 
   const [language, setLanguage] = useState<LanguageCode>('hi-IN');
   const [labels, setLabels] = useState<UiLabels | null>(null);
@@ -153,7 +292,6 @@ export function PakkaKarApp() {
   const [progressLoading, setProgressLoading] = useState(false);
   const [progressError, setProgressError] = useState<string | null>(null);
 
-  const [selectedGoalId, setSelectedGoalId] = useState<string | null>(null);
   const [cameraTarget, setCameraTarget] = useState<CameraTarget>(null);
   const [prefillRequest, setPrefillRequest] = useState<{ text: string; seq: number } | null>(null);
   const [proofTriggerSeq, setProofTriggerSeq] = useState(0);
@@ -225,6 +363,16 @@ export function PakkaKarApp() {
     return () => window.clearTimeout(timer);
   }, [bahiOutcome]);
 
+  // Live 1s countdown tick once workspace is active
+  useEffect(() => {
+    if (bootLoading || !session) return;
+    setNowMs(Date.now());
+    const timer = window.setInterval(() => {
+      setNowMs(Date.now());
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [bootLoading, session]);
+
   const activeGoals = useMemo(() => goals.filter((g) => g.status === 'active'), [goals]);
 
   const fundedGoals = useMemo(
@@ -232,12 +380,15 @@ export function PakkaKarApp() {
     [goals, vault?.envelopes]
   );
 
+  const activeTarget = fundedGoals[0] ?? null;
+
   const proofBlockedHint = useMemo(() => {
     if (!labels) return null;
+    if (!session?.onboardingComplete) return labels.setGoalFirstHint;
     if (fundedGoals.length > 0) return null;
     if (activeGoals.length > 0) return labels.settledHint;
     return labels.setGoalFirstHint;
-  }, [activeGoals.length, fundedGoals.length, labels]);
+  }, [activeGoals.length, fundedGoals.length, labels, session?.onboardingComplete]);
 
   const envelopesById = useMemo(() => {
     const map = new Map<string, EnvelopeDto>();
@@ -247,15 +398,20 @@ export function PakkaKarApp() {
     return map;
   }, [vault?.envelopes]);
 
-  useEffect(() => {
-    if (fundedGoals.length === 0) {
-      setSelectedGoalId(null);
-      return;
-    }
-    if (!selectedGoalId || !fundedGoals.some((fg) => fg.goal.id === selectedGoalId)) {
-      setSelectedGoalId(fundedGoals[0].goal.id);
-    }
-  }, [fundedGoals, selectedGoalId]);
+  const displayedWorkspaces = useMemo(() => {
+    if (workspaces.length > 0) return workspaces;
+    if (!session) return [];
+    return [
+      buildFallbackWorkspaceSummary(
+        session,
+        goals,
+        checklist,
+        activeTarget?.envelope.amountInr ?? null,
+        activeTarget?.envelope.status ?? null,
+        cutoffAt
+      ),
+    ];
+  }, [activeTarget, checklist, cutoffAt, goals, session, workspaces]);
 
   const resolvedProofMessageIds = useMemo(() => {
     const resolved = new Set<string>();
@@ -267,7 +423,10 @@ export function PakkaKarApp() {
         const later = messages[j];
         if (later.cardType === 'verification_result' && later.cardPayload) {
           const res = later.cardPayload as VerificationResultCardPayload;
-          if (res.submissionId === req.submissionId) {
+          if (
+            res.submissionId === req.submissionId ||
+            (res.envelopeId === req.envelopeId && res.verdict === 'verified')
+          ) {
             resolved.add(msg.id);
             break;
           }
@@ -301,10 +460,27 @@ export function PakkaKarApp() {
       setVaultLoading(true);
       setVaultError(null);
       try {
-        const nextVault = await api.getVault(sessionId);
+        const currentOwner = ownerIdRef.current || getOrCreateOwnerId();
+        const [nextVault, nextState, nextChecklist, nextWorkspaces] = await Promise.all([
+          api.getVault(sessionId),
+          api.getSessionState(sessionId).catch(() => null),
+          api.getChecklist(sessionId).catch(() => null),
+          api.listWorkspaces(currentOwner).catch(() => null),
+        ]);
         setVault(nextVault);
-        setSession(nextVault.session);
-        setGoals(nextVault.goals);
+        setSession(nextState?.session ?? nextVault.session);
+        setGoals(nextVault.goals.length > 0 ? nextVault.goals : nextState?.goals ?? []);
+        const resolvedChecklist = nextChecklist?.items ?? nextState?.checklist;
+        if (resolvedChecklist) setChecklist(resolvedChecklist);
+        const nextCutoff =
+          nextChecklist?.cutoffAt ?? nextState?.cutoffAt ?? nextVault.session.cutoffAt;
+        if (nextCutoff) setCutoffAt(nextCutoff);
+        if (nextWorkspaces) {
+          setWorkspaces(nextWorkspaces.workspaces);
+          setWallet(nextWorkspaces.wallet);
+        } else {
+          setWallet(buildFallbackWallet(nextState?.session ?? nextVault.session));
+        }
       } catch (err) {
         setVaultError(formatErr(err));
       } finally {
@@ -329,6 +505,12 @@ export function PakkaKarApp() {
               id: outcomeKey,
               state: 'celebrating',
               copy: `${l.bahiVerifiedShort}${payload.unlockedInr > 0 ? ` ${formatInr(payload.unlockedInr)}` : ''}`,
+            });
+          } else if (payload.verdict === 'held' || payload.verdict === 'clarify') {
+            setBahiOutcome({
+              id: outcomeKey,
+              state: 'concerned',
+              copy: payload.verdict === 'held' ? l.rewardHeld : l.bahiRejectedShort,
             });
           } else {
             setBahiOutcome({
@@ -355,10 +537,66 @@ export function PakkaKarApp() {
     []
   );
 
+  const seedHandledOutcomes = (loadedMessages: readonly ChatMessage[]) => {
+    const next = new Set<string>();
+    for (const msg of loadedMessages) {
+      if (msg.cardType === 'verification_result' && msg.cardPayload) {
+        const p = msg.cardPayload as VerificationResultCardPayload;
+        next.add(`verify:${p.submissionId}:${p.verdict}`);
+      } else if (msg.cardType === 'downscale') {
+        next.add(`downscale:${msg.id}`);
+      }
+    }
+    handledOutcomeIdsRef.current = next;
+  };
+
+  const resetWorkspaceEphemeralState = () => {
+    setDecidedEnvelopes(new Map());
+    setRecalibratedMessageIds(new Set());
+    setSpokenAudioUrls(new Map());
+    setBahiOutcome(null);
+    setActionError(null);
+    setApiError(null);
+    setProgressCards([]);
+  };
+
+  const loadWorkspacePayload = useCallback(
+    async (targetSid: string, ownerId: string) => {
+      const [state, nextVault, checklistRes] = await Promise.all([
+        api.getSessionState(targetSid),
+        api.getVault(targetSid),
+        api.getChecklist(targetSid).catch(() => null),
+      ]);
+
+      let workspacesRes: WorkspacesResponse | null = null;
+      if (!state.session.ownerId) {
+        try {
+          workspacesRes = await api.claimWorkspace({ sessionId: targetSid, ownerId });
+        } catch {
+          workspacesRes = null;
+        }
+      } else if (state.session.ownerId === ownerId) {
+        workspacesRes = await api.listWorkspaces(ownerId).catch(() => null);
+      }
+
+      return {
+        state,
+        nextVault,
+        checklist: checklistRes?.items ?? state.checklist ?? [],
+        cutoffAt: checklistRes?.cutoffAt ?? state.cutoffAt ?? state.session.cutoffAt ?? null,
+        workspacesRes,
+      };
+    },
+    []
+  );
+
   const bootstrapSession = useCallback(async () => {
     setBootLoading(true);
     setBootError(false);
     setApiError(null);
+
+    const ownerId = getOrCreateOwnerId();
+    ownerIdRef.current = ownerId;
 
     const savedLangRaw = safeStorageGet(LANG_STORAGE_KEY);
     const initialLang: LanguageCode = isSupportedLanguage(savedLangRaw)
@@ -372,37 +610,37 @@ export function PakkaKarApp() {
       let sid = safeStorageGet(SESSION_STORAGE_KEY);
       if (sid) {
         try {
-          const [state, nextVault] = await Promise.all([
-            api.getSessionState(sid),
-            api.getVault(sid),
-          ]);
-          const sessionLang = isSupportedLanguage(state.session.preferredLanguage)
-            ? state.session.preferredLanguage
+          const loaded = await loadWorkspacePayload(sid, ownerId);
+          const sessionLang = isSupportedLanguage(loaded.state.session.preferredLanguage)
+            ? loaded.state.session.preferredLanguage
             : initialLang;
           setBootLang(sessionLang);
           syncDocumentLang(sessionLang);
 
           const [resolvedLabels, localizedMsgs] = await Promise.all([
             ensureUiLabels(sessionLang, api.translateUi),
-            translateMessagesBatch(state.messages, sessionLang, msgCacheRef.current),
+            translateMessagesBatch(loaded.state.messages, sessionLang, msgCacheRef.current),
           ]);
 
-          for (const msg of localizedMsgs) {
-            if (msg.cardType === 'verification_result' && msg.cardPayload) {
-              const p = msg.cardPayload as VerificationResultCardPayload;
-              handledOutcomeIdsRef.current.add(`verify:${p.submissionId}:${p.verdict}`);
-            } else if (msg.cardType === 'downscale') {
-              handledOutcomeIdsRef.current.add(`downscale:${msg.id}`);
-            }
-          }
-
+          seedHandledOutcomes(localizedMsgs);
           setLanguage(sessionLang);
           setLabels(resolvedLabels);
           safeStorageSet(LANG_STORAGE_KEY, sessionLang);
-          setSession(state.session);
-          setGoals(state.goals);
+          setSession(loaded.state.session);
+          setGoals(
+            loaded.nextVault.goals.length > 0 ? loaded.nextVault.goals : loaded.state.goals
+          );
           setMessages(localizedMsgs);
-          setVault(nextVault);
+          setVault(loaded.nextVault);
+          setChecklist(loaded.checklist);
+          setCutoffAt(loaded.cutoffAt);
+          if (loaded.workspacesRes) {
+            setWorkspaces(loaded.workspacesRes.workspaces);
+            setWallet(loaded.workspacesRes.wallet);
+          } else {
+            setWorkspaces([]);
+            setWallet(buildFallbackWallet(loaded.state.session));
+          }
           return;
         } catch (err) {
           if (
@@ -419,29 +657,71 @@ export function PakkaKarApp() {
         }
       }
 
+      const existing = await api.listWorkspaces(ownerId);
+      if (existing.workspaces.length > 0) {
+        const firstId = existing.workspaces[0].id;
+        safeStorageSet(SESSION_STORAGE_KEY, firstId);
+        const [state, nextVault, checklistRes] = await Promise.all([
+          api.getSessionState(firstId),
+          api.getVault(firstId),
+          api.getChecklist(firstId).catch(() => null),
+        ]);
+        const sessionLang = isSupportedLanguage(state.session.preferredLanguage)
+          ? state.session.preferredLanguage
+          : initialLang;
+        setBootLang(sessionLang);
+        syncDocumentLang(sessionLang);
+
+        const [resolvedLabels, localizedMsgs] = await Promise.all([
+          ensureUiLabels(sessionLang, api.translateUi),
+          translateMessagesBatch(state.messages, sessionLang, msgCacheRef.current),
+        ]);
+
+        seedHandledOutcomes(localizedMsgs);
+        setLanguage(sessionLang);
+        setLabels(resolvedLabels);
+        safeStorageSet(LANG_STORAGE_KEY, sessionLang);
+        setSession(state.session);
+        setGoals(nextVault.goals.length > 0 ? nextVault.goals : state.goals);
+        setMessages(localizedMsgs);
+        setVault(nextVault);
+        setChecklist(checklistRes?.items ?? state.checklist ?? []);
+        setCutoffAt(checklistRes?.cutoffAt ?? state.cutoffAt ?? state.session.cutoffAt ?? null);
+        setWorkspaces(existing.workspaces);
+        setWallet(existing.wallet);
+        return;
+      }
+
       const [resolvedLabels, created] = await Promise.all([
         ensureUiLabels(initialLang, api.translateUi),
-        api.createSession({ preferredLanguage: initialLang }),
+        api.createSession({ preferredLanguage: initialLang, ownerId }),
       ]);
       safeStorageSet(SESSION_STORAGE_KEY, created.id);
-      const [state, nextVault] = await Promise.all([
+      const [state, nextVault, refreshedWorkspaces, checklistRes] = await Promise.all([
         api.getSessionState(created.id),
         api.getVault(created.id),
+        api.listWorkspaces(ownerId),
+        api.getChecklist(created.id).catch(() => null),
       ]);
 
+      seedHandledOutcomes(state.messages);
       setLanguage(initialLang);
       setLabels(resolvedLabels);
       safeStorageSet(LANG_STORAGE_KEY, initialLang);
       setSession(state.session);
-      setGoals(state.goals);
+      setGoals(nextVault.goals.length > 0 ? nextVault.goals : state.goals);
       setMessages(state.messages);
       setVault(nextVault);
+      setChecklist(checklistRes?.items ?? state.checklist ?? []);
+      setCutoffAt(checklistRes?.cutoffAt ?? state.cutoffAt ?? state.session.cutoffAt ?? null);
+      setWorkspaces(refreshedWorkspaces.workspaces);
+      setWallet(refreshedWorkspaces.wallet);
     } catch {
       setBootError(true);
     } finally {
       setBootLoading(false);
     }
-  }, []);
+  }, [loadWorkspacePayload]);
 
   useEffect(() => {
     void bootstrapSession();
@@ -451,17 +731,58 @@ export function PakkaKarApp() {
     setSwitchingToLang(nextLang);
     setSwitchError(false);
     try {
-      const [nextLabels, nextMessages, updatedSession] = await Promise.all([
+      const [nextLabels, nextMessages] = await Promise.all([
         ensureUiLabels(nextLang, api.translateUi),
         translateMessagesBatch(messages, nextLang, msgCacheRef.current),
-        session ? api.updateLanguage(session.id, nextLang) : Promise.resolve(null),
       ]);
 
-      // Atomic swap only once labels, messages, and backend session language all succeed
-      setLabels(nextLabels);
-      setLanguage(nextLang);
-      setMessages(nextMessages);
-      if (updatedSession) setSession(updatedSession);
+      if (session) {
+        const currentOwner = ownerIdRef.current || getOrCreateOwnerId();
+        const updatedSession = await api.updateLanguage(session.id, nextLang);
+        const [nextState, nextVault, nextChecklist, nextWorkspaces, nextProgress] =
+          await Promise.all([
+            api.getSessionState(session.id),
+            api.getVault(session.id),
+            api.getChecklist(session.id).catch(() => null),
+            api.listWorkspaces(currentOwner).catch(() => null),
+            api.getProgress(session.id, '').catch(() => null),
+          ]);
+
+        const rawGoals = nextVault.goals.length > 0 ? nextVault.goals : nextState.goals;
+        const rawChecklist = nextChecklist?.items ?? nextState.checklist ?? [];
+        const localizedEntities = await localizeEntityStrings(nextLang, msgCacheRef.current, {
+          goals: rawGoals,
+          vault: nextVault,
+          checklist: rawChecklist,
+          workspaces: nextWorkspaces?.workspaces ?? [],
+          progressCards: nextProgress?.cards ?? null,
+        });
+
+        // Atomic swap only once translations and refreshed translated server entities all succeed
+        setLabels(nextLabels);
+        setLanguage(nextLang);
+        setMessages(nextMessages);
+        setSession(nextState.session ?? updatedSession);
+        setGoals(localizedEntities.goals);
+        setVault(localizedEntities.vault);
+        setChecklist(localizedEntities.checklist);
+        setCutoffAt(
+          nextChecklist?.cutoffAt ??
+            nextState.cutoffAt ??
+            nextState.session.cutoffAt ??
+            null
+        );
+        if (nextWorkspaces) {
+          setWorkspaces(localizedEntities.workspaces);
+          setWallet(nextWorkspaces.wallet);
+        }
+        if (localizedEntities.progressCards) setProgressCards(localizedEntities.progressCards);
+      } else {
+        setLabels(nextLabels);
+        setLanguage(nextLang);
+        setMessages(nextMessages);
+      }
+
       safeStorageSet(LANG_STORAGE_KEY, nextLang);
       syncDocumentLang(nextLang);
       setSwitchingToLang(null);
@@ -469,6 +790,96 @@ export function PakkaKarApp() {
     } catch {
       // Keep previous language UI intact underneath until user retries or cancels
       setSwitchError(true);
+    }
+  };
+
+  const handleSelectWorkspace = async (workspaceId: string) => {
+    if (workspaceId === session?.id || switchingWorkspaceId || creatingWorkspace) return;
+    const reqId = ++workspaceReqSeqRef.current;
+    const ownerId = ownerIdRef.current || getOrCreateOwnerId();
+    setSwitchingWorkspaceId(workspaceId);
+    setActionError(null);
+    try {
+      const [state, nextVault, checklistRes, workspacesRes] = await Promise.all([
+        api.getSessionState(workspaceId),
+        api.getVault(workspaceId),
+        api.getChecklist(workspaceId).catch(() => null),
+        api.listWorkspaces(ownerId).catch(() => null),
+      ]);
+      const targetLang = isSupportedLanguage(state.session.preferredLanguage)
+        ? state.session.preferredLanguage
+        : language;
+      const [resolvedLabels, localizedMsgs] = await Promise.all([
+        ensureUiLabels(targetLang, api.translateUi),
+        translateMessagesBatch(state.messages, targetLang, msgCacheRef.current),
+      ]);
+
+      if (workspaceReqSeqRef.current !== reqId) return;
+
+      resetWorkspaceEphemeralState();
+      seedHandledOutcomes(localizedMsgs);
+      safeStorageSet(SESSION_STORAGE_KEY, workspaceId);
+      safeStorageSet(LANG_STORAGE_KEY, targetLang);
+      syncDocumentLang(targetLang);
+      setLanguage(targetLang);
+      setLabels(resolvedLabels);
+      setSession(state.session);
+      setGoals(nextVault.goals.length > 0 ? nextVault.goals : state.goals);
+      setMessages(localizedMsgs);
+      setVault(nextVault);
+      setChecklist(checklistRes?.items ?? state.checklist ?? []);
+      setCutoffAt(checklistRes?.cutoffAt ?? state.cutoffAt ?? state.session.cutoffAt ?? null);
+      if (workspacesRes) {
+        setWorkspaces(workspacesRes.workspaces);
+        setWallet(workspacesRes.wallet);
+      }
+    } catch (err) {
+      if (workspaceReqSeqRef.current === reqId) {
+        setActionError(formatErr(err));
+      }
+    } finally {
+      if (workspaceReqSeqRef.current === reqId) {
+        setSwitchingWorkspaceId(null);
+      }
+    }
+  };
+
+  const handleCreateWorkspace = async () => {
+    if (creatingWorkspace || switchingWorkspaceId) return;
+    const reqId = ++workspaceReqSeqRef.current;
+    const ownerId = ownerIdRef.current || getOrCreateOwnerId();
+    setCreatingWorkspace(true);
+    setActionError(null);
+    try {
+      const created = await api.createSession({ preferredLanguage: language, ownerId });
+      const [state, nextVault, workspacesRes, checklistRes] = await Promise.all([
+        api.getSessionState(created.id),
+        api.getVault(created.id),
+        api.listWorkspaces(ownerId),
+        api.getChecklist(created.id).catch(() => null),
+      ]);
+
+      if (workspaceReqSeqRef.current !== reqId) return;
+
+      resetWorkspaceEphemeralState();
+      seedHandledOutcomes(state.messages);
+      safeStorageSet(SESSION_STORAGE_KEY, created.id);
+      setSession(state.session);
+      setGoals(nextVault.goals.length > 0 ? nextVault.goals : state.goals);
+      setMessages(state.messages);
+      setVault(nextVault);
+      setChecklist(checklistRes?.items ?? state.checklist ?? []);
+      setCutoffAt(checklistRes?.cutoffAt ?? state.cutoffAt ?? state.session.cutoffAt ?? null);
+      setWorkspaces(workspacesRes.workspaces);
+      setWallet(workspacesRes.wallet);
+    } catch (err) {
+      if (workspaceReqSeqRef.current === reqId) {
+        setActionError(formatErr(err));
+      }
+    } finally {
+      if (workspaceReqSeqRef.current === reqId) {
+        setCreatingWorkspace(false);
+      }
     }
   };
 
@@ -731,27 +1142,13 @@ export function PakkaKarApp() {
     }
   };
 
-  const handleCreateGoal = async (input: {
-    title: string;
-    category: GoalCategory;
-    proofRule?: string;
-  }) => {
-    if (!session) return;
-    const res = await api.createGoal(session.id, input);
-    setSession(res.session);
-    await refreshVault(session.id);
-  };
-
   const handleOpenComposerCamera = () => {
-    const targetGoalId =
-      fundedGoals.find((fg) => fg.goal.id === selectedGoalId)?.goal.id ??
-      fundedGoals[0]?.goal.id ??
-      null;
-    if (!targetGoalId) {
+    const goalId = activeTarget?.goal.id ?? null;
+    if (!goalId) {
       setActionError(proofBlockedHint ?? labels?.settledHint ?? '');
       return;
     }
-    setCameraTarget({ mode: 'new_proof', goalId: targetGoalId });
+    setCameraTarget({ mode: 'new_proof', goalId });
   };
 
   const handleCameraCapture = (payload: { imageBase64: string; mimeType: string }) => {
@@ -863,8 +1260,52 @@ export function PakkaKarApp() {
   }
 
   const switchStrings = switchingToLang ? getBootCriticalStrings(switchingToLang) : null;
-  const compactPrimaryGoal = fundedGoals[0]?.goal ?? activeGoals[0] ?? null;
-  const compactPrimaryEnv = fundedGoals[0]?.envelope ?? null;
+  const activeWorkspaceTitle =
+    activeGoals[0]?.title ??
+    displayedWorkspaces.find((w) => w.id === session?.id)?.title ??
+    activeLabels.newGoalSession;
+  const checklistDone = checklist.filter((item) => item.status === 'verified').length;
+  const checklistTotal = checklist.length;
+  const mobileCountdown = formatCountdown(cutoffAt ?? session?.cutoffAt, nowMs);
+
+  const sidebarSharedProps = {
+    bahiState,
+    statusLine: bahiStatusLine,
+    hasActiveGoal: activeGoals.length > 0,
+    hasFundedGoal: fundedGoals.length > 0,
+    mood,
+    labels: activeLabels,
+    wallet,
+    workspaces: displayedWorkspaces,
+    activeWorkspaceId: session?.id ?? null,
+    creatingWorkspace,
+    switchingWorkspaceId,
+    nowMs,
+    onFillPrompt: fillComposer,
+    onSelectWorkspace: (workspaceId: string) => void handleSelectWorkspace(workspaceId),
+    onCreateWorkspace: () => void handleCreateWorkspace(),
+  };
+
+  const executionSharedProps = {
+    session,
+    activeGoals,
+    fundedGoals,
+    checklist,
+    cutoffAt,
+    nowMs,
+    proofBlockedHint,
+    labels: activeLabels,
+    onTriggerProof: () => setProofTriggerSeq((s) => s + 1),
+    onOpenVault: (trigger: HTMLButtonElement) => {
+      drawerOpenerRef.current = trigger;
+      setVaultOpen(true);
+      if (session) void refreshVault(session.id);
+    },
+    onOpenNotes: (trigger: HTMLButtonElement) => {
+      drawerOpenerRef.current = trigger;
+      setProgressOpen(true);
+    },
+  };
 
   return (
     <div className="relative flex h-dvh w-full flex-col bg-[var(--bg-canvas)]">
@@ -900,40 +1341,50 @@ export function PakkaKarApp() {
         }}
       />
 
-      <div className="relative mx-auto flex min-h-0 w-full max-w-[1280px] flex-1 gap-6 px-0 sm:px-3 md:px-6 xl:gap-8">
-        <BahiRail
-          bahiState={bahiState}
-          statusLine={bahiStatusLine}
-          hasActiveGoal={activeGoals.length > 0}
-          hasFundedGoal={fundedGoals.length > 0}
-          mood={mood}
-          labels={activeLabels}
-          onFillPrompt={fillComposer}
-        />
+      <div className="relative mx-auto flex min-h-0 w-full max-w-[1280px] flex-1 gap-5 px-0 sm:px-3 md:px-6">
+        <WorkspaceSidebar {...sidebarSharedProps} />
 
         {/* Center seamless chat reading column */}
         <div className="relative mx-auto flex min-h-0 w-full max-w-[704px] flex-1 flex-col">
-          {/* Tablet / medium desktop (900-1199px) folded goal bar */}
-          {compactPrimaryGoal && (
-            <div className="hidden items-center justify-between gap-3 border-b border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-2 text-[12.5px] lg:flex xl:hidden">
-              <span className="truncate font-medium text-[var(--ink-primary)]">
-                {compactPrimaryGoal.title}
+          {/* Mobile / tablet quick triggers for Goal Sessions & Live Execution */}
+          <div className="flex items-center justify-between gap-2 border-b border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-2 xl:hidden">
+            <button
+              type="button"
+              onClick={(e) => {
+                drawerOpenerRef.current = e.currentTarget;
+                setWorkspaceDrawerOpen(true);
+              }}
+              aria-label={activeLabels.goalSessions}
+              className="flex min-h-[44px] min-w-0 flex-1 items-center gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-left text-[12.5px] font-medium text-[var(--ink-primary)] transition-colors hover:border-[var(--border-strong)] lg:hidden"
+            >
+              <FolderKanban className="h-4 w-4 shrink-0 text-[var(--accent-primary)]" />
+              <span className="truncate">{activeWorkspaceTitle}</span>
+              <span className="tabular-nums shrink-0 rounded bg-[var(--bg-surface)] px-1.5 py-0.5 text-[11px] text-[var(--ink-muted)]">
+                {displayedWorkspaces.length}
               </span>
-              <div className="flex shrink-0 items-center gap-2">
-                {compactPrimaryEnv ? (
-                  <button
-                    type="button"
-                    onClick={() => setProofTriggerSeq((s) => s + 1)}
-                    className="tabular-nums min-h-[36px] rounded-lg bg-[var(--accent-primary)] px-3 text-[12px] font-semibold text-[var(--on-accent)] hover:bg-[var(--accent-primary-hover)]"
-                  >
-                    {activeLabels.contextSubmitProof} · {formatInr(compactPrimaryEnv.amountInr)}
-                  </button>
-                ) : (
-                  <span className="text-[var(--ink-muted)]">{activeLabels.noStakeToday}</span>
-                )}
-              </div>
-            </div>
-          )}
+            </button>
+
+            <button
+              type="button"
+              onClick={(e) => {
+                drawerOpenerRef.current = e.currentTarget;
+                setExecutionDrawerOpen(true);
+              }}
+              aria-label={activeLabels.todaysChecklist}
+              className="flex min-h-[44px] shrink-0 items-center gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-[12.5px] font-medium text-[var(--ink-primary)] transition-colors hover:border-[var(--border-strong)] xl:hidden"
+            >
+              <CheckSquare className="h-4 w-4 shrink-0 text-[var(--accent-primary)]" />
+              <span className="tabular-nums">
+                {checklistTotal > 0 ? `${checklistDone}/${checklistTotal}` : activeLabels.todaysChecklist}
+              </span>
+              {mobileCountdown && (
+                <span className="font-mono-tabular hidden items-center gap-1 text-[11px] text-[var(--ink-muted)] sm:inline-flex">
+                  <Clock className="h-3 w-3" />
+                  <span>{mobileCountdown}</span>
+                </span>
+              )}
+            </button>
+          </div>
 
           {apiError && (
             <div
@@ -1003,6 +1454,7 @@ export function PakkaKarApp() {
               onRecalibrate: handleRecalibrate,
               onOpenRetakeCamera: (submissionId) =>
                 setCameraTarget({ mode: 'retake', submissionId }),
+              onPrefillText: fillComposer,
               onRecordingChange: setCardRecording,
               onAudioPlayingChange: setAudioPlaying,
             }}
@@ -1013,13 +1465,11 @@ export function PakkaKarApp() {
             busy={sendingChat || pendingProgress !== null}
             language={language}
             labels={activeLabels}
-            fundedGoals={fundedGoals}
+            activeTarget={activeTarget}
             hasActiveGoals={activeGoals.length > 0}
             proofBlockedHint={proofBlockedHint}
-            selectedGoalId={selectedGoalId}
             prefillRequest={prefillRequest}
             proofTriggerSeq={proofTriggerSeq}
-            onSelectGoal={setSelectedGoalId}
             onSendText={handleSendText}
             onTranscribeAudio={handleTranscribeAudio}
             onSubmitProofImage={handleSubmitProofImage}
@@ -1075,24 +1525,26 @@ export function PakkaKarApp() {
           )}
         </div>
 
-        <ContextRail
-          session={session}
-          activeGoals={activeGoals}
-          fundedGoals={fundedGoals}
-          labels={activeLabels}
-          onTriggerProof={() => setProofTriggerSeq((s) => s + 1)}
-          onTriggerStartChat={() => fillComposer(activeLabels.askBahiPromptGoal)}
-          onOpenVault={(trigger) => {
-            drawerOpenerRef.current = trigger;
-            setVaultOpen(true);
-            if (session) void refreshVault(session.id);
-          }}
-          onOpenNotes={(trigger) => {
-            drawerOpenerRef.current = trigger;
-            setProgressOpen(true);
-          }}
-        />
+        <ExecutionPane {...executionSharedProps} />
       </div>
+
+      <WorkspaceDrawer
+        open={workspaceDrawerOpen}
+        onClose={() => {
+          setWorkspaceDrawerOpen(false);
+          drawerOpenerRef.current?.focus();
+        }}
+        {...sidebarSharedProps}
+      />
+
+      <ExecutionDrawer
+        open={executionDrawerOpen}
+        onClose={() => {
+          setExecutionDrawerOpen(false);
+          drawerOpenerRef.current?.focus();
+        }}
+        {...executionSharedProps}
+      />
 
       <VaultDrawer
         open={vaultOpen}
@@ -1108,7 +1560,7 @@ export function PakkaKarApp() {
         onRefresh={() => {
           if (session) void refreshVault(session.id);
         }}
-        onCreateGoal={handleCreateGoal}
+        onNewWorkspace={() => void handleCreateWorkspace()}
       />
 
       <ProgressDrawer

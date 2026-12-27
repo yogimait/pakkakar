@@ -10,8 +10,10 @@ import {
 } from '../common/mappers';
 import { PrismaService } from '../common/prisma.service';
 import { SarvamService } from '../sarvam/sarvam.service';
-import { isSupportedLanguage } from '../sarvam/sarvam.types';
+import { isSupportedLanguage, GoalDiscovery } from '../sarvam/sarvam.types';
 import { VaultService } from '../vault/vault.service';
+import { WorkspaceService } from '../workspace/workspace.service';
+import { istDateKey } from '../common/ist';
 
 const ONBOARDING_TURNS_REQUIRED = 3;
 
@@ -24,6 +26,7 @@ export class ChatService {
     private readonly vault: VaultService,
     private readonly sarvam: SarvamService,
     private readonly localization: LocalizationService,
+    private readonly workspaces: WorkspaceService,
   ) {}
 
   private async requireSession(sessionId: string) {
@@ -100,10 +103,23 @@ export class ChatService {
       this.prisma.goal.findMany({ where: { sessionId }, orderBy: { createdAt: 'asc' } }),
       this.prisma.message.findMany({ where: { sessionId }, orderBy: { createdAt: 'asc' } }),
     ]);
+    let checklist: Awaited<ReturnType<WorkspaceService['ensureTodayChecklist']>> = {
+      items: [],
+      done: 0,
+      total: 0,
+      cutoffAt: toSessionDto(session).cutoffAt,
+    };
+    try {
+      checklist = await this.workspaces.ensureTodayChecklist(sessionId);
+    } catch (error) {
+      this.logger.warn(`Checklist load failed: ${String(error)}`);
+    }
     return {
       session: toSessionDto(session),
       goals: goals.map(toGoalDto),
       messages: messages.map(toChatMessageDto),
+      checklist: checklist.items,
+      cutoffAt: checklist.cutoffAt,
     };
   }
 
@@ -112,34 +128,7 @@ export class ChatService {
       throw new AppException('VALIDATION_FAILED', 'preferredLanguage is not one of the supported languages.');
     }
     const session = await this.requireSession(sessionId);
-    if (session.preferredLanguage !== preferredLanguage) {
-      // Keep vault/progress titles consistent with the newly selected language.
-      const goals = await this.prisma.goal.findMany({ where: { sessionId }, select: { id: true, title: true } });
-      for (const goal of goals) {
-        try {
-          const [translated] = await this.sarvam.translate([goal.title], preferredLanguage, 'auto');
-          if (translated?.trim() && translated.trim() !== goal.title) {
-            await this.prisma.goal.update({ where: { id: goal.id }, data: { title: translated.trim().slice(0, 160) } });
-          }
-        } catch (error) {
-          this.logger.warn(`Goal title language sync failed: ${String(error)}`);
-        }
-      }
-      const cards = await this.prisma.progressCard.findMany({
-        where: { sessionId },
-        select: { id: true, title: true },
-      });
-      for (const card of cards) {
-        try {
-          const [translated] = await this.sarvam.translate([card.title], preferredLanguage, 'auto');
-          if (translated?.trim() && translated.trim() !== card.title) {
-            await this.prisma.progressCard.update({ where: { id: card.id }, data: { title: translated.trim() } });
-          }
-        } catch (error) {
-          this.logger.warn(`Progress title language sync failed: ${String(error)}`);
-        }
-      }
-    }
+    await this.workspaces.syncLanguage(sessionId, preferredLanguage);
     const updated = await this.prisma.session.update({
       where: { id: sessionId },
       data: { preferredLanguage },
@@ -188,7 +177,8 @@ export class ChatService {
       });
       const turns = previousUserMessages.map((message) => message.text);
       const turnNumber = session.onboardingTurns + 1;
-      const analysis = await this.sarvam.analyzeOnboarding(turns, language, turnNumber);
+      const previousRejection = this.workspaces.previousRejection(session);
+      const analysis = await this.sarvam.analyzeOnboarding(turns, language, turnNumber, previousRejection);
       if (!analysis.meaningful) {
         replies.push(
           await this.addAssistantMessage(
@@ -221,6 +211,62 @@ export class ChatService {
       if (!analysis.goal || !analysis.diagnosis) {
         throw new AppException('SARVAM_UNAVAILABLE', 'The AI could not complete onboarding. Please send your message again.');
       }
+      const discovery: GoalDiscovery = analysis.discovery ?? { timeframeDays: 10, dailyMinutes: 30 };
+      const practicality = await this.workspaces.practicalityCheck(
+        analysis.goal.title,
+        discovery,
+        previousRejection ? turns.slice(-1) : turns,
+      );
+      const allocatedInr = session.depositInr;
+      const totalDays = session.durationDays;
+      if (practicality.verdict === 'rejected') {
+        await this.workspaces.saveRejectedPracticality(sessionId, analysis.goal.title, discovery, practicality);
+        const rejectedCard = {
+          verdict: 'rejected',
+          score: practicality.score,
+          title: 'Practicality check',
+          reason: practicality.reason,
+          summary: null,
+          timeframeDays: discovery.timeframeDays,
+          dailyMinutes: discovery.dailyMinutes,
+          allocatedInr,
+          totalDays,
+          todayItems: [],
+          counterProposal: practicality.counterProposal ?? 'Try a smaller daily goal for 10 days.',
+        };
+        replies.push(
+          await this.addAssistantMessage(
+            sessionId,
+            {
+              text: `Practicality score ${practicality.score}%. ${practicality.reason} ${practicality.counterProposal ?? ''} Send a revised goal to continue.`,
+              cardType: 'practicality',
+              cardPayload: rejectedCard,
+              suggestions: analysis.suggestions,
+            },
+            { language, localized: false, skipKeys: ['verdict'] },
+          ),
+        );
+        session = await this.requireSession(sessionId);
+        return { userMessage, replies, session: toSessionDto(session) };
+      }
+
+      const plan = await this.workspaces.generatePlan(
+        analysis.goal.title,
+        analysis.goal.category,
+        analysis.goal.proofRule,
+      );
+      let localizedSummary = plan.summary;
+      if (language !== 'en-IN') {
+        try {
+          localizedSummary = await this.localization.localizeText(plan.summary, language);
+        } catch (error) {
+          this.logger.warn(`Plan summary localization failed: ${String(error)}`);
+        }
+      }
+      await this.workspaces.saveAcceptedPlan(sessionId, plan, discovery, practicality.score, {
+        language,
+        text: localizedSummary,
+      });
       const existingGoal = await this.prisma.goal.findFirst({
         where: { sessionId, status: 'ACTIVE' },
         orderBy: { createdAt: 'asc' },
@@ -229,7 +275,8 @@ export class ChatService {
         await this.vault.createGoal(sessionId, {
           title: analysis.goal.title,
           category: analysis.goal.category,
-          proofRule: analysis.goal.proofRule,
+          proofRule: plan.proofRule || analysis.goal.proofRule,
+          language,
         });
       }
       const completed = await this.prisma.session.updateMany({
@@ -261,12 +308,55 @@ export class ChatService {
           { language, localized: true },
         ),
       );
+      const todayItems = plan.days[0]?.items ?? [];
+      replies.push(
+        await this.addAssistantMessage(
+          sessionId,
+          {
+            text: `Plan ready. ₹${allocatedInr} locked for ${totalDays} days at ₹${session.dailyBudgetInr}/day. Today's checklist is on the right.`,
+            cardType: 'practicality',
+            cardPayload: {
+              verdict: 'accepted',
+              score: practicality.score,
+              title: 'Practicality check passed',
+              reason: practicality.reason,
+              summary: plan.summary,
+              timeframeDays: discovery.timeframeDays,
+              dailyMinutes: discovery.dailyMinutes,
+              allocatedInr,
+              totalDays,
+              todayItems,
+              counterProposal: null,
+            },
+            suggestions: analysis.suggestions,
+          },
+          { language, localized: false, skipKeys: ['verdict'] },
+        ),
+      );
       session = await this.requireSession(sessionId);
+      try {
+        await this.workspaces.ensureTodayChecklist(sessionId);
+      } catch (error) {
+        this.logger.warn(`Checklist materialization failed: ${String(error)}`);
+      }
       return { userMessage, replies, session: toSessionDto(session) };
     }
 
     const goal = activeGoals[0] ?? null;
     if (goal) await this.vault.ensureTodayEnvelopes(sessionId);
+    let checklistTitles: string[] = [];
+    try {
+      const checklist = await this.workspaces.ensureTodayChecklist(sessionId);
+      checklistTitles = checklist.items.map((item) => item.title);
+    } catch (error) {
+      this.logger.warn(`Checklist context load failed: ${String(error)}`);
+    }
+    const todayStr = istDateKey();
+    const todayEnvelope = goal
+      ? await this.prisma.dailyEnvelope.findUnique({
+          where: { goalId_dateIst_kind: { goalId: goal.id, dateIst: todayStr, kind: 'DAILY' } },
+        })
+      : null;
     const historyRows = await this.prisma.message.findMany({
       where: { sessionId },
       orderBy: { createdAt: 'desc' },
@@ -284,6 +374,10 @@ export class ChatService {
       streak: session.currentStreak,
       unlockedInr: session.vaultUnlockedInr,
       lockedInr: session.vaultLockedInr,
+      proofRule: goal?.proofRule ?? null,
+      miniGoal: todayEnvelope?.downscaleAccepted ? todayEnvelope.miniGoal : null,
+      checklist: checklistTitles,
+      practicalityScore: session.practicalityScore,
     });
 
     if (!analysis.meaningful || analysis.intent === 'gibberish' || analysis.intent === 'off_topic') {
@@ -299,11 +393,26 @@ export class ChatService {
     }
 
     if (analysis.intent === 'goal_change' && analysis.newGoal) {
-      await this.vault.createGoal(sessionId, {
-        title: analysis.newGoal.title,
-        category: analysis.newGoal.category,
-        proofRule: analysis.newGoal.proofRule,
-      });
+      if (goal) {
+        // One goal per workspace: revise the active goal instead of creating duplicate mixed-context goals.
+        await this.prisma.goal.update({
+          where: { id: goal.id },
+          data: {
+            title: analysis.newGoal.title,
+            sourceTitle: analysis.newGoal.title,
+            sourceLanguage: language,
+            category: analysis.newGoal.category.toUpperCase() as 'READING' | 'CLEANING' | 'FITNESS' | 'STUDY' | 'CUSTOM',
+            proofRule: analysis.newGoal.proofRule,
+          },
+        });
+      } else {
+        await this.vault.createGoal(sessionId, {
+          title: analysis.newGoal.title,
+          category: analysis.newGoal.category,
+          proofRule: analysis.newGoal.proofRule,
+          language,
+        });
+      }
       replies.push(
         await this.addAssistantMessage(
           sessionId,

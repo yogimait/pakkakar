@@ -1,9 +1,9 @@
 {
-  "runId": "pw-2026-12-27T10-20-30-064Z",
-  "updatedAt": "2026-12-27T10:20:30.064Z",
-  "environment": "http://localhost:3100 -> http://localhost:4000 (live)",
+  "runId": "pw-2026-12-27T15-28-16-478Z",
+  "updatedAt": "2026-12-27T15:28:16.478Z",
+  "environment": "http://localhost:3100 -> http://localhost:4010 (mock)",
   "totals": {
-    "pass": 54,
+    "pass": 56,
     "fail": 0,
     "blocked": 0,
     "unexercised": 0
@@ -16,7 +16,7 @@
       "locale": "hi-IN",
       "evidence": "3 HI turns yield Hindi reply, Hindi suggestions, diagnosis, and goal.",
       "status": "pass",
-      "spec": "e2e/02-flows-localization.spec.ts:108"
+      "spec": "e2e/02-flows-localization.spec.ts:107"
     },
     {
       "id": "C02",
@@ -34,7 +34,7 @@
       "locale": "pa-IN",
       "evidence": "3 PA turns yield Gurmukhi replies, diagnosis, and goal.",
       "status": "pass",
-      "spec": "e2e/02-flows-localization.spec.ts:108"
+      "spec": "e2e/02-flows-localization.spec.ts:107"
     },
     {
       "id": "C05",
@@ -154,31 +154,13 @@
       "spec": "e2e/01-bootstrap-sessions.spec.ts:17"
     },
     {
-      "id": "L01-LIVE",
-      "priority": "P0",
-      "mode": "Live (:4000)",
-      "locale": "pa-IN",
-      "evidence": "Fresh PA session localized via live /translate/ui with zero leftover English UI.",
-      "status": "pass",
-      "spec": "e2e/live.spec.ts:16"
-    },
-    {
       "id": "L02",
       "priority": "P0",
       "mode": "Mock + localized fixture",
       "locale": "hi-IN -> en-IN -> pa-IN -> hi-IN",
       "evidence": "Atomic language switch updates UI labels, suggestions, cards, and persists across reload.",
       "status": "pass",
-      "spec": "e2e/02-flows-localization.spec.ts:108"
-    },
-    {
-      "id": "L02-LIVE",
-      "priority": "P0",
-      "mode": "Live (:4000)",
-      "locale": "pa-IN -> hi-IN",
-      "evidence": "Atomic language switch PA->HI via live /translate/ui + /language with <=2 paid calls total.",
-      "status": "pass",
-      "spec": "e2e/live.spec.ts:16"
+      "spec": "e2e/02-flows-localization.spec.ts:107"
     },
     {
       "id": "L03",
@@ -187,7 +169,7 @@
       "locale": "hi-IN / en-IN",
       "evidence": "Failed switch shows localized overlay Retry/Cancel without mixing UI locales.",
       "status": "pass",
-      "spec": "e2e/02-flows-localization.spec.ts:108"
+      "spec": "e2e/02-flows-localization.spec.ts:107"
     },
     {
       "id": "L04",
@@ -205,7 +187,52 @@
       "locale": "hi-IN / pa-IN",
       "evidence": "Suggestions, status copy, aria-labels match active locale cleanly.",
       "status": "pass",
-      "spec": "e2e/02-flows-localization.spec.ts:108"
+      "spec": "e2e/02-flows-localization.spec.ts:107"
+    },
+    {
+      "id": "MW01",
+      "priority": "P0",
+      "mode": "Browser Contract",
+      "locale": "en-IN",
+      "evidence": "Practicality rejected shows counter-proposal with empty checklist/disabled proof; accepted unlocks checklist, practicality %, 1s countdown, and ₹20 proof.",
+      "status": "pass",
+      "spec": "e2e/05-multi-workspace.spec.ts:714"
+    },
+    {
+      "id": "MW02",
+      "priority": "P0",
+      "mode": "Browser Contract",
+      "locale": "en-IN",
+      "evidence": "Proof verdict held shows amber Reward held + Held stamp + Confidence bar and resolves to Verified + ₹20 unlocked cleanly.",
+      "status": "pass",
+      "spec": "e2e/05-multi-workspace.spec.ts:714"
+    },
+    {
+      "id": "MW03",
+      "priority": "P0",
+      "mode": "Browser Contract",
+      "locale": "en-IN",
+      "evidence": "Isolated workspaces switch independently, Global Wallet sums ₹400 allocated across 2 workspaces, and Vault drawer removes Add-goal form.",
+      "status": "pass",
+      "spec": "e2e/05-multi-workspace.spec.ts:714"
+    },
+    {
+      "id": "MW04",
+      "priority": "P0",
+      "mode": "Browser Contract",
+      "locale": "hi-IN -> en-IN",
+      "evidence": "Switching hi-IN -> en-IN refreshes goals, checklist, workspaces, progress, and cards atomically leaving zero Devanagari text.",
+      "status": "pass",
+      "spec": "e2e/05-multi-workspace.spec.ts:829"
+    },
+    {
+      "id": "MW05",
+      "priority": "P0",
+      "mode": "Browser Contract",
+      "locale": "en-IN",
+      "evidence": "Legacy stored session claimed cleanly via /workspaces/claim and 409 claim failure keeps single-session fallback intact; 390px drawers trap focus and stay within viewport.",
+      "status": "pass",
+      "spec": "e2e/05-multi-workspace.spec.ts:829"
     },
     {
       "id": "P01",
@@ -250,7 +277,7 @@
       "locale": "en-IN",
       "evidence": "Progress Vault search handles empty, Unicode/punctuation query cleanly.",
       "status": "pass",
-      "spec": "e2e/03-proof-drawers-validation.spec.ts:156"
+      "spec": "e2e/03-proof-drawers-validation.spec.ts:150"
     },
     {
       "id": "P16",
@@ -259,7 +286,7 @@
       "locale": "en-IN",
       "evidence": "XSS-like HTML tags in chat/goal render as escaped literal text without DOM execution.",
       "status": "pass",
-      "spec": "e2e/03-proof-drawers-validation.spec.ts:156"
+      "spec": "e2e/03-proof-drawers-validation.spec.ts:150"
     },
     {
       "id": "S01",
@@ -304,7 +331,7 @@
       "locale": "hi-IN / pa-IN / od-IN",
       "evidence": "Blank, unsupported (fr-FR), and deprecated or-IN rejected with 400 VALIDATION_FAILED; session locale preserved.",
       "status": "pass",
-      "spec": "e2e/01-bootstrap-sessions.spec.ts:209"
+      "spec": "e2e/01-bootstrap-sessions.spec.ts:220"
     },
     {
       "id": "S08",
@@ -313,7 +340,7 @@
       "locale": "hi-IN",
       "evidence": "Opening the Passbook shows bundled Hindi waking text, updates once at 8s to slow copy, zero dummy balances.",
       "status": "pass",
-      "spec": "e2e/01-bootstrap-sessions.spec.ts:275"
+      "spec": "e2e/01-bootstrap-sessions.spec.ts:286"
     },
     {
       "id": "S09",
@@ -322,7 +349,7 @@
       "locale": "hi-IN",
       "evidence": "Failed boot renders localized sleepy Retry without indefinite spinner and recovers cleanly in 1 request.",
       "status": "pass",
-      "spec": "e2e/01-bootstrap-sessions.spec.ts:275"
+      "spec": "e2e/01-bootstrap-sessions.spec.ts:286"
     },
     {
       "id": "U01",
@@ -403,7 +430,7 @@
       "locale": "hi-IN",
       "evidence": "Verified single 8s threshold copy switch, sleepy recovery banner, and single retry trigger.",
       "status": "pass",
-      "spec": "e2e/01-bootstrap-sessions.spec.ts:275"
+      "spec": "e2e/01-bootstrap-sessions.spec.ts:286"
     },
     {
       "id": "U10",
@@ -421,7 +448,7 @@
       "locale": "en-IN",
       "evidence": "Vault and Progress drawers trap Tab focus inside dialog and Escape restores focus to opener.",
       "status": "pass",
-      "spec": "e2e/03-proof-drawers-validation.spec.ts:156"
+      "spec": "e2e/03-proof-drawers-validation.spec.ts:150"
     },
     {
       "id": "U12",
@@ -478,22 +505,13 @@
       "spec": "e2e/03-proof-drawers-validation.spec.ts:23"
     },
     {
-      "id": "V11-LIVE",
-      "priority": "P0",
-      "mode": "Live (:4000)",
-      "locale": "pa-IN / hi-IN",
-      "evidence": "/translate/ui served both PA and HI label dictionaries within 4-op cap.",
-      "status": "pass",
-      "spec": "e2e/live.spec.ts:16"
-    },
-    {
       "id": "V12",
       "priority": "P0",
       "mode": "Mock",
       "locale": "od-IN",
       "evidence": "Unsupported language rejected 400 on /translate and /translate/ui; od-IN accepted and applied cleanly.",
       "status": "pass",
-      "spec": "e2e/01-bootstrap-sessions.spec.ts:209"
+      "spec": "e2e/01-bootstrap-sessions.spec.ts:220"
     }
   ]
 }

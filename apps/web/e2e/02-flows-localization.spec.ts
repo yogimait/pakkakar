@@ -96,12 +96,11 @@ test('C02+C05+C14+U08+C10+C12+C13+G11+C09+C11 English flow, gibberish, suggestio
   await sendChat(page, 'What are my goals and how much did I unlock?');
   await expect(page.locator('main > div.items-start').last()).toContainText('₹');
 
-  // C11: Explicit goal creation via Vault
-  await page.getByRole('banner').getByRole('button', { name: 'Vault Ledger & Goals' }).click();
-  await page.getByRole('button', { name: 'Add goal' }).click();
-  await page.locator('[role="dialog"] input').first().fill('Practice 5 math problems');
-  await page.getByRole('button', { name: 'Save goal' }).click();
-  await expect(page.getByRole('dialog')).toContainText('Practice 5 math problems');
+  // C11: Launch a second isolated goal workspace via "+ New goal session"
+  await page.getByRole('button', { name: 'New goal session' }).click();
+  await expect(page.locator('header')).toContainText('₹200');
+  await expect(page.getByRole('region', { name: 'Global wallet' })).toContainText('₹400');
+  await expect(page.getByRole('region', { name: 'Goal sessions' }).locator('ul > li')).toHaveCount(2);
   await context.close();
 });
 
@@ -173,6 +172,8 @@ test('C01+C03+L02+L03+L05 [fixture] HI and PA onboarding, history switch HI->EN-
   await page.locator('header select').selectOption('en-IN');
   await expect.poll(() => page.evaluate(() => document.documentElement.lang)).toBe('en-IN');
   await expect(page.locator('main')).toContainText('Recommended approach');
+  // Switching from HI -> EN must not leave Devanagari goal/pane titles behind
+  await expect(page.locator('aside').nth(1)).not.toContainText(/[\u0900-\u097F]/);
 
   await page.locator('header select').selectOption('pa-IN');
   await expect.poll(() => page.evaluate(() => document.documentElement.lang)).toBe('pa-IN');

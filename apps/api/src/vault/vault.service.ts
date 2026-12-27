@@ -8,6 +8,7 @@ import {
 } from '@prisma/client';
 import { AppException } from '../common/errors/app.exception';
 import { addDaysIst, istDateKey } from '../common/ist';
+import { detectLanguageFromText } from '../common/language';
 import { LocalizationService } from '../common/localization.service';
 import {
   toEnvelopeDto,
@@ -136,16 +137,19 @@ export class VaultService {
   async createSession(input: {
     name?: string;
     preferredLanguage?: string;
+    ownerId?: string;
     isDemo?: boolean;
   }): Promise<ReturnType<typeof toSessionDto>> {
     const language = input.preferredLanguage === undefined ? 'hi-IN' : input.preferredLanguage;
     if (!isSupportedLanguage(language)) {
       throw new AppException('VALIDATION_FAILED', 'preferredLanguage is not one of the supported languages.');
     }
+    const ownerId = input.ownerId?.trim() || null;
     return this.prisma.$transaction(async (tx) => {
       const created = await tx.session.create({
         data: {
           name: input.name?.trim() || null,
+          ownerId,
           preferredLanguage: language,
           isDemo: input.isDemo ?? false,
           depositInr: DEFAULT_DEPOSIT_INR,
@@ -253,7 +257,7 @@ export class VaultService {
 
   async createGoal(
     sessionId: string,
-    input: { title: string; category?: string; proofRule?: string },
+    input: { title: string; category?: string; proofRule?: string; language?: string },
   ): Promise<{ goal: ReturnType<typeof toGoalDto>; envelope: ReturnType<typeof toEnvelopeDto> | null; session: ReturnType<typeof toSessionDto> }> {
     const title = input.title?.trim();
     if (!title) throw new AppException('VALIDATION_FAILED', 'Goal title is required.');
@@ -264,10 +268,13 @@ export class VaultService {
     return this.prisma.$transaction(async (tx) => {
       await this.lockSession(tx, sessionId);
       const session = await this.requireSession(tx, sessionId);
+      const cleanTitle = title.slice(0, 160);
       const goal = await tx.goal.create({
         data: {
           sessionId,
-          title: title.slice(0, 160),
+          title: cleanTitle,
+          sourceTitle: cleanTitle,
+          sourceLanguage: input.language ?? detectLanguageFromText(cleanTitle),
           category,
           proofRule: input.proofRule?.trim()?.slice(0, 400) || 'A fresh photo or short voice note showing the finished work.',
           dailyStakeInr: 0,
@@ -328,7 +335,7 @@ export class VaultService {
       if (!envelope || envelope.status !== 'LOCKED' || envelope.downscaleAccepted) return null;
       const updated = await tx.dailyEnvelope.update({
         where: { id: envelope.id },
-        data: { miniGoal, downscaleAccepted: false },
+        data: { miniGoal, miniGoalSource: miniGoal, downscaleAccepted: false },
       });
       return { envelope: updated, goalTitle: goal.title };
     });
@@ -360,6 +367,7 @@ export class VaultService {
         data: {
           downscaleAccepted: accept,
           miniGoal: accept ? envelope.miniGoal : null,
+          miniGoalSource: accept ? envelope.miniGoalSource ?? envelope.miniGoal : null,
         },
       });
       return {
@@ -599,6 +607,11 @@ export class VaultService {
             }
             forfeitedThisRun += 1;
           }
+
+          await tx.checklistItem.updateMany({
+            where: { sessionId, dateIst: { lt: today }, status: { in: ['PENDING', 'VERIFYING', 'HELD'] } },
+            data: { status: 'FORFEITED' },
+          });
 
           const forfeitedDates = [...new Set(
             [...existing.values()]

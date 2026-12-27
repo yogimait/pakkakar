@@ -167,11 +167,22 @@ test('S02+S03+S04+L04 reload keeps session, stale ID recovers once, corrupt loca
   expect(sid2).toBe(sid1);
   expect(createCalls).toBe(0);
 
-  // S03 + L04: Stale session ID + corrupt UI dictionary + invalid stored language
+  // S03 + L04: Stale sessionId with preserved ownerId restores existing workspace (0 extra creates),
+  // then stale sessionId with fresh ownerId + corrupt localStorage creates exactly 1 session.
   await page.evaluate(() => {
     localStorage.setItem('pakkakar_session_id', 'stale_missing_session_999');
     localStorage.setItem('pakkakar_preferred_language', 'xx-INVALID');
-    localStorage.setItem('pakkakar_ui_labels_v3_hi-IN', '{corrupt-json');
+    localStorage.setItem('pakkakar_ui_labels_v4_hi-IN', '{corrupt-json');
+  });
+  await page.reload();
+  await expect(page.locator('header')).toBeVisible();
+  const sidRecovered = await page.evaluate(() => localStorage.getItem('pakkakar_session_id'));
+  expect(sidRecovered).toBe(sid1);
+  expect(createCalls).toBe(0);
+
+  await page.evaluate(() => {
+    localStorage.setItem('pakkakar_owner_id', 'fresh-stale-owner-' + Date.now());
+    localStorage.setItem('pakkakar_session_id', 'stale_missing_session_999');
   });
   await page.reload();
   await expect(page.locator('header')).toBeVisible();
@@ -306,6 +317,25 @@ test('S08+S09+U09 8s waking slow threshold, sleepy Retry on boot failure, single
   let sessionPosts = 0;
   let blockSession = true;
   let releaseSession: (() => void) | null = null;
+  await page.route('**/api/v1/workspaces*', async (route) => {
+    if (blockSession) {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          status: true,
+          statusCode: 200,
+          data: {
+            ownerId: 'boot-test-owner',
+            wallet: { allocatedInr: 0, lockedInr: 0, unlockedInr: 0, forfeitedInr: 0 },
+            workspaces: [],
+          },
+        }),
+      });
+      return;
+    }
+    await route.continue();
+  });
   await page.route('**/api/v1/sessions', async (route) => {
     if (route.request().method() === 'POST') {
       sessionPosts += 1;

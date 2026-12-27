@@ -11,6 +11,7 @@ import {
 import { ChatService } from '../chat/chat.service';
 import { FirstStepService } from '../firststep/firststep.service';
 import { VaultService } from '../vault/vault.service';
+import { WorkspaceService } from '../workspace/workspace.service';
 
 @Controller('sessions')
 export class SessionsController {
@@ -18,6 +19,7 @@ export class SessionsController {
     private readonly vault: VaultService,
     private readonly chat: ChatService,
     private readonly firstStep: FirstStepService,
+    private readonly workspaces: WorkspaceService,
   ) {}
 
   @Post()
@@ -25,6 +27,7 @@ export class SessionsController {
     return this.vault.createSession({
       name: dto.name,
       preferredLanguage: dto.preferredLanguage,
+      ownerId: dto.ownerId,
     });
   }
 
@@ -50,7 +53,7 @@ export class SessionsController {
 
   @Post(':id/goals')
   createGoal(@Param('id') id: string, @Body() dto: CreateGoalDto) {
-    return this.vault.createGoal(id, dto);
+    return this.vault.createGoal(id, { ...dto });
   }
 
   @Get(':id/vault')
@@ -76,5 +79,10 @@ export class SessionsController {
   @Get(':id/progress')
   progress(@Param('id') id: string, @Query('q') q?: string) {
     return this.chat.progress(id, q);
+  }
+
+  @Get(':id/checklist')
+  checklist(@Param('id') id: string) {
+    return this.workspaces.ensureTodayChecklist(id);
   }
 }

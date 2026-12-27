@@ -5,6 +5,7 @@ const baseUrl = new URL(process.env.BASE_URL || 'http://localhost:4010');
 const prefix = '/api/v1';
 const zeroHash = '0'.repeat(64);
 export const goodAnswer = 'The second point says to explain the main idea with one example.';
+export const proofThreshold = 80;
 export const absentId = '00000000-0000-4000-8000-000000000000';
 
 export class FatalSarvamError extends Error {}
@@ -68,6 +69,26 @@ export function card(messages, type, mode) {
   const message = messages.find(({ cardType, cardPayload }) => cardType === type && (!mode || cardPayload?.mode === mode));
   assert.ok(message?.cardPayload, `Missing ${type}${mode ? ` (${mode})` : ''}: ${JSON.stringify(messages).slice(0, 1500)}`);
   return message.cardPayload;
+}
+
+export function acceptedPracticality(replies) {
+  const plan = card(replies, 'practicality');
+  assert.equal(plan.verdict, 'accepted');
+  assert.ok(Number.isInteger(plan.score) && plan.score >= 50 && plan.score <= 100);
+  for (const text of [plan.title, plan.reason, plan.summary]) assert.ok(text?.trim());
+  for (const value of [plan.timeframeDays, plan.dailyMinutes, plan.allocatedInr, plan.totalDays]) {
+    assert.ok(Number.isInteger(value) && value > 0);
+  }
+  assert.ok(plan.todayItems.length > 0);
+  for (const item of plan.todayItems) assert.ok(item.title?.trim() && item.proofRequirement?.trim());
+  assert.equal(plan.counterProposal, null);
+  return plan;
+}
+
+export function assertProofRetry(messages, submissionId, available) {
+  assert.equal(card(messages, 'verification_result').retryAvailable, available);
+  if (available) assert.equal(card(messages, 'proof_request', 'retake').submissionId, submissionId);
+  else assert.ok(messages.every(({ cardType }) => cardType !== 'proof_request'));
 }
 
 export async function wav(audioUrl) {

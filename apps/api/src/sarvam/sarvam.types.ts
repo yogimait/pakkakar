@@ -14,12 +14,42 @@ export interface DiagnosisResult {
   confidence: number;
 }
 
+export interface GoalDiscovery {
+  timeframeDays: number;
+  dailyMinutes: number;
+}
+
 export interface OnboardingTurnResult {
   meaningful: boolean;
   reply: string;
   suggestions: string[];
   goal: GoalExtraction | null;
   diagnosis: DiagnosisResult | null;
+  discovery?: GoalDiscovery;
+}
+
+export interface PracticalityResult {
+  score: number;
+  verdict: 'accepted' | 'rejected';
+  reason: string;
+  counterProposal: string | null;
+}
+
+export interface PlanItem {
+  title: string;
+  proofRequirement: string;
+}
+
+export interface PlanDay {
+  day: number;
+  focus: string;
+  items: PlanItem[];
+}
+
+export interface GoalPlan {
+  summary: string;
+  proofRule: string;
+  days: PlanDay[];
 }
 
 export type ChatIntent = 'excuse' | 'stuck' | 'goal_change' | 'general' | 'proof_help' | 'gibberish' | 'off_topic';
@@ -52,6 +82,10 @@ export interface MessageAnalysisInput {
   streak?: number;
   unlockedInr?: number;
   lockedInr?: number;
+  proofRule?: string | null;
+  miniGoal?: string | null;
+  checklist?: string[];
+  practicalityScore?: number | null;
 }
 
 export interface GoalExtraction {

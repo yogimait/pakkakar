@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 
 export const GENESIS_HASH = '0'.repeat(64);
-export const VERIFIED_MIN_SCORE = 85;
+export const VERIFIED_MIN_SCORE = 80;
 export const CLARIFY_MIN_SCORE = 60;
 export const DHASH_DUPLICATE_MAX_DISTANCE = 8;
 

@@ -100,7 +100,7 @@ export function CameraCaptureModal({
       role="dialog"
       aria-modal="true"
       aria-label={labels.liveProofPhoto}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--backdrop)] p-4 backdrop-blur-[3px]"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-[var(--backdrop)] p-0 backdrop-blur-[3px] sm:items-center sm:p-4"
     >
       <input
         ref={fallbackInputRef}
@@ -109,7 +109,7 @@ export function CameraCaptureModal({
         onChange={(e) => void handleFallbackFile(e)}
         className="hidden"
       />
-      <div className="animate-msg-enter w-full max-w-[440px] overflow-hidden rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] shadow-[var(--shadow-overlay)]">
+      <div className="animate-msg-enter w-full max-w-[440px] overflow-hidden rounded-t-3xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[var(--shadow-overlay)] sm:rounded-3xl sm:pb-0">
         <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-5 py-4">
           <h2 className="font-display text-[18px] font-semibold text-[var(--ink-primary)]">
             {labels.liveProofPhoto}

@@ -100,6 +100,7 @@ function CountdownDial({
   settled,
   leftSuffix,
   timeLabel,
+  size = 132,
 }: {
   cutoffIso: string | null | undefined;
   nowMs: number;
@@ -107,13 +108,13 @@ function CountdownDial({
   settled: boolean;
   leftSuffix: string;
   timeLabel: string;
+  size?: number;
 }) {
   const remainingMs = cutoffIso ? Math.max(0, new Date(cutoffIso).getTime() - nowMs) : 0;
   const fullDayMs = 24 * 3600_000;
   const ratio = settled ? 1 : Math.max(0.05, Math.min(1, remainingMs / fullDayMs));
   const urgent = !settled && remainingMs > 0 && remainingMs < 2 * 3600_000;
 
-  const size = 132;
   const stroke = 4;
   const r = (size - stroke) / 2;
   const circ = 2 * Math.PI * r;
@@ -127,7 +128,8 @@ function CountdownDial({
 
   return (
     <div
-      className="relative flex h-[132px] w-[132px] shrink-0 items-center justify-center"
+      style={{ width: size, height: size }}
+      className="relative flex shrink-0 items-center justify-center"
       aria-label={`${timeLabel} ${countdown} ${leftSuffix}`}
     >
       <svg
@@ -159,7 +161,11 @@ function CountdownDial({
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-        <span className="font-mono-tabular text-[18px] font-medium tracking-tight leading-none text-[var(--hero-ink)]">
+        <span
+          className={`font-mono-tabular font-medium tracking-tight leading-none text-[var(--hero-ink)] ${
+            size < 120 ? 'text-[15px]' : 'text-[18px]'
+          }`}
+        >
           {countdown}
         </span>
         <span className="mt-1.5 text-[10px] font-medium tracking-widest text-[var(--hero-muted)] uppercase">
@@ -339,8 +345,12 @@ function MissionBoardContent({
         /* MINIMAL ACTIVE MISSION CONTROL */
         <>
           {/* Hero Jewel Instrument Card */}
-          <div className="mission-hero-surface relative overflow-hidden rounded-[28px] p-7 sm:p-9">
-            <div className="relative z-10 flex flex-col gap-7 md:flex-row md:items-center md:justify-between">
+          <div
+            className={`mission-hero-surface relative overflow-hidden ${
+              compact ? 'rounded-[22px] p-5' : 'rounded-[28px] p-7 sm:p-9'
+            }`}
+          >
+            <div className="relative z-10 flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-3 text-[12px] font-medium text-[var(--hero-muted)]">
                   <span
@@ -367,8 +377,12 @@ function MissionBoardContent({
                   )}
                 </div>
 
-                <div className="mt-3 flex items-baseline gap-2.5">
-                  <span className="tabular-nums font-display text-[48px] font-semibold leading-none tracking-[-0.03em] text-[var(--hero-ink)] sm:text-[56px]">
+                <div className="mt-2.5 flex items-baseline gap-2.5">
+                  <span
+                    className={`tabular-nums font-display font-semibold leading-none tracking-[-0.03em] text-[var(--hero-ink)] ${
+                      compact ? 'text-[40px]' : 'text-[48px] sm:text-[56px]'
+                    }`}
+                  >
                     {formatInr(todayAmount)}
                   </span>
                   <span className="text-[13px] text-[var(--hero-muted)]">
@@ -376,11 +390,15 @@ function MissionBoardContent({
                   </span>
                 </div>
 
-                <h2 className="font-display mt-3 line-clamp-2 max-w-[30ch] text-[22px] font-semibold leading-[1.24] tracking-[-0.015em] text-[var(--hero-ink)] sm:text-[26px]">
+                <h2
+                  className={`font-display mt-2.5 line-clamp-2 max-w-[30ch] font-semibold leading-[1.24] tracking-[-0.015em] text-[var(--hero-ink)] ${
+                    compact ? 'text-[20px]' : 'text-[22px] sm:text-[26px]'
+                  }`}
+                >
                   {primaryGoal?.title ?? labels.noGoalsYet}
                 </h2>
 
-                <div className="mt-6">
+                <div className="mt-5">
                   <button
                     type="button"
                     disabled={!canSendProof}
@@ -388,7 +406,9 @@ function MissionBoardContent({
                       onTriggerProof();
                       onAfterAction?.();
                     }}
-                    className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-full bg-[var(--hero-cta-bg)] px-6 py-2.5 text-[13.5px] font-semibold text-[var(--hero-cta-ink)] transition-transform duration-150 hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:translate-y-0"
+                    className={`inline-flex min-h-[46px] items-center justify-center gap-2 rounded-full bg-[var(--hero-cta-bg)] px-6 py-2.5 text-[13.5px] font-semibold text-[var(--hero-cta-ink)] transition-transform duration-150 hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:translate-y-0 ${
+                      compact ? 'w-full' : ''
+                    }`}
                   >
                     <Camera className="h-4 w-4" />
                     <span>{labels.contextSubmitProof}</span>
@@ -396,7 +416,7 @@ function MissionBoardContent({
                 </div>
               </div>
 
-              <div className="flex shrink-0 items-center justify-center gap-5 self-center md:self-auto">
+              <div className="flex shrink-0 items-center justify-center gap-4 self-center sm:gap-5 md:self-auto">
                 {countdown && (
                   <CountdownDial
                     cutoffIso={effectiveCutoff}
@@ -405,13 +425,16 @@ function MissionBoardContent({
                     settled={settledToday}
                     leftSuffix={labels.leftSuffix}
                     timeLabel={labels.timeLeftToProve}
+                    size={compact ? 112 : 132}
                   />
                 )}
-                {!compact && (
-                  <div className="hidden sm:block">
-                    <Bahi state={bahiState} size={76} interactive showAura onDark />
-                  </div>
-                )}
+                <Bahi
+                  state={bahiState}
+                  size={compact ? 58 : 76}
+                  interactive
+                  showAura
+                  onDark
+                />
               </div>
             </div>
           </div>
@@ -637,7 +660,7 @@ export function ExecutionDrawer({ open, onClose, ...shared }: ExecutionDrawerPro
         role="dialog"
         aria-modal="true"
         aria-label={shared.labels.todaysChecklist}
-        className="animate-drawer-in flex h-dvh w-full max-w-[400px] flex-col border-l border-[var(--border-hairline)] bg-[var(--bg-canvas)] shadow-[var(--shadow-overlay)]"
+        className="animate-drawer-in flex h-dvh w-[min(100vw,400px)] flex-col border-l border-[var(--border-hairline)] bg-[var(--bg-canvas)] shadow-[var(--shadow-overlay)]"
       >
         <div className="flex shrink-0 items-center justify-between border-b border-[var(--border-subtle)] px-4 py-3">
           <h2 className="font-display text-[18px] font-semibold text-[var(--ink-primary)]">
@@ -654,7 +677,7 @@ export function ExecutionDrawer({ open, onClose, ...shared }: ExecutionDrawerPro
           </button>
         </div>
 
-        <div className="quiet-scroll min-h-0 flex-1 overflow-y-auto p-4">
+        <div className="quiet-scroll min-h-0 flex-1 overflow-y-auto px-4 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
           <MissionBoardContent {...shared} compact onAfterAction={onClose} />
         </div>
       </aside>

@@ -224,7 +224,7 @@ export function ChatComposer({
   const canUploadProof = activeTarget !== null;
 
   return (
-    <footer className="relative z-10 shrink-0 px-3 pt-1 pb-[max(0.85rem,env(safe-area-inset-bottom))] sm:px-5 xl:px-3.5">
+    <footer className="relative z-10 shrink-0 px-2.5 pt-1 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-5 xl:px-3.5">
       <input
         ref={imageInputRef}
         type="file"
@@ -382,7 +382,7 @@ export function ChatComposer({
               onKeyDown={handleKeyDown}
               placeholder={labels.composerPlaceholder}
               aria-label={labels.composerPlaceholder}
-              className="max-h-[120px] min-h-[44px] flex-1 resize-none bg-transparent px-2 py-2.5 text-[15px] leading-snug text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none disabled:opacity-60"
+              className="max-h-[120px] min-h-[44px] flex-1 resize-none bg-transparent px-2 py-2.5 text-[16px] leading-snug text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none disabled:opacity-60 sm:text-[15px]"
             />
 
             <button

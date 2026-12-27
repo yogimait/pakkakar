@@ -128,41 +128,48 @@ export function ChatStream({
       >
         <div className="mx-auto flex w-full max-w-[680px] flex-col gap-3">
           {messages.length === 0 && !pendingProgress && !sendingChat ? (
-            <section className="mx-auto flex w-full max-w-[520px] flex-col items-center py-6 text-center sm:py-10 xl:items-start xl:py-6 xl:text-left">
-              <div className="mb-5 xl:hidden">
-                <Bahi state="greeting" size={76} interactive showAura />
+            <section className="mx-auto flex w-full max-w-[520px] flex-col items-stretch py-2 sm:py-6 xl:items-start xl:py-6 xl:text-left">
+              {/* Mobile / tablet signature dark jewel Bhai spotlight */}
+              <div className="mission-hero-surface rounded-[24px] p-6 text-center xl:hidden">
+                <div className="mb-5 flex justify-center">
+                  <Bahi state="greeting" size={76} interactive showAura onDark />
+                </div>
+
+                <h2 className="font-display mx-auto max-w-[18ch] text-[25px] font-semibold leading-[1.16] tracking-[-0.02em] text-[var(--hero-ink)] sm:text-[30px]">
+                  {labels.emptyHeading}
+                </h2>
+
+                <p className="mx-auto mt-2.5 max-w-[40ch] text-[14px] leading-[1.58] text-[var(--hero-muted)]">
+                  {labels.emptyBody}
+                </p>
+
+                <div className="mt-5 flex w-full flex-col gap-2">
+                  {starterExamples.map((example) => (
+                    <button
+                      key={example}
+                      type="button"
+                      onClick={() => onPrefillComposer(example)}
+                      className="group flex min-h-[44px] items-center justify-between gap-2.5 rounded-xl bg-[var(--hero-cta-bg)] px-4 py-2 text-left text-[13.5px] font-semibold text-[var(--hero-cta-ink)] transition-transform duration-150 hover:-translate-y-0.5"
+                    >
+                      <span>{example}</span>
+                      <ArrowUpRight className="h-4 w-4 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                    </button>
+                  ))}
+                  {mood !== 'focus' && (
+                    <button
+                      type="button"
+                      onClick={() => onPrefillComposer(labels.askBahiPromptStart)}
+                      className="flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-[var(--hero-border)] bg-[var(--hero-surface)] px-4 py-2 text-[13.5px] font-medium text-[var(--hero-ink)] transition-colors hover:bg-white/15 lg:hidden"
+                    >
+                      <span>{labels.askBahiPromptStart}</span>
+                    </button>
+                  )}
+                </div>
               </div>
 
-              <h2 className="font-display max-w-[18ch] text-[24px] font-semibold leading-[1.18] tracking-[-0.02em] text-[var(--ink-primary)] sm:text-[28px] xl:hidden">
-                {labels.emptyHeading}
-              </h2>
-
-              <p className="mt-2.5 max-w-[40ch] text-[13.5px] leading-[1.58] text-[var(--ink-secondary)] xl:mt-0 xl:text-[13px] xl:text-[var(--ink-muted)]">
+              <p className="hidden max-w-[40ch] text-[13px] leading-[1.58] text-[var(--ink-muted)] xl:block">
                 {labels.emptyBody}
               </p>
-
-              <div className="mt-5 flex w-full flex-col gap-2 xl:hidden">
-                {starterExamples.map((example) => (
-                  <button
-                    key={example}
-                    type="button"
-                    onClick={() => onPrefillComposer(example)}
-                    className="group flex min-h-[44px] items-center justify-between gap-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-3.5 py-2 text-left text-[13.5px] font-medium text-[var(--ink-primary)] shadow-[var(--shadow-pill)] transition-transform duration-150 hover:-translate-y-0.5 hover:border-[var(--border-strong)]"
-                  >
-                    <span>{example}</span>
-                    <ArrowUpRight className="h-4 w-4 shrink-0 text-[var(--accent-primary)] transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
-                  </button>
-                ))}
-                {mood !== 'focus' && (
-                  <button
-                    type="button"
-                    onClick={() => onPrefillComposer(labels.askBahiPromptStart)}
-                    className="flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--accent-soft)] px-4 py-2 text-[13.5px] font-medium text-[var(--accent-primary)] transition-colors hover:bg-[var(--bg-elevated)] lg:hidden"
-                  >
-                    <span>{labels.askBahiPromptStart}</span>
-                  </button>
-                )}
-              </div>
             </section>
           ) : null}
 
@@ -208,7 +215,7 @@ export function ChatStream({
                     isUser
                       ? 'max-w-[88%] rounded-[20px] rounded-br-[6px] border border-[var(--border-user-bubble)] bg-[var(--bg-user-bubble)] px-4 py-2.5 text-[var(--ink-primary)] md:max-w-[54ch]'
                       : hasCard
-                        ? 'w-full rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] p-5 text-[var(--ink-primary)] shadow-[var(--shadow-card)]'
+                        ? 'w-full rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] p-4 text-[var(--ink-primary)] shadow-[var(--shadow-card)] sm:p-5'
                         : 'max-w-[94%] px-0.5 py-0.5 text-[var(--ink-primary)] md:max-w-[64ch]'
                   }
                 >

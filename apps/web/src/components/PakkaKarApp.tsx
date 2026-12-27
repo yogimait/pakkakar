@@ -1361,8 +1361,8 @@ export function PakkaKarApp() {
             </div>
           </div>
 
-          {/* Mobile / tablet quick triggers for Goal Sessions & Bento Mission Board */}
-          <div className="flex items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-1.5 sm:px-4 xl:hidden">
+          {/* Mobile / tablet quick triggers for Goal Sessions & Jewel Mission Board */}
+          <div className="flex items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 py-1.5 sm:px-4 xl:hidden">
             <button
               type="button"
               onClick={(e) => {
@@ -1386,15 +1386,15 @@ export function PakkaKarApp() {
                 setExecutionDrawerOpen(true);
               }}
               aria-label={activeLabels.todaysChecklist}
-              className="flex min-h-[44px] shrink-0 items-center gap-2 rounded-xl bg-[var(--bg-surface)] px-3 text-[12.5px] font-medium text-[var(--ink-primary)] shadow-[var(--shadow-pill)] transition-colors hover:bg-[var(--bg-elevated)] xl:hidden"
+              className="mission-hero-surface flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl px-3 text-[12px] font-semibold text-[var(--hero-ink)] transition-opacity hover:opacity-92 xl:hidden"
             >
-              <CheckSquare className="h-4 w-4 shrink-0 text-[var(--accent-primary)]" />
+              <CheckSquare className="h-3.5 w-3.5 shrink-0 text-[var(--hero-ring-active)]" />
               <span className="tabular-nums">
                 {checklistTotal > 0 ? `${checklistDone}/${checklistTotal}` : activeLabels.todaysChecklist}
               </span>
               {mobileCountdown && (
-                <span className="font-mono-tabular hidden items-center gap-1 text-[11px] text-[var(--ink-muted)] sm:inline-flex">
-                  <Clock className="h-3 w-3" />
+                <span className="font-mono-tabular inline-flex items-center gap-1 border-l border-[var(--hero-border)] pl-1.5 text-[10.5px] text-[var(--hero-muted)]">
+                  <Clock className="hidden h-3 w-3 sm:block" />
                   <span>{mobileCountdown}</span>
                 </span>
               )}

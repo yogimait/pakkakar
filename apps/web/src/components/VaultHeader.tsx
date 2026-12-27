@@ -54,9 +54,9 @@ export function VaultHeader({
 
   return (
     <header className="sticky top-0 z-20 shrink-0 bg-[var(--bg-canvas)]/88 backdrop-blur-md">
-      {/* Row 1: Ultra-clean single toolbar */}
-      <div className="flex items-center justify-between gap-2 px-3 py-1.5 sm:px-4 lg:px-5">
-        <div className="flex min-w-0 items-center gap-3">
+      {/* Row 1: Ultra-clean single toolbar — fits 390px on one row */}
+      <div className="flex items-center justify-between gap-1.5 px-2.5 py-1.5 sm:gap-2 sm:px-4 lg:px-5">
+        <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
           <h1 className="shrink-0 leading-none">
             <BrandWordmark size="header" />
           </h1>
@@ -74,7 +74,7 @@ export function VaultHeader({
           )}
         </div>
 
-        <div className="flex shrink-0 items-center gap-0.5 sm:gap-1">
+        <div className="flex shrink-0 items-center gap-0 sm:gap-1">
           {ready && (
             <button
               type="button"
@@ -93,13 +93,13 @@ export function VaultHeader({
           )}
 
           <label className="relative flex items-center">
-            <Globe className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-[var(--ink-muted)]" />
+            <Globe className="pointer-events-none absolute left-2 h-3.5 w-3.5 text-[var(--ink-muted)] sm:left-2.5" />
             <select
               aria-label={labels.preferredLanguage}
               value={language}
               disabled={switchingLanguage}
               onChange={(e) => onChangeLanguage(e.target.value as LanguageCode)}
-              className="min-h-[44px] max-w-[104px] cursor-pointer appearance-none rounded-xl bg-transparent pl-7 pr-6 text-[13px] font-medium text-[var(--ink-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--ink-primary)] disabled:opacity-60 sm:max-w-[126px]"
+              className="min-h-[44px] max-w-[84px] cursor-pointer appearance-none rounded-xl bg-transparent pl-6 pr-5 text-[12px] font-medium text-[var(--ink-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--ink-primary)] disabled:opacity-60 sm:max-w-[126px] sm:pl-7 sm:pr-6 sm:text-[13px]"
             >
               {SUPPORTED_LANGUAGES.map((opt) => (
                 <option key={opt.code} value={opt.code}>
@@ -107,7 +107,7 @@ export function VaultHeader({
                 </option>
               ))}
             </select>
-            <ChevronDown className="pointer-events-none absolute right-1.5 h-3.5 w-3.5 text-[var(--ink-muted)]" />
+            <ChevronDown className="pointer-events-none absolute right-1 h-3.5 w-3.5 text-[var(--ink-muted)] sm:right-1.5" />
           </label>
 
           <AppearancePopover
@@ -125,7 +125,7 @@ export function VaultHeader({
             type="button"
             onClick={(e) => onOpenVault(e.currentTarget)}
             aria-label={labels.vaultTitle}
-            className="flex min-h-[44px] items-center gap-1.5 rounded-xl px-2.5 text-[13px] font-medium text-[var(--ink-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--ink-primary)]"
+            className="flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-xl px-2 text-[13px] font-medium text-[var(--ink-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--ink-primary)] sm:px-2.5"
           >
             <Vault className="h-4 w-4 text-[var(--accent-primary)]" />
             <span className="hidden sm:inline">{labels.vaultBtn}</span>
@@ -135,7 +135,7 @@ export function VaultHeader({
             type="button"
             onClick={(e) => onOpenProgress(e.currentTarget)}
             aria-label={labels.progressTitle}
-            className="flex min-h-[44px] items-center gap-1.5 rounded-xl px-2.5 text-[13px] font-medium text-[var(--ink-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--ink-primary)]"
+            className="flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-xl px-2 text-[13px] font-medium text-[var(--ink-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--ink-primary)] sm:px-2.5"
           >
             <BookOpen className="h-4 w-4 text-[var(--accent-primary)]" />
             <span className="hidden sm:inline">{labels.notesBtn}</span>
@@ -144,7 +144,7 @@ export function VaultHeader({
       </div>
 
       {/* Compact single-line balance strip strictly on viewports where side rails collapse */}
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-[var(--border-subtle)] px-3 py-1.5 text-[12px] sm:px-4 xl:hidden">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 border-t border-[var(--border-subtle)] px-3 py-1 text-[11.5px] sm:px-4 sm:py-1.5 sm:text-[12px] xl:hidden">
         <div className="flex items-center gap-2">
           <span className="text-[var(--ink-muted)]">{labels.unlocked}</span>
           <span className="tabular-nums text-[15px] font-semibold text-[var(--state-verified)]">

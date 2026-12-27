@@ -83,7 +83,7 @@ export function AppearancePopover({
         aria-expanded={open}
         aria-haspopup="dialog"
         aria-label={labels.appearanceBtn}
-        className={`flex min-h-[44px] items-center gap-1.5 rounded-xl px-2.5 text-[13px] font-medium transition-colors ${
+        className={`flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-xl px-2 text-[13px] font-medium transition-colors sm:px-2.5 ${
           open
             ? 'bg-[var(--accent-soft)] text-[var(--accent-primary)]'
             : 'text-[var(--ink-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--ink-primary)]'

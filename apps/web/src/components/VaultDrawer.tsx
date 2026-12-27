@@ -158,7 +158,7 @@ export function VaultDrawer({
           </button>
         </div>
 
-        <div className="quiet-scroll flex-1 space-y-6 overflow-y-auto px-5 py-5">
+        <div className="quiet-scroll flex-1 space-y-6 overflow-y-auto px-4 pt-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:px-5">
           {error && (
             <div className="flex items-center justify-between gap-2 rounded-xl bg-[var(--state-danger-bg)] px-3.5 py-2.5 text-[12.5px] text-[var(--state-danger)]">
               <span>{error}</span>

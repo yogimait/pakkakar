@@ -160,7 +160,7 @@ function WorkspaceSidebarContent({
       </section>
 
       {/* Whisper live status line + quiet Global Wallet dock */}
-      <div className="shrink-0 border-t border-[var(--border-subtle)] px-4 pt-3 pb-4">
+      <div className="shrink-0 border-t border-[var(--border-subtle)] px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
         <div className="mb-3 flex items-center gap-2 text-[11.5px] text-[var(--ink-muted)]">
           <span
             aria-hidden="true"

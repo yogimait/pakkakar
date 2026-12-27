@@ -629,7 +629,7 @@ function ProofRequestCard({
               disabled={busy || recording}
               placeholder={labels.writeOneLine}
               aria-label={labels.writeOneLine}
-              className="min-h-[44px] min-w-[180px] flex-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 py-2 text-[14px] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)]"
+              className="min-h-[44px] min-w-[160px] flex-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 py-2 text-[16px] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] sm:text-[14px]"
             />
             <button
               type="button"
@@ -757,7 +757,7 @@ function VerificationResultCard({
 
   return (
     <div className="mt-2">
-      <div className="flex items-start justify-between gap-3 border-b border-dashed border-[var(--border-hairline)] pb-3.5">
+      <div className="flex flex-wrap items-start justify-between gap-2.5 border-b border-dashed border-[var(--border-hairline)] pb-3.5 sm:flex-nowrap sm:gap-3">
         <div className="min-w-0">
           <div className={`tabular-nums text-[12px] font-semibold ${pctColor}`}>
             {outcomeHeadline}

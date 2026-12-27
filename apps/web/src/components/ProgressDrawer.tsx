@@ -110,12 +110,12 @@ export function ProgressDrawer({
               onChange={(e) => setQuery(e.target.value)}
               placeholder={labels.searchNotesPlaceholder}
               aria-label={labels.searchNotesPlaceholder}
-              className="min-h-[44px] w-full rounded-xl bg-[var(--bg-surface)] py-2 pl-10 pr-3.5 text-[14px] text-[var(--ink-primary)] shadow-[var(--shadow-pill)] placeholder:text-[var(--ink-muted)]"
+              className="min-h-[44px] w-full rounded-xl bg-[var(--bg-surface)] py-2 pl-10 pr-3.5 text-[16px] text-[var(--ink-primary)] shadow-[var(--shadow-pill)] placeholder:text-[var(--ink-muted)] sm:text-[14px]"
             />
           </div>
         </div>
 
-        <div className="quiet-scroll flex-1 space-y-3 overflow-y-auto px-5 py-4">
+        <div className="quiet-scroll flex-1 space-y-3 overflow-y-auto px-4 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:px-5">
           {error && (
             <div className="flex items-center justify-between gap-2 rounded-xl bg-[var(--state-danger-bg)] px-3.5 py-2.5 text-[12.5px] text-[var(--state-danger)]">
               <span>{error}</span>

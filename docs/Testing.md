@@ -90,6 +90,7 @@ Health: live API returns `sarvamProvider: "live"`, mock test API returns `sarvam
 **Deployment (commit `f99b766`, deploy `dep-dcobei7b9u1s73edbn30` on Render)**
 - Render push auto-deploy did not fire; manual deploy API call was required. After deploy: `/health` -> `sarvamProvider: "live"`; `GET /api/v1/demo/presets` -> 404 `NOT_FOUND`; `POST /sessions {hi-IN}` + gibberish -> HTTP 201 reply in Hindi (72 Devanagari chars, 0 Latin words), `language: hi-IN`, no card; `POST /sessions/:id/language {en-IN}` -> 201 `en-IN`.
 - Vercel production: built bundle contains localization signals and Render API URL; no "Try Live Demo"/demo-bar text; page HTTP 200.
+- Personality release `1f09c98` deployed (Render `dep-dcocn6qvcj2c7383kfo0` + Vercel): health live, demo endpoint 404, deployed hi-IN gibberish reply with Hindi `suggestions: ["पढ़ाई शुरू करनी है","काम का लक्ष्य बताएं"]` (0 Latin words), Vercel bundle markers for Opening the Passbook loader, Bahi, suggestions and Appearance/themes all present.
 - See [[Deployment]] for ops details.
 
 ## Not yet verified

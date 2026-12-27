@@ -1,6 +1,6 @@
 # Deployment (Render + Vercel + PostgreSQL)
 
-Status: **deployed 2026-12-27; real-only/localization release `f99b766` live.** Render deploy `dep-dcobei7b9u1s73edbn30` (manual API deploy required — auto-deploy from push did not fire); Vercel production deploy built from the same commit.
+Status: **deployed 2026-12-27; latest code release `f220731` live.** Render deploy `dep-dcobjuuk1f9s73b7hafg` (manual API deploy required — auto-deploy from push did not fire); Vercel production deploy built from the same commit. Previous real-only release `f99b766` deployed as `dep-dcobei7b9u1s73edbn30`.
 
 | Resource | URL / ID |
 |---|---|
@@ -68,7 +68,8 @@ flowchart LR
 - [x] Web URL `https://pakkakar.vercel.app` loads (HTTP 200, title "PakkaKar - Passbook Ledger Accountability"); built JS bundle contains `pakkakar-api-w5sh.onrender.com`.
 - [x] CORS preflight from `https://pakkakar.vercel.app` -> HTTP 204, `Access-Control-Allow-Origin: https://pakkakar.vercel.app`.
 - [x] Deployed real chat smoke (minimal live calls, commit `f99b766`): `GET /api/v1/demo/presets` -> 404 `NOT_FOUND` (demos removed); `POST /sessions {hi-IN}` + gibberish `asdkjh qweqwe zxcv` -> HTTP 201, `language: hi-IN`, no card, reply `नमस्ते! लगता है आपका संदेश थोड़ा अस्पष्ट है। क्या आप आज का अपना एक छोटा लक्ष्य बता सकते हैं?` (72 Devanagari chars, 0 Latin words); `POST /sessions/:id/language {en-IN}` -> HTTP 201 `en-IN`.
-- [x] Deployed Vercel bundle: contains localization signals (`preferredLanguage`/localizing cache) and Render API URL; contains no "Try Live Demo"/demo-bar text.
+- [x] Deployed Vercel bundle (latest `f220731`): contains `translate/ui` localization path and Render API URL; contains no "Try Live Demo"/demo-bar text; HTTP 200.
+- [x] Deployed `POST /api/v1/translate/ui` (one 105B call for all UI labels + cache): 6 Hindi labels first call 1.6 s cold, cached call 0.3 s: `["वॉल्ट","नोट्स","अनलॉक्ड","सिमुलेटेड वॉल्ट","लॉक्ड","जब्त"]`. Fixes the Mayura per-label 429 rate-limit storm found while localizing UI chrome.
 - [ ] Real verified proof with a fresh real photo on desktop/mobile HTTPS (synthetic eval note honestly got clarify 84%, no unlock; local live pipeline verified all 7 products).
 - [ ] Language switch visual check on deployed URL (frontend local live E2E passed no-flash Hindi onboarding + hi->en atomic switch; mock full flows passed; deployed bundle verified).
 - [ ] Real mobile camera/mic over HTTPS (camera/mic components verified locally via Edge E2E).

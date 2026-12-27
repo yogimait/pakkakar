@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import type { MessageRole } from '@prisma/client';
 import { AppException } from '../common/errors/app.exception';
 import { LocalizationService } from '../common/localization.service';
@@ -17,6 +17,8 @@ const ONBOARDING_TURNS_REQUIRED = 3;
 
 @Injectable()
 export class ChatService {
+  private readonly logger = new Logger(ChatService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly vault: VaultService,
@@ -109,7 +111,35 @@ export class ChatService {
     if (!isSupportedLanguage(preferredLanguage)) {
       throw new AppException('VALIDATION_FAILED', 'preferredLanguage is not one of the supported languages.');
     }
-    await this.requireSession(sessionId);
+    const session = await this.requireSession(sessionId);
+    if (session.preferredLanguage !== preferredLanguage) {
+      // Keep vault/progress titles consistent with the newly selected language.
+      const goals = await this.prisma.goal.findMany({ where: { sessionId }, select: { id: true, title: true } });
+      for (const goal of goals) {
+        try {
+          const [translated] = await this.sarvam.translate([goal.title], preferredLanguage, 'auto');
+          if (translated?.trim() && translated.trim() !== goal.title) {
+            await this.prisma.goal.update({ where: { id: goal.id }, data: { title: translated.trim().slice(0, 160) } });
+          }
+        } catch (error) {
+          this.logger.warn(`Goal title language sync failed: ${String(error)}`);
+        }
+      }
+      const cards = await this.prisma.progressCard.findMany({
+        where: { sessionId },
+        select: { id: true, title: true },
+      });
+      for (const card of cards) {
+        try {
+          const [translated] = await this.sarvam.translate([card.title], preferredLanguage, 'auto');
+          if (translated?.trim() && translated.trim() !== card.title) {
+            await this.prisma.progressCard.update({ where: { id: card.id }, data: { title: translated.trim() } });
+          }
+        } catch (error) {
+          this.logger.warn(`Progress title language sync failed: ${String(error)}`);
+        }
+      }
+    }
     const updated = await this.prisma.session.update({
       where: { id: sessionId },
       data: { preferredLanguage },
@@ -285,11 +315,49 @@ export class ChatService {
       return { userMessage, replies, session: toSessionDto(session) };
     }
 
-    if (analysis.intent === 'excuse' && goal) {
+    // Second chance: Prism overload check runs for general/proof_help messages too, so a
+    // genuine overload phrase (even in Punjabi or Hinglish when the intent classifier says
+    // "general") still gets the Smart Downscale offer.
+    let effective = analysis;
+    if (goal && analysis.intent !== 'stuck' && analysis.intent !== 'goal_change') {
       const overload = await this.sarvam.overloadCheck(text, goal.title);
-      if (overload.verdict === 'genuine_overload') {
+      // Three independent multilingual signals: Prism probability + 105B overload label +
+      // dedicated excuse classifier when the message hints at an excuse (any script).
+      const llmGenuine = effective.intent === 'excuse' && effective.overload === 'genuine';
+      let genuine = overload.verdict === 'genuine_overload' || llmGenuine;
+      const excuseHint = /exam|paper|test|fever|sick|ill|hospital|travel|trip|emergency|wedding|shaadi|bimar|bukhar|pressure|overwhelm|stress|tension|poora nahi|nahi ho pay|पेपर|परीक्षा|बुखार|बीमार|दबाव|तनाव|पूरा नहीं|नहीं हो पा|ਕੱਲ੍ਹ|ਪੇਪਰ|ਇਮਤਿਹਾਨ|ਬੁਖਾਰ|ਬੀਮਾਰ|ਦਬਾਅ|ਤਣਾਅ|ਪੂਰੇ ਨਹੀਂ|ਨਹੀਂ ਹੋ|kal exam|kal paper|lazy|bored|baad me|reels|scroll|man nahi|मन नहीं|मूड|ਬਾਅਦ|ਮਨ ਨਹੀਂ/i;
+      let classifierGenuine = false;
+      if (!genuine && (effective.intent === 'excuse' || (analysis.intent !== 'proof_help' && excuseHint.test(text)))) {
+        try {
+          const second = await this.sarvam.classifyExcuse(text, goal.title, language);
+          if (second.overload === 'genuine') {
+            genuine = true;
+            classifierGenuine = true;
+            effective = {
+              ...effective,
+              intent: 'excuse',
+              overload: 'genuine',
+              reply: second.reply || effective.reply,
+              reason: second.reason || effective.reason,
+              miniGoal: second.miniGoal || effective.miniGoal,
+              suggestions: effective.suggestions.length ? effective.suggestions : second.suggestions,
+            };
+          } else if (effective.intent === 'general') {
+            effective = {
+              ...effective,
+              reply: second.reply || effective.reply,
+              suggestions: effective.suggestions.length ? effective.suggestions : second.suggestions,
+            };
+          }
+        } catch (error) {
+          this.logger.warn(`classifyExcuse failed: ${String(error)}`);
+        }
+      }
+      if (genuine) {
         const miniGoal =
-          analysis.miniGoal?.trim() || (await this.localization.localizeText(overload.miniGoal, language));
+          effective.miniGoal?.trim() || (await this.localization.localizeText(overload.miniGoal, language));
+        const reason =
+          effective.reason?.trim() || (await this.localization.localizeText(overload.reason, language));
         const offered = await this.vault.offerDownscale(goal.id, miniGoal);
         if (offered) {
           const envelopeAmount = offered.envelope.amountInr;
@@ -299,20 +367,20 @@ export class ChatService {
             await this.addAssistantMessage(
               sessionId,
               {
-                text: analysis.reply,
+                text: effective.reply,
                 cardType: 'downscale',
                 cardPayload: {
                   goalId: goal.id,
                   envelopeId: offered.envelope.id,
                   originalGoal: goal.title,
                   miniGoal,
-                  reason: analysis.reason?.trim() || analysis.reply,
-                  overloadScore: overload.score,
+                  reason,
+                  overloadScore: Math.max(overload.score, llmGenuine || classifierGenuine ? 0.7 : 0),
                   unlockInr,
                   rolloverInr,
                   accepted: false,
                 },
-                suggestions: analysis.suggestions,
+                suggestions: effective.suggestions,
               },
               { language, localized: true },
             ),
@@ -321,15 +389,17 @@ export class ChatService {
           return { userMessage, replies, session: toSessionDto(session) };
         }
       }
-      replies.push(
-        await this.addAssistantMessage(
-          sessionId,
-          { text: analysis.reply, suggestions: analysis.suggestions },
-          { language, localized: true },
-        ),
-      );
-      session = await this.requireSession(sessionId);
-      return { userMessage, replies, session: toSessionDto(session) };
+      if (effective.intent === 'excuse') {
+        replies.push(
+          await this.addAssistantMessage(
+            sessionId,
+            { text: effective.reply, suggestions: effective.suggestions },
+            { language, localized: true },
+          ),
+        );
+        session = await this.requireSession(sessionId);
+        return { userMessage, replies, session: toSessionDto(session) };
+      }
     }
 
     if (analysis.intent === 'stuck' && goal) {
@@ -360,7 +430,7 @@ export class ChatService {
     replies.push(
       await this.addAssistantMessage(
         sessionId,
-        { text: analysis.reply, suggestions: analysis.suggestions },
+        { text: effective.reply, suggestions: effective.suggestions },
         { language, localized: true },
       ),
     );
@@ -369,14 +439,33 @@ export class ChatService {
   }
 
   async acceptDownscale(sessionId: string, envelopeId: string, accept: boolean) {
-    await this.requireSession(sessionId);
+    const session = await this.requireSession(sessionId);
     const result = await this.vault.respondDownscale(sessionId, envelopeId, accept);
     const unlockInr = Math.min(10, result.envelope.amountInr);
-    const rolloverInr = Math.max(0, result.envelope.amountInr - unlockInr);
-    const text = result.accepted
-      ? `Mini-goal accepted: "${result.miniGoal}". Finish it and send proof. On verification ₹${unlockInr} unlocks and ₹${rolloverInr} rolls over to your buffer day.`
-      : 'No problem. Today\'s full goal stays open. Send proof when you finish.';
-    const message = await this.addAssistantMessage(sessionId, { text });
+    const unlockSafe = unlockInr;
+    const rolloverInr = Math.max(0, result.envelope.amountInr - unlockSafe);
+    const language = session.preferredLanguage;
+    let text: string;
+    if (result.accepted) {
+      // Translate English fragments separately, then join with the already-localized mini-goal.
+      const prefix = language === 'en-IN' ? 'Mini-goal accepted:' : await this.localization.localizeText('Mini-goal accepted:', language);
+      const suffix =
+        language === 'en-IN'
+          ? `Finish it and send proof. On verification ₹${unlockSafe} unlocks and ₹${rolloverInr} rolls over to your buffer day.`
+          : await this.localization.localizeText(
+              `Finish it and send proof. On verification ₹${unlockSafe} unlocks and ₹${rolloverInr} rolls over to your buffer day.`,
+              language,
+            );
+      text = `${prefix} "${result.miniGoal ?? ''}". ${suffix}`;
+      const message = await this.addAssistantMessage(
+        sessionId,
+        { text },
+        { language, localized: true },
+      );
+      return { messages: [message], session: result.session };
+    }
+    text = 'No problem. Today\'s full goal stays open. Send proof when you finish.';
+    const message = await this.addAssistantMessage(sessionId, { text }, { language, localized: false });
     return { messages: [message], session: result.session };
   }
 

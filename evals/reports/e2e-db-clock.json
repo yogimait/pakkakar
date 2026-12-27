@@ -1,0 +1,241 @@
+{
+  "generatedAt": "2026-12-27T10:07:36.567Z",
+  "commit": null,
+  "environment": "isolated disposable Postgres database via direct VaultService (no HTTP)",
+  "provider": "deterministic",
+  "totals": {
+    "cases": 38,
+    "passed": 38,
+    "failed": 0
+  },
+  "cases": [
+    {
+      "id": "G01",
+      "name": "1 goal gets full ₹20",
+      "pass": true,
+      "detail": "amounts=20"
+    },
+    {
+      "id": "G01",
+      "name": "2 goals split ₹10/₹10",
+      "pass": true,
+      "detail": "amounts=[10,10]"
+    },
+    {
+      "id": "G01",
+      "name": "3 goals split ₹7/₹7/₹6 (earlier goals get remainder)",
+      "pass": true,
+      "detail": "amounts=[7,7,6]"
+    },
+    {
+      "id": "G01",
+      "name": "5 goals split ₹4 each and sum to ₹20",
+      "pass": true,
+      "detail": "amounts=[4,4,4,4,4]"
+    },
+    {
+      "id": "G01",
+      "name": "21 goals -> 20 funded ₹1 each + 21st has no row, no ₹0 locked row",
+      "pass": true,
+      "detail": "funded=20 sum=20 lastGoal=0"
+    },
+    {
+      "id": "G02",
+      "name": "paid sole envelope then new goal -> envelope null, no minted stake",
+      "pass": true,
+      "detail": "envelope=null rows=0 stake=0 locked=180"
+    },
+    {
+      "id": "G15",
+      "name": "G02 ledger chain valid",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "id": "G03",
+      "name": "settled envelope unchanged, remaining locked shares sum to remaining budget",
+      "pass": true,
+      "detail": "A=unlocked/10 B=5 C=5 locked=190"
+    },
+    {
+      "id": "G04",
+      "name": "day-11 session materializes only 10 funded dates and forfeits them once",
+      "pass": true,
+      "detail": "envelopes=10 dates=2026-12-17..2026-12-26 forfeited=200 misses=10 cards=1"
+    },
+    {
+      "id": "G04",
+      "name": "no day-11 envelope or stake after plan window ends",
+      "pass": true,
+      "detail": "envelopes=10 newGoalEnvelope=null"
+    },
+    {
+      "id": "G04",
+      "name": "second settlement adds no new forfeit/ledger/card",
+      "pass": true,
+      "detail": "ledger 11->11"
+    },
+    {
+      "id": "G04b",
+      "name": "missed days inside 10-day window materialize, forfeit, and today gets a fresh locked envelope",
+      "pass": true,
+      "detail": "forfeited=5 lockedToday=1 locked=100 forfeited=100 misses=5"
+    },
+    {
+      "id": "G06",
+      "name": "3 missed business days forfeited in date order once, streak resets, one recalibrate card",
+      "pass": true,
+      "detail": "forfeits=3 locked=140 forfeited=60 misses=3"
+    },
+    {
+      "id": "G06",
+      "name": "duplicate settlement later is idempotent (no double forfeit, no extra card)",
+      "pass": true,
+      "detail": "ledger 4->4 cards=1"
+    },
+    {
+      "id": "G07",
+      "name": "two concurrent settlement sweeps -> one terminal state per envelope, single card",
+      "pass": true,
+      "detail": "forfeits=2 cards=1 forfeited=40"
+    },
+    {
+      "id": "G15",
+      "name": "G07 concurrent cron ledger chain valid",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "id": "G07",
+      "name": "settlement vs verification race -> exactly one terminal state and one ledger effect",
+      "pass": true,
+      "detail": "UNLOCKED(unlock:fulfilled,ledger:2,audit:true), UNLOCKED(unlock:fulfilled,ledger:2,audit:true), UNLOCKED(unlock:fulfilled,ledger:2,audit:true)"
+    },
+    {
+      "id": "G08",
+      "name": "two trailing missed dates with 3 goals -> 2 misses (by date), 6 forfeits, one recalibrate card",
+      "pass": true,
+      "detail": "envelopes=6 dayTotals=20/20 forfeits=6 misses=2 cards=1"
+    },
+    {
+      "id": "G09",
+      "name": "shrink_goal defaults to 75%, resets misses, resplits only open envelopes, preserves settled/history",
+      "pass": true,
+      "detail": "misses 2->0 budget=15 today=8/7 locked=160"
+    },
+    {
+      "id": "G09",
+      "name": "shrink_goal below minimum clamps to ₹5 and keeps totals",
+      "pass": true,
+      "detail": "budget=5 today=3/2 locked=160"
+    },
+    {
+      "id": "G09",
+      "name": "shrink_goal after partial settlement keeps settled entry and caps budget at current, no ledger rewrite",
+      "pass": true,
+      "detail": "settled=3 open=2 budget=5 unlocked=3 locked=157"
+    },
+    {
+      "id": "G15",
+      "name": "G09 ledger chain valid after settlement + recalibration",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "id": "G10",
+      "name": "keep_going resets misses, keeps plan and ledger unchanged",
+      "pass": true,
+      "detail": "misses 2->0 ledger 7->7"
+    },
+    {
+      "id": "G10",
+      "name": "update_diagnosis rejects invalid type without mutation",
+      "pass": true,
+      "detail": "got=VALIDATION_FAILED"
+    },
+    {
+      "id": "G10",
+      "name": "update_diagnosis validates type, stores it, resets misses, ledger unchanged",
+      "pass": true,
+      "detail": "type=perfectionism misses=0"
+    },
+    {
+      "id": "G11",
+      "name": "decline clears offer, accept without offer fails, duplicate accept idempotent, second offer blocked",
+      "pass": true,
+      "detail": "offer1=true declineMini=null acceptErr=INVALID_STATE secondOffer=null budget=200"
+    },
+    {
+      "id": "G12",
+      "name": "₹10 share downscale -> unlock ₹10, rollover ₹0, no buffer",
+      "pass": true,
+      "detail": "unlock=10 rollover=0 buffers=0"
+    },
+    {
+      "id": "G15",
+      "name": "G12 ₹10 ledger chain valid",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "id": "G12",
+      "name": "₹7 share downscale -> unlock ₹7, rollover ₹0, no buffer",
+      "pass": true,
+      "detail": "share=7 unlock=7 rollover=0"
+    },
+    {
+      "id": "G12",
+      "name": "₹20 downscale -> unlock ₹10 + rollover ₹10 into buffer (ledger + balances invariant)",
+      "pass": true,
+      "detail": "unlock=10 rollover=10 buffer=10/LOCKED locked=190"
+    },
+    {
+      "id": "G13",
+      "name": "replay after downscale rejected; buffer rollover counted once and stays locked",
+      "pass": true,
+      "detail": "replay=INVALID_STATE buffer=10/LOCKED rollovers=1"
+    },
+    {
+      "id": "G15",
+      "name": "G13 ledger chain valid; tampered copy rejected; DB untouched",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "id": "G14",
+      "name": "two funded goals on one day advance streak once; vault/receipts match settlements",
+      "pass": true,
+      "detail": "streak=1/1 unlocked=20 locked=180"
+    },
+    {
+      "id": "G14",
+      "name": "next business day settlement advances streak to 2",
+      "pass": true,
+      "detail": "todayRows=10/10 streak=2 unlocked=30 audit=true"
+    },
+    {
+      "id": "G05",
+      "name": "istDateKey boundary at 03:00 IST across month/year/leap + addDaysIst",
+      "pass": true,
+      "detail": "checked=8"
+    },
+    {
+      "id": "G05",
+      "name": "envelope dated Dec 31 stays locked before 03:00 IST Jan 1 and forfeits once at cutoff",
+      "pass": true,
+      "detail": "before=LOCKED/200 after=FORFEITED forfeits=1 locked=180 forfeited=20"
+    },
+    {
+      "id": "G15",
+      "name": "G05 boundary ledger chain valid",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "id": "G15",
+      "name": "all 22 test sessions: ledger hash chain, replay balances, invariant",
+      "pass": true,
+      "detail": ""
+    }
+  ]
+}

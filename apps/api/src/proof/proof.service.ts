@@ -124,7 +124,15 @@ export class ProofService {
     return { messages: [message], session: await this.vault.getSession(proof.sessionId) };
   }
 
+  private assertSupportedImageMime(mimeType?: string): void {
+    const normalized = mimeType?.trim().toLowerCase();
+    if (normalized && !['image/jpeg', 'image/jpg', 'image/png', 'image/webp'].includes(normalized)) {
+      throw new AppException('VALIDATION_FAILED', 'mimeType must be image/jpeg, image/png, or image/webp for a proof photo.');
+    }
+  }
+
   async submitProof(goalId: string, dto: { imageBase64: string; mimeType?: string }) {
+    this.assertSupportedImageMime(dto.mimeType);
     const buffer = this.decodeImage(dto.imageBase64);
     let dhash: string;
     let jpegBuffer: Buffer;
@@ -479,6 +487,7 @@ export class ProofService {
   }
 
   async submitRetake(proofId: string, dto: { imageBase64: string; mimeType?: string }) {
+    this.assertSupportedImageMime(dto.mimeType);
     const proof = await this.requireProof(proofId);
     if (proof.finalStatus !== 'CLARIFY') {
       throw new AppException('INVALID_STATE', 'This proof is not waiting for a retake.');

@@ -19,6 +19,9 @@ import {
   getFundedGoals,
   getPendingLabelKey,
   localizeAppError,
+  safeStorageGet,
+  safeStorageRemove,
+  safeStorageSet,
   translationCacheKey,
   withTransientRetry,
   type ColdStartKind,
@@ -357,7 +360,7 @@ export function PakkaKarApp() {
     setBootError(false);
     setApiError(null);
 
-    const savedLangRaw = window.localStorage.getItem(LANG_STORAGE_KEY);
+    const savedLangRaw = safeStorageGet(LANG_STORAGE_KEY);
     const initialLang: LanguageCode = isSupportedLanguage(savedLangRaw)
       ? savedLangRaw
       : detectBrowserLanguage();
@@ -366,7 +369,7 @@ export function PakkaKarApp() {
     syncDocumentLang(initialLang);
 
     try {
-      let sid = window.localStorage.getItem(SESSION_STORAGE_KEY);
+      let sid = safeStorageGet(SESSION_STORAGE_KEY);
       if (sid) {
         try {
           const [state, nextVault] = await Promise.all([
@@ -395,7 +398,7 @@ export function PakkaKarApp() {
 
           setLanguage(sessionLang);
           setLabels(resolvedLabels);
-          window.localStorage.setItem(LANG_STORAGE_KEY, sessionLang);
+          safeStorageSet(LANG_STORAGE_KEY, sessionLang);
           setSession(state.session);
           setGoals(state.goals);
           setMessages(localizedMsgs);
@@ -408,7 +411,7 @@ export function PakkaKarApp() {
               err.code === 'SESSION_NOT_FOUND' ||
               err.code === 'NOT_FOUND')
           ) {
-            window.localStorage.removeItem(SESSION_STORAGE_KEY);
+            safeStorageRemove(SESSION_STORAGE_KEY);
             sid = null;
           } else {
             throw err;
@@ -420,7 +423,7 @@ export function PakkaKarApp() {
         ensureUiLabels(initialLang, api.translateUi),
         api.createSession({ preferredLanguage: initialLang }),
       ]);
-      window.localStorage.setItem(SESSION_STORAGE_KEY, created.id);
+      safeStorageSet(SESSION_STORAGE_KEY, created.id);
       const [state, nextVault] = await Promise.all([
         api.getSessionState(created.id),
         api.getVault(created.id),
@@ -428,7 +431,7 @@ export function PakkaKarApp() {
 
       setLanguage(initialLang);
       setLabels(resolvedLabels);
-      window.localStorage.setItem(LANG_STORAGE_KEY, initialLang);
+      safeStorageSet(LANG_STORAGE_KEY, initialLang);
       setSession(state.session);
       setGoals(state.goals);
       setMessages(state.messages);
@@ -459,7 +462,7 @@ export function PakkaKarApp() {
       setLanguage(nextLang);
       setMessages(nextMessages);
       if (updatedSession) setSession(updatedSession);
-      window.localStorage.setItem(LANG_STORAGE_KEY, nextLang);
+      safeStorageSet(LANG_STORAGE_KEY, nextLang);
       syncDocumentLang(nextLang);
       setSwitchingToLang(null);
       setActionError(null);

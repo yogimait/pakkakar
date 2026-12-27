@@ -39,6 +39,20 @@ describe('mock chat analysis guards', () => {
     expect(excuse.miniGoal).toContain('2 pages');
     expect(mockAnalyzeMessage({ ...base, userText: 'I feel stuck and bored starting' }).intent).toBe('stuck');
   });
+
+  it('answers goal and unlocked-amount questions from session vault context', () => {
+    const base = {
+      history: [],
+      goalTitle: 'Review algebra notebook',
+      diagnosisType: 'distraction_loop',
+      language: 'en-IN',
+      streak: 1,
+      unlockedInr: 20,
+      lockedInr: 180,
+    };
+    expect(mockAnalyzeMessage({ ...base, userText: 'What are my current goals?' }).reply).toContain('Review algebra notebook');
+    expect(mockAnalyzeMessage({ ...base, userText: 'How much did I unlock today?' }).reply).toContain('₹20');
+  });
 });
 
 describe('mock overload heuristics', () => {

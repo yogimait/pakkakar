@@ -69,6 +69,13 @@ export class AllExceptionsFilter implements ExceptionFilter {
         code = HTTP_STATUS_CODES[statusCode] ?? 'INTERNAL_ERROR';
         if (typeof body === 'string') message = body;
       }
+    } else if (
+      (exception as { type?: string; status?: number } | null)?.type === 'entity.too.large' ||
+      (exception as { status?: number } | null)?.status === 413
+    ) {
+      statusCode = HttpStatus.PAYLOAD_TOO_LARGE;
+      code = 'PAYLOAD_TOO_LARGE';
+      message = 'Request body is too large (25 MB limit).';
     } else if (exception instanceof Prisma.PrismaClientKnownRequestError) {
       if (exception.code === 'P2025') {
         statusCode = HttpStatus.NOT_FOUND;

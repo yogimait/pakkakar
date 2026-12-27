@@ -82,7 +82,7 @@ export class LocalizationService {
 
   async localizeText(text: string, language: string): Promise<string> {
     if (language === 'en-IN' || !isTranslatableString(text)) return text;
-    const [translated] = await this.sarvam.translate([text], language);
+    const [translated] = await this.sarvam.translate([text], language, 'en-IN');
     return translated?.trim() || text;
   }
 
@@ -94,7 +94,9 @@ export class LocalizationService {
     const waveSize = 4;
     for (let index = 0; index < unique.length; index += waveSize) {
       const wave = unique.slice(index, index + waveSize);
-      const translations = await Promise.all(wave.map((value) => this.sarvam.translate([value], language)));
+      const translations = await Promise.all(
+        wave.map((value) => this.sarvam.translate([value], language, 'en-IN')),
+      );
       wave.forEach((value, waveIndex) => {
         const translated = translations[waveIndex]?.[0]?.trim();
         if (translated) map.set(value, translated);

@@ -25,6 +25,23 @@ $env:BASE_URL='http://localhost:4010'; node tools/smoke-test.mjs
 # Eval suites (31 cases: A overload/avoidance, B 10 languages, C anti-cheat)
 $env:BASE_URL='http://localhost:4010'; node evals/run-evals.mjs          # mock mode
 $env:BASE_URL='http://localhost:4000'; node evals/run-evals.mjs --live   # real Sarvam, spends credits
+# Note: running mock evals overwrites evals/reports/latest.json; restore the preserved live report afterwards.
+
+# API edge E2E on mock (:4010): 36 cases, writes evals/reports/e2e-edge-<timestamp>.json
+node evals/e2e-edge.mjs
+
+# DB-clock / settlement / ledger E2E: isolated disposable Postgres ONLY (script refuses non-test DB names)
+$env:DATABASE_URL='postgresql://pakkakar:pakkakar@127.0.0.1:5435/pakkakar_e2e_dbclock?schema=public'
+node node_modules/prisma/build/index.js migrate deploy --schema apps/api/prisma/schema.prisma
+node tools/e2e-db-clock.cjs --report evals/reports/e2e-db-clock.json
+
+# Live multilingual API E2E (Hindi/English/Punjabi; real Sarvam, spends credits)
+$env:BASE_URL='http://localhost:4000'; node tools/e2e-live-languages.mjs
+
+# Browser E2E (Playwright; starts web on :3100 against mock :4010; mock API must be running)
+npm run e2e --workspace @pakkakar/web
+# Capped live browser check (<=4 paid ops; local live API on :4000)
+$env:PW_LIVE='1'; npm run e2e --workspace @pakkakar/web
 
 # Frontend detector (from repo root)
 C:\Users\Hp\.config\opencode\skills\impeccable\scripts\bin\windows-x64\impeccable.exe detect apps\web --no-config --json
@@ -38,13 +55,17 @@ Health: live API returns `sarvamProvider: "live"`, mock test API returns `sarvam
 |---|---|---|
 | Vault rules | `apps/api/src/vault/ledger.logic.spec.ts` | Budget split, escrow invariant, over-unlock/forfeit rejection, hash chain, verdict thresholds, retake finality, dHash distance |
 | dHash pipeline | `apps/api/src/proof/dhash.spec.ts` | Stable hash, JPEG re-encode closeness, distinct image rejection, JPEG data URI, non-image rejection |
-| Mock chat guards | `apps/api/src/sarvam/sarvam.mock.spec.ts` | Gibberish is not meaningful in onboarding, 3 meaningful turns diagnose, post-onboarding intent routing (gibberish/excuse/stuck), overload heuristics, Prism heuristic zero false unlock on unrelated answer, short answer borderline |
+| Mock chat guards | `apps/api/src/sarvam/sarvam.mock.spec.ts` | Gibberish is not meaningful in onboarding, 3 meaningful turns diagnose, post-onboarding intent routing (gibberish/excuse/stuck), context-backed goal/unlocked-amount replies, overload heuristics, Prism heuristic zero false unlock on unrelated answer, short answer borderline |
 | 105B JSON robustness | `apps/api/src/sarvam/json.spec.ts` | First valid object from model output; ignores trailing prose (the phone `unreadable response` production bug), two objects, code fences, braces inside strings; rejects invalid output |
 | API E2E smoke | `tools/smoke-test.mjs` | **16 checks**: health/envelope, onboarding + gibberish guard + intent routing, goal + envelope, proof happy path + progress, downscale accept + rollover, duplicate reject, retake verify/reject/cap, unfunded goal 409, language persistence endpoint, invalid language 400s, first-step WAV, voice, ledger chain/invariant |
 | Eval Suite A | `evals/run-evals.mjs` | 9 overload vs avoidance cases: genuine overload produces `downscale`, avoidance does not |
 | Eval Suite B | `evals/run-evals.mjs` | 10 Indian languages (`hi-IN, mr-IN, ta-IN, te-IN, bn-IN, gu-IN, kn-IN, ml-IN, pa-IN, od-IN`): Mayura translate + Bulbul TTS + Saaras STT round-trip |
 | Eval Suite C | `evals/run-evals.mjs` | 12 anti-cheat cases: zero false unlocks, duplicate/replay guards, retake cap, unreadable image, unrelated answer, study-note proof verdict + invariants |
 | Live report | `evals/reports/latest.json` | Machine-readable per-case results for the live run (provider `live`, 31/31, 0 false unlocks) |
+| API edge E2E (mock) | `evals/e2e-edge.mjs`, `evals/reports/e2e-edge-*.json` | **36 cases**: hygiene/validation (malformed JSON, 413 oversize body, prototype fields, CORS, session bounds, language validation), chat/onboarding (gibberish/limits/Hinglish/XSS, goals/unlocked replies, stuck, genuine vs avoidance, suggestions, downscale accept/decline/idempotency), goals/ledger splits, proof gate (retake/dHash/concurrency/replay/MIME/limits/progress search), first-step/media/translate limits + `od-IN`, vault snapshots after mutations |
+| DB-clock E2E | `tools/e2e-db-clock.cjs`, `evals/reports/e2e-db-clock.json` | **38 checks** on isolated disposable Postgres via `VaultService`: G01-G15 — budget splits incl. 21 goals, plan window day 10/11, missed-day catch-up/idempotency, 03:00 IST boundary across month/year/leap, concurrent cron + settlement-vs-verify race, multi-goal misses by date, recalibrate shrink/min/after-settlement/update_diagnosis/keep_going, downscale/rollover/buffer, streak by date, ledger hash-chain/replay/tamper + global invariant across all sessions |
+| Live multilingual E2E | `tools/e2e-live-languages.mjs`, `evals/reports/e2e-live-languages.json` | **44 checks** real Sarvam in `hi-IN`, `en-IN`, `pa-IN`: gibberish guard, 3-turn onboarding + diagnosis card strings, goal/envelope, post-onboarding gibberish, goal question, stuck `first_step`, genuine excuse → `downscale` card payload, accept reply, hi→en switch incl. goal title, Punjabi TTS (WAV RIFF) + Saaras STT round-trip, Mayura en→pa, `/translate/ui` labels in Gurmukhi — all outputs checked for target script and no leaked foreign Indic/Latin words |
+| Browser Playwright E2E | `apps/web/e2e/*`, `apps/web/playwright.config.ts`, `apps/web/e2e/RESULTS.md`, `results.json`, `screenshots/` | **54 matrix rows** (10 Chromium mock specs + 1 capped live spec): S01-S09 bootstrap/loader/retry/offline, HI/EN/PA flows + native-script fixtures, first-paint no-flash, language switches, proof/drawer/focus-trap/XSS, 6 palettes + coffee Library contrast, 390/1440/200% zoom, 44px targets, 11 Bhai states, reduced motion, camera/mic deny/allow, PWA manifest, 503/429 localization |
 
 ## Verification log (2026-12-27)
 
@@ -99,10 +120,21 @@ Health: live API returns `sarvamProvider: "live"`, mock test API returns `sarvam
 - Personality release `1f09c98` deployed (Render `dep-dcocn6qvcj2c7383kfo0` + Vercel): health live, demo endpoint 404, deployed hi-IN gibberish reply with Hindi `suggestions: ["पढ़ाई शुरू करनी है","काम का लक्ष्य बताएं"]` (0 Latin words), Vercel bundle markers for Opening the Passbook loader, Bhai, suggestions and Appearance/themes all present.
 - See [[Deployment]] for ops details.
 
+**Comprehensive E2E campaign (2026-12-27, cross-layer)**
+- Entry research/matrix: `docs/E2E-Test-Plan.md` (99 scenario rows, 64 P0) → execution evidence below. Reports: `evals/reports/{e2e-edge-<timestamp>,e2e-db-clock,e2e-live-languages}.json`, `apps/web/e2e/{RESULTS.md,results.json,screenshots/}`.
+- **Unit/static re-check:** API Jest **29/29** (4 suites, added mock context-reply test), API typecheck + build pass; web typecheck, ESLint, Vitest **14/14**, `next build`, Impeccable detector exit 0 (`[]`).
+- **Mock baseline:** smoke **16/16**; mock evals **31/31**, 0 false unlocks (preserved live `evals/reports/latest.json` unchanged).
+- **API edge E2E (mock `:4010`): 36/36 passed, 0 P0 failures** (`evals/e2e-edge.mjs`, report `evals/reports/e2e-edge-*.json`). First run exposed and drove these fixes: oversized JSON body now maps body-parser `entity.too.large` to **413 `PAYLOAD_TOO_LARGE`** envelope (was 500); mock chat now answers goal/unlocked-amount questions from session context (C09); proof/retake reject unsupported declared `mimeType` (e.g. `application/pdf` with PNG bytes) with 400 before any proof row; first-step validates PDF `%PDF-` magic + mime allowlist (corrupt PDF no longer accepted in mock); plus earlier tolerant JSON and phone bug already covered.
+- **DB-clock / ledger E2E (fresh disposable Postgres, migrations applied): 38/38 passed** (`tools/e2e-db-clock.cjs`, report `evals/reports/e2e-db-clock.json`). Verified G01-G15: ₹20 split 20 / 10+10 / 7+7+6 / 4×5 / 21 goals; paid-then-add-goal null envelope; rebalance; day-10 cap no day-11 envelope; in-window catch-up; 02:59:59.999→03:00:00 IST boundary across month/year/leap (Dec 31→Jan 1 2027, Feb→Mar 2027 non-leap, Mar 1 2028 leap); 3 missed days forfeited once with streak reset + single recalibrate card; duplicate/concurrent cron + settlement-vs-verification race exactly one terminal state/ledger effect; 2 missed dates × 3 goals = 2 misses/6 forfeits; shrink_goal default/min/after-settlement + keep_going + update_diagnosis valid/invalid; decline/accept/repeat/second-offer; ₹20/₹10/₹7 downscale unlock + rollover + locked buffer + replay reject; streak same-day once then next business day 2; ledger hash chain + balance replay + tampered copy rejected + global invariant across all 22 sessions.
+- **Live multilingual E2E (real Sarvam `:4000`): 44/44 passed** (`tools/e2e-live-languages.mjs`, report `evals/reports/e2e-live-languages.json`). HI/EN/PA onboarding, gibberish guard, diagnosis cards, goal+₹20 envelope, post-onboarding gibberish, goal questions, stuck `first_step`, genuine excuse → downscale + accept, hi→en switch incl. goal title, PA Bulbul TTS→Saaras STT round-trip, Mayura en→pa, `/translate/ui` in Gurmukhi; every output checked for pure target script. Fixes found during runs: danda (U+0964/0965) shared punctuation no longer flagged as foreign script; Mayura mixed-script/garbled/English-leak outputs repaired via 105B (Devanagari→English `?????`, Hindi mixed into Punjabi, English "genuine overload" inside Hindi replies); `/translate/ui` labels validated + repaired individually; `ensureLanguage` checks foreign Indic script and untranslated Latin words; `POST /sessions/:id/language` translates existing goal/progress-card titles into the new language; downscale-accept reply template translated in fragments so mini-goal stays clean Gurmukhi; second multilingual overload signal (`classifyExcuse`) protects Punjabi/Hinglish excuses. Baseline live evals remain 31/31, 0 false unlocks.
+- **Browser Playwright E2E (Chromium): 54/54 matrix rows passed** (10 mock specs against `:4010`, 1 capped live spec against `:4000` with 2 `/translate/ui` calls). Lead re-ran both suites after the final mock fix. Real UI bugs found/fixed by the suite: initial page threw on inaccessible `localStorage` (`SecurityError` in sandbox/private contexts) — all storage reads/writes now use safe helpers; Vault/Progress dialogs did not trap Tab focus and backdrop button was tabbable — focus trap added, backdrop `tabIndex=-1`, Escape restores opener focus. Evidence: `apps/web/e2e/RESULTS.md` + `results.json` + 7 screenshots under `apps/web/e2e/screenshots/` (HI boot, loader slow, PA diagnosis, verified receipt, Library dark, mobile EN/PA, live HI/PA).
+- **Deployment checks (D01-D03):** recorded in [[Deployment]] after the release deploy.
+
 ## Not yet verified
 
-- Live verified unlock with a real freshly photographed handwritten/desk photo (synthetic eval image was correctly not verified); depends on Clef authenticity + Prism calibration on a real photo.
-- Real mobile device camera/mic over HTTPS (desktop headless Edge flows verified; components unchanged).
-- Buffer envelope redemption (no UI/API path yet).
+- Live verified unlock with a real freshly photographed handwritten/desk photo on desktop/mobile HTTPS (P02; synthetic eval image was honestly clarified 84% / retake rejected, zero unlock). Depends on Clef authenticity + Prism calibration on a real photo.
+- Real Android/iOS device camera/mic over HTTPS and PWA install/standalone/screen-reader manual pass (Playwright Chromium grant/deny + layout checks passed).
+- Render idle-to-ready cold wake observation (D04) on demand; health/recovery behavior verified via mock fault injection only.
+- Buffer envelope redemption (no UI/API path yet; settlement/rollover invariant and locked buffer verified).
 
 Related: [[Architecture]], [[Proof-Pipeline]], [[Ledger]], [[API]], [[Deployment]]

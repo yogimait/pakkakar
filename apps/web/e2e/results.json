@@ -1,0 +1,499 @@
+{
+  "runId": "pw-2026-12-27T10-20-30-064Z",
+  "updatedAt": "2026-12-27T10:20:30.064Z",
+  "environment": "http://localhost:3100 -> http://localhost:4000 (live)",
+  "totals": {
+    "pass": 54,
+    "fail": 0,
+    "blocked": 0,
+    "unexercised": 0
+  },
+  "cases": [
+    {
+      "id": "C01",
+      "priority": "P0",
+      "mode": "Mock + localized fixture",
+      "locale": "hi-IN",
+      "evidence": "3 HI turns yield Hindi reply, Hindi suggestions, diagnosis, and goal.",
+      "status": "pass",
+      "spec": "e2e/02-flows-localization.spec.ts:108"
+    },
+    {
+      "id": "C02",
+      "priority": "P0",
+      "mode": "Mock",
+      "locale": "en-IN",
+      "evidence": "Turns 1-2 incomplete; turn 3 yields diagnosis, goal, ₹20 envelope.",
+      "status": "pass",
+      "spec": "e2e/02-flows-localization.spec.ts:23"
+    },
+    {
+      "id": "C03",
+      "priority": "P0",
+      "mode": "Mock + localized fixture",
+      "locale": "pa-IN",
+      "evidence": "3 PA turns yield Gurmukhi replies, diagnosis, and goal.",
+      "status": "pass",
+      "spec": "e2e/02-flows-localization.spec.ts:108"
+    },
+    {
+      "id": "C05",
+      "priority": "P0",
+      "mode": "Mock",
+      "locale": "en-IN",
+      "evidence": "Gibberish gets clarification without advancing onboarding; 3 valid turns then diagnose.",
+      "status": "pass",
+      "spec": "e2e/02-flows-localization.spec.ts:23"
+    },
+    {
+      "id": "C09",
+      "priority": "P0",
+      "mode": "Mock",
+      "locale": "en-IN",
+      "evidence": "Goal query answers using real persisted goal/vault figures.",
+      "status": "pass",
+      "spec": "e2e/02-flows-localization.spec.ts:23"
+    },
+    {
+      "id": "C10",
+      "priority": "P1",
+      "mode": "Mock",
+      "locale": "en-IN",
+      "evidence": "Stuck/boring task yields actionable 3-step first_step card.",
+      "status": "pass",
+      "spec": "e2e/02-flows-localization.spec.ts:23"
+    },
+    {
+      "id": "C11",
+      "priority": "P0",
+      "mode": "Mock",
+      "locale": "en-IN",
+      "evidence": "Explicit goal addition reflects new goal in Vault without phantom money.",
+      "status": "pass",
+      "spec": "e2e/02-flows-localization.spec.ts:23"
+    },
+    {
+      "id": "C12",
+      "priority": "P0",
+      "mode": "Mock",
+      "locale": "en-IN",
+      "evidence": "Genuine fever/exam triggers downscale card without pre-proof balance shift.",
+      "status": "pass",
+      "spec": "e2e/02-flows-localization.spec.ts:23"
+    },
+    {
+      "id": "C13",
+      "priority": "P0",
+      "mode": "Mock",
+      "locale": "en-IN",
+      "evidence": "Lazy reels/bored avoidance yields no downscale offer and no payout.",
+      "status": "pass",
+      "spec": "e2e/02-flows-localization.spec.ts:23"
+    },
+    {
+      "id": "C14",
+      "priority": "P1",
+      "mode": "Mock",
+      "locale": "en-IN",
+      "evidence": "Assistant suggestions (0-3 pills) render below active message and send once on click.",
+      "status": "pass",
+      "spec": "e2e/02-flows-localization.spec.ts:23"
+    },
+    {
+      "id": "C15",
+      "priority": "P0",
+      "mode": "Mock + injected 503",
+      "locale": "hi-IN",
+      "evidence": "Exhausted/unreadable 105B error never leaks raw English text in Hindi UI.",
+      "status": "pass",
+      "spec": "e2e/04-themes-a11y-resilience.spec.ts:125"
+    },
+    {
+      "id": "C16",
+      "priority": "P0",
+      "mode": "Mock + injected 429",
+      "locale": "hi-IN",
+      "evidence": "429 rate-limit maps cleanly to localized Hindi rate-limit copy and preserves draft.",
+      "status": "pass",
+      "spec": "e2e/04-themes-a11y-resilience.spec.ts:125"
+    },
+    {
+      "id": "G02",
+      "priority": "P0",
+      "mode": "Mock",
+      "locale": "en-IN",
+      "evidence": "Adding goal after settlement leaves composer with settled hint and 409 on direct proof POST.",
+      "status": "pass",
+      "spec": "e2e/03-proof-drawers-validation.spec.ts:23"
+    },
+    {
+      "id": "G11",
+      "priority": "P0",
+      "mode": "Mock",
+      "locale": "en-IN",
+      "evidence": "Downscale accept persists mini goal and remains locked cleanly.",
+      "status": "pass",
+      "spec": "e2e/02-flows-localization.spec.ts:23"
+    },
+    {
+      "id": "H05",
+      "priority": "P0",
+      "mode": "Mock + injected 503",
+      "locale": "hi-IN",
+      "evidence": "UI hides upstream stack traces and raw English details on 503/429 responses.",
+      "status": "pass",
+      "spec": "e2e/04-themes-a11y-resilience.spec.ts:125"
+    },
+    {
+      "id": "L01",
+      "priority": "P0",
+      "mode": "Mock + localized fixture",
+      "locale": "hi-IN / pa-IN",
+      "evidence": "Cold HI/PA boot verified with MutationObserver tracking first paint to ready without English UI leaks.",
+      "status": "pass",
+      "spec": "e2e/01-bootstrap-sessions.spec.ts:17"
+    },
+    {
+      "id": "L01-LIVE",
+      "priority": "P0",
+      "mode": "Live (:4000)",
+      "locale": "pa-IN",
+      "evidence": "Fresh PA session localized via live /translate/ui with zero leftover English UI.",
+      "status": "pass",
+      "spec": "e2e/live.spec.ts:16"
+    },
+    {
+      "id": "L02",
+      "priority": "P0",
+      "mode": "Mock + localized fixture",
+      "locale": "hi-IN -> en-IN -> pa-IN -> hi-IN",
+      "evidence": "Atomic language switch updates UI labels, suggestions, cards, and persists across reload.",
+      "status": "pass",
+      "spec": "e2e/02-flows-localization.spec.ts:108"
+    },
+    {
+      "id": "L02-LIVE",
+      "priority": "P0",
+      "mode": "Live (:4000)",
+      "locale": "pa-IN -> hi-IN",
+      "evidence": "Atomic language switch PA->HI via live /translate/ui + /language with <=2 paid calls total.",
+      "status": "pass",
+      "spec": "e2e/live.spec.ts:16"
+    },
+    {
+      "id": "L03",
+      "priority": "P0",
+      "mode": "Mock + injected 503",
+      "locale": "hi-IN / en-IN",
+      "evidence": "Failed switch shows localized overlay Retry/Cancel without mixing UI locales.",
+      "status": "pass",
+      "spec": "e2e/02-flows-localization.spec.ts:108"
+    },
+    {
+      "id": "L04",
+      "priority": "P1",
+      "mode": "Mock + localized fixture",
+      "locale": "ALL",
+      "evidence": "Malformed UI dictionary in localStorage triggers clean fresh fetch without English flash.",
+      "status": "pass",
+      "spec": "e2e/01-bootstrap-sessions.spec.ts:116"
+    },
+    {
+      "id": "L05",
+      "priority": "P0",
+      "mode": "Mock + localized fixture",
+      "locale": "hi-IN / pa-IN",
+      "evidence": "Suggestions, status copy, aria-labels match active locale cleanly.",
+      "status": "pass",
+      "spec": "e2e/02-flows-localization.spec.ts:108"
+    },
+    {
+      "id": "P01",
+      "priority": "P0",
+      "mode": "Mock",
+      "locale": "en-IN",
+      "evidence": "Fresh PNG + grounded follow-up unlocks ₹10 share once and adds Progress Vault card.",
+      "status": "pass",
+      "spec": "e2e/03-proof-drawers-validation.spec.ts:23"
+    },
+    {
+      "id": "P04",
+      "priority": "P0",
+      "mode": "Mock",
+      "locale": "en-IN",
+      "evidence": "Same PNG uploaded on second funded goal rejected by dHash (confidence 0); Goal 2 stays locked.",
+      "status": "pass",
+      "spec": "e2e/03-proof-drawers-validation.spec.ts:23"
+    },
+    {
+      "id": "P07",
+      "priority": "P0",
+      "mode": "Mock",
+      "locale": "en-IN",
+      "evidence": "Duplicate PNG replay never unlocks additional funds.",
+      "status": "pass",
+      "spec": "e2e/03-proof-drawers-validation.spec.ts:23"
+    },
+    {
+      "id": "P11",
+      "priority": "P0",
+      "mode": "Mock",
+      "locale": "en-IN",
+      "evidence": "Follow-up replay against verified submission returns 409 INVALID_STATE.",
+      "status": "pass",
+      "spec": "e2e/03-proof-drawers-validation.spec.ts:23"
+    },
+    {
+      "id": "P15",
+      "priority": "P1",
+      "mode": "Mock",
+      "locale": "en-IN",
+      "evidence": "Progress Vault search handles empty, Unicode/punctuation query cleanly.",
+      "status": "pass",
+      "spec": "e2e/03-proof-drawers-validation.spec.ts:156"
+    },
+    {
+      "id": "P16",
+      "priority": "P0",
+      "mode": "Mock",
+      "locale": "en-IN",
+      "evidence": "XSS-like HTML tags in chat/goal render as escaped literal text without DOM execution.",
+      "status": "pass",
+      "spec": "e2e/03-proof-drawers-validation.spec.ts:156"
+    },
+    {
+      "id": "S01",
+      "priority": "P0",
+      "mode": "Mock",
+      "locale": "hi-IN / pa-IN",
+      "evidence": "Verified clean session bootstrap, browser locale detection, single ₹200 locked deposit, zero English flash.",
+      "status": "pass",
+      "spec": "e2e/01-bootstrap-sessions.spec.ts:17"
+    },
+    {
+      "id": "S02",
+      "priority": "P0",
+      "mode": "Mock",
+      "locale": "hi-IN",
+      "evidence": "Page reload preserves same sessionId, language, and single ₹200 deposit.",
+      "status": "pass",
+      "spec": "e2e/01-bootstrap-sessions.spec.ts:116"
+    },
+    {
+      "id": "S03",
+      "priority": "P0",
+      "mode": "Mock",
+      "locale": "en-IN / hi-IN",
+      "evidence": "Stale stored ID gets 404 SESSION_NOT_FOUND, clears once, and bootstraps exactly 1 new session.",
+      "status": "pass",
+      "spec": "e2e/01-bootstrap-sessions.spec.ts:116"
+    },
+    {
+      "id": "S04",
+      "priority": "P1",
+      "mode": "Mock",
+      "locale": "ALL",
+      "evidence": "Corrupt cached UI JSON, invalid stored locale, and SecurityError storage fallback handled without crash.",
+      "status": "pass",
+      "spec": "e2e/01-bootstrap-sessions.spec.ts:116"
+    },
+    {
+      "id": "S06",
+      "priority": "P0",
+      "mode": "Mock",
+      "locale": "hi-IN / pa-IN / od-IN",
+      "evidence": "Blank, unsupported (fr-FR), and deprecated or-IN rejected with 400 VALIDATION_FAILED; session locale preserved.",
+      "status": "pass",
+      "spec": "e2e/01-bootstrap-sessions.spec.ts:209"
+    },
+    {
+      "id": "S08",
+      "priority": "P1",
+      "mode": "Mock + Playwright clock",
+      "locale": "hi-IN",
+      "evidence": "Opening the Passbook shows bundled Hindi waking text, updates once at 8s to slow copy, zero dummy balances.",
+      "status": "pass",
+      "spec": "e2e/01-bootstrap-sessions.spec.ts:275"
+    },
+    {
+      "id": "S09",
+      "priority": "P0",
+      "mode": "Mock + injected 503",
+      "locale": "hi-IN",
+      "evidence": "Failed boot renders localized sleepy Retry without indefinite spinner and recovers cleanly in 1 request.",
+      "status": "pass",
+      "spec": "e2e/01-bootstrap-sessions.spec.ts:275"
+    },
+    {
+      "id": "U01",
+      "priority": "P1",
+      "mode": "Mock",
+      "locale": "en-IN",
+      "evidence": "Passbook/Focus/Library x Light/Dark/System verified, OS dark change updates System mode only, pre-paint persisted.",
+      "status": "pass",
+      "spec": "e2e/04-themes-a11y-resilience.spec.ts:36"
+    },
+    {
+      "id": "U02",
+      "priority": "P1",
+      "mode": "Mock",
+      "locale": "en-IN",
+      "evidence": "Coffee Library latte (#f3e9dd/#6f4e37) & espresso (#1b1410/#d9a066) verified >= 4.5:1 AA contrast.",
+      "status": "pass",
+      "spec": "e2e/04-themes-a11y-resilience.spec.ts:36"
+    },
+    {
+      "id": "U03",
+      "priority": "P0",
+      "mode": "Mock",
+      "locale": "hi-IN / pa-IN",
+      "evidence": "Primary interactive targets >= 44px height; aria-live chat stream & keyboard navigation verified.",
+      "status": "pass",
+      "spec": "e2e/04-themes-a11y-resilience.spec.ts:125"
+    },
+    {
+      "id": "U04",
+      "priority": "P0",
+      "mode": "Mock",
+      "locale": "hi-IN / pa-IN",
+      "evidence": "390x844 mobile, 1440x900 desktop, and 720px (200% zoom equiv) show zero horizontal scroll with Indic text.",
+      "status": "pass",
+      "spec": "e2e/04-themes-a11y-resilience.spec.ts:125"
+    },
+    {
+      "id": "U05",
+      "priority": "P1",
+      "mode": "Mock",
+      "locale": "en-IN",
+      "evidence": "Bhai SVG verified across greeting, idle, thinking, listening (mock recorder), speaking, encouraging.",
+      "status": "pass",
+      "spec": "e2e/04-themes-a11y-resilience.spec.ts:125"
+    },
+    {
+      "id": "U06",
+      "priority": "P1",
+      "mode": "Mock",
+      "locale": "en-IN",
+      "evidence": "Bhai verified/rejected/waking/sleepy states render from real UI lifecycle without obscuring controls.",
+      "status": "pass",
+      "spec": "e2e/04-themes-a11y-resilience.spec.ts:125"
+    },
+    {
+      "id": "U07",
+      "priority": "P0",
+      "mode": "Mock",
+      "locale": "en-IN",
+      "evidence": "prefers-reduced-motion disables animations cleanly and Focus mode quiets idle mascot motion.",
+      "status": "pass",
+      "spec": "e2e/04-themes-a11y-resilience.spec.ts:36"
+    },
+    {
+      "id": "U08",
+      "priority": "P1",
+      "mode": "Mock",
+      "locale": "en-IN",
+      "evidence": "Ask Bhai opens prompts, fills editable composer draft without auto-sending.",
+      "status": "pass",
+      "spec": "e2e/02-flows-localization.spec.ts:23"
+    },
+    {
+      "id": "U09",
+      "priority": "P0",
+      "mode": "Mock + Playwright clock",
+      "locale": "hi-IN",
+      "evidence": "Verified single 8s threshold copy switch, sleepy recovery banner, and single retry trigger.",
+      "status": "pass",
+      "spec": "e2e/01-bootstrap-sessions.spec.ts:275"
+    },
+    {
+      "id": "U10",
+      "priority": "P0",
+      "mode": "Mock + injected drop",
+      "locale": "en-IN",
+      "evidence": "Network drop mid-send restores user draft intact in composer and avoids false success.",
+      "status": "pass",
+      "spec": "e2e/04-themes-a11y-resilience.spec.ts:125"
+    },
+    {
+      "id": "U11",
+      "priority": "P0",
+      "mode": "Mock",
+      "locale": "en-IN",
+      "evidence": "Vault and Progress drawers trap Tab focus inside dialog and Escape restores focus to opener.",
+      "status": "pass",
+      "spec": "e2e/03-proof-drawers-validation.spec.ts:156"
+    },
+    {
+      "id": "U12",
+      "priority": "P0",
+      "mode": "Mock",
+      "locale": "en-IN",
+      "evidence": "Denied cam/mic falls back to chooser/text gracefully; allowed mock recorder enters Recording & stops cleanly.",
+      "status": "pass",
+      "spec": "e2e/04-themes-a11y-resilience.spec.ts:125"
+    },
+    {
+      "id": "U13",
+      "priority": "P0",
+      "mode": "Mock",
+      "locale": "en-IN",
+      "evidence": "Invalid .exe rejected cleanly; proof buttons disabled when settled while chat/PDF stay active.",
+      "status": "pass",
+      "spec": "e2e/03-proof-drawers-validation.spec.ts:23"
+    },
+    {
+      "id": "U14",
+      "priority": "P2",
+      "mode": "Mock",
+      "locale": "en-IN",
+      "evidence": "/manifest.webmanifest and /icon.svg respond 200 with valid standalone icons and start_url.",
+      "status": "pass",
+      "spec": "e2e/04-themes-a11y-resilience.spec.ts:125"
+    },
+    {
+      "id": "V01",
+      "priority": "P1",
+      "mode": "Mock",
+      "locale": "en-IN",
+      "evidence": "Sample PDF upload produces 3-step first_step card and playable brief.",
+      "status": "pass",
+      "spec": "e2e/03-proof-drawers-validation.spec.ts:23"
+    },
+    {
+      "id": "V02",
+      "priority": "P1",
+      "mode": "Mock",
+      "locale": "en-IN",
+      "evidence": "Oversize (>8 MiB) image rejected cleanly by composer validation without vault mutation.",
+      "status": "pass",
+      "spec": "e2e/03-proof-drawers-validation.spec.ts:23"
+    },
+    {
+      "id": "V04",
+      "priority": "P1",
+      "mode": "Mock",
+      "locale": "en-IN",
+      "evidence": "First-step audio WAV fetches 200 audio/wav RIFF/WAVE bytes.",
+      "status": "pass",
+      "spec": "e2e/03-proof-drawers-validation.spec.ts:23"
+    },
+    {
+      "id": "V11-LIVE",
+      "priority": "P0",
+      "mode": "Live (:4000)",
+      "locale": "pa-IN / hi-IN",
+      "evidence": "/translate/ui served both PA and HI label dictionaries within 4-op cap.",
+      "status": "pass",
+      "spec": "e2e/live.spec.ts:16"
+    },
+    {
+      "id": "V12",
+      "priority": "P0",
+      "mode": "Mock",
+      "locale": "od-IN",
+      "evidence": "Unsupported language rejected 400 on /translate and /translate/ui; od-IN accepted and applied cleanly.",
+      "status": "pass",
+      "spec": "e2e/01-bootstrap-sessions.spec.ts:209"
+    }
+  ]
+}

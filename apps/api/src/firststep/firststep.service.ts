@@ -43,8 +43,16 @@ export class FirstStepService {
       const buffer = decodeBase64Payload(input.pdfBase64);
       if (!buffer.length) throw new AppException('VALIDATION_FAILED', 'Uploaded file is empty.');
       if (buffer.length > MAX_FILE_BYTES) throw new AppException('VALIDATION_FAILED', 'File is too large. Keep it under 15 MB.');
-      const mimeType = input.mimeType?.trim() || 'application/pdf';
-      const isPdf = mimeType.toLowerCase().includes('pdf');
+      const declaredMime = input.mimeType?.trim().toLowerCase();
+      if (declaredMime && !['application/pdf', 'image/jpeg', 'image/jpg', 'image/png', 'image/webp'].includes(declaredMime)) {
+        throw new AppException('VALIDATION_FAILED', 'mimeType must be application/pdf, image/jpeg, image/png, or image/webp.');
+      }
+      const hasPdfMagic = buffer.subarray(0, 1024).includes(Buffer.from('%PDF-'));
+      const isPdf = declaredMime ? declaredMime === 'application/pdf' : hasPdfMagic;
+      if (isPdf && !hasPdfMagic) {
+        throw new AppException('VALIDATION_FAILED', 'Uploaded file is not a valid PDF.');
+      }
+      const mimeType = declaredMime || 'application/pdf';
       let parseBuffer = buffer;
       let parseMime = isPdf ? mimeType : 'image/jpeg';
       if (!isPdf) {

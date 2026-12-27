@@ -8,6 +8,7 @@ import { parseJsonObject } from './json';
 import {
   mockAnalyzeMessage,
   mockAnalyzeOnboarding,
+  mockClassifyExcuse,
   mockClef,
   mockDocumentText,
   mockFirstStep,
@@ -21,6 +22,7 @@ import {
   ChatIntent,
   ClefResult,
   DiagnosisResult,
+  ExcuseAnalysis,
   FirstStepPlan,
   GoalExtraction,
   MessageAnalysis,
@@ -59,11 +61,76 @@ const LANGUAGE_NAMES: Record<string, string> = {
   'en-IN': 'English',
 };
 
+const SCRIPT_PATTERNS: Record<string, RegExp> = {
+  'hi-IN': /[\u0900-\u097F]/,
+  'mr-IN': /[\u0900-\u097F]/,
+  'ta-IN': /[\u0B80-\u0BFF]/,
+  'te-IN': /[\u0C00-\u0C7F]/,
+  'bn-IN': /[\u0980-\u09FF]/,
+  'gu-IN': /[\u0A80-\u0AFF]/,
+  'kn-IN': /[\u0C80-\u0CFF]/,
+  'ml-IN': /[\u0D00-\u0D7F]/,
+  'pa-IN': /[\u0A00-\u0A7F]/,
+  'od-IN': /[\u0B00-\u0B7F]/,
+  'en-IN': /[A-Za-z]/,
+};
+
+const SCRIPT_RANGES: { key: string; start: number; end: number }[] = [
+  { key: 'devanagari', start: 0x0900, end: 0x097f },
+  { key: 'bengali', start: 0x0980, end: 0x09ff },
+  { key: 'gurmukhi', start: 0x0a00, end: 0x0a7f },
+  { key: 'gujarati', start: 0x0a80, end: 0x0aff },
+  { key: 'oriya', start: 0x0b00, end: 0x0b7f },
+  { key: 'tamil', start: 0x0b80, end: 0x0bff },
+  { key: 'telugu', start: 0x0c00, end: 0x0c7f },
+  { key: 'kannada', start: 0x0c80, end: 0x0cff },
+  { key: 'malayalam', start: 0x0d00, end: 0x0d7f },
+];
+
+const LANGUAGE_SCRIPT: Record<string, string> = {
+  'hi-IN': 'devanagari',
+  'mr-IN': 'devanagari',
+  'bn-IN': 'bengali',
+  'pa-IN': 'gurmukhi',
+  'gu-IN': 'gujarati',
+  'od-IN': 'oriya',
+  'ta-IN': 'tamil',
+  'te-IN': 'telugu',
+  'kn-IN': 'kannada',
+  'ml-IN': 'malayalam',
+};
+
+/** Detects translation output leaking a different Indic script (e.g. Hindi mixed into Punjabi). */
+function hasForeignScript(text: string, targetLanguage: string): boolean {
+  const allowed = LANGUAGE_SCRIPT[targetLanguage];
+  if (!text) return false;
+  for (const range of SCRIPT_RANGES) {
+    if (range.key === allowed) continue;
+    for (let code = range.start; code <= range.end; code += 1) {
+      // Danda/double danda (U+0964/U+0965) are shared sentence punctuation, not Hindi letters.
+      if (code === 0x0964 || code === 0x0965) continue;
+      if (text.includes(String.fromCharCode(code))) return true;
+    }
+  }
+  return false;
+}
+
+const LATIN_BRAND_TOKENS = new Set(['PakkaKar', 'AI', 'OCR', 'PDF', 'ID', 'JSON']);
+
+/** Detects untranslated English words leaking into an Indic-script reply (brands allowed). */
+function hasForeignLatinWords(text: string, language: string): boolean {
+  if (!text || language === 'en-IN') return false;
+  const words = text.match(/[A-Za-z]{3,}/g) ?? [];
+  return words.some((word) => !LATIN_BRAND_TOKENS.has(word));
+}
+
 export function languageRule(language: string): string {
-  if (language === 'en-IN') return 'Write every user-facing string in clear simple English.';
+  if (language === 'en-IN') {
+    return 'LANGUAGE REQUIREMENT (highest priority, overrides all context): Write every user-facing string ONLY in clear simple English using Latin script. Never reply in Hindi or any other language/script, even when earlier chat messages or the goal title are in another language — understand them and answer in English.';
+  }
   const name = LANGUAGE_NAMES[language] ?? 'the selected Indian language';
   const languageName = name.split(' in ')[0];
-  return `Write EVERY user-facing string strictly in ${name}. Do not write English sentences or romanized text (only brand name PakkaKar, JSON keys, enum values and numbers may stay as-is). Use natural everyday ${languageName}.`;
+  return `LANGUAGE REQUIREMENT (highest priority, overrides all context): Write EVERY user-facing string strictly in ${name}. Never reply in English, Hindi or romanized text, even when earlier chat messages or the goal title are in another language — understand them and answer only in ${languageName}. Only brand name PakkaKar, JSON keys, enum values and numbers may stay as-is.`;
 }
 
 function normalizeSuggestions(raw: unknown): string[] {
@@ -290,6 +357,51 @@ export class SarvamService {
     return (result.choices?.[0]?.message?.content ?? '').trim();
   }
 
+  private scriptMatches(text: string, language: string): boolean {
+    if (!text || !text.trim()) return true;
+    if (language === 'en-IN') return !/[\u0900-\u0DFF]/.test(text) && /[A-Za-z]/.test(text);
+    const pattern = SCRIPT_PATTERNS[language];
+    if (!pattern) return true;
+    return pattern.test(text) && !hasForeignScript(text, language) && !hasForeignLatinWords(text, language);
+  }
+
+  /** Safety net: if an LLM reply slips into the wrong script or leaves English words, repair it. */
+  private async ensureLanguage(text: string, language: string): Promise<string> {
+    if (!this.isLive() || !text || this.scriptMatches(text, language)) return text;
+    try {
+      const [translated] = await this.translate([text], language, 'auto');
+      if (translated && this.scriptMatches(translated, language)) return translated;
+    } catch (error) {
+      this.logger.warn(`ensureLanguage translate repair failed for ${language}: ${String(error)}`);
+    }
+    try {
+      const viaLlm = await this.liveTranslateText(text, language);
+      if (viaLlm && this.scriptMatches(viaLlm, language)) return viaLlm;
+    } catch (error) {
+      this.logger.warn(`ensureLanguage 105B repair failed for ${language}: ${String(error)}`);
+    }
+    return text;
+  }
+
+  private async ensureGoalLanguage(goal: GoalExtraction | null, language: string): Promise<GoalExtraction | null> {
+    if (!goal) return null;
+    return {
+      ...goal,
+      title: await this.ensureLanguage(goal.title, language),
+      proofRule: await this.ensureLanguage(goal.proofRule, language),
+    };
+  }
+
+  private async ensureDiagnosisLanguage(diagnosis: DiagnosisResult | null, language: string): Promise<DiagnosisResult | null> {
+    if (!diagnosis) return null;
+    return {
+      ...diagnosis,
+      title: await this.ensureLanguage(diagnosis.title, language),
+      summary: await this.ensureLanguage(diagnosis.summary, language),
+      dailyBehavior: await this.ensureLanguage(diagnosis.dailyBehavior, language),
+    };
+  }
+
   private normalizeGoal(raw: Partial<GoalExtraction> | null | undefined): GoalExtraction | null {
     if (!raw || typeof raw.title !== 'string' || !raw.title.trim()) return null;
     const category = raw.category && GOAL_CATEGORIES.includes(raw.category) ? raw.category : 'custom';
@@ -338,22 +450,28 @@ Rules:
       );
       return {
         meaningful: false,
-        reply: fallback || 'Tell me one goal you want to finish today.',
+        reply: await this.ensureLanguage(fallback || 'Tell me one goal you want to finish today.', language),
         suggestions: [],
         goal: null,
         diagnosis: null,
       };
     }
-    const reply = typeof parsed.reply === 'string' ? parsed.reply.trim() : '';
-    const suggestions = normalizeSuggestions(parsed.suggestions);
-    if (typeof parsed.meaningful !== 'boolean' || !reply) {
+    const rawReply = typeof parsed.reply === 'string' ? parsed.reply.trim() : '';
+    if (typeof parsed.meaningful !== 'boolean' || !rawReply) {
       throw new AppException('SARVAM_UNAVAILABLE', 'The AI returned an unreadable response. Please try again.');
     }
+    const reply = await this.ensureLanguage(rawReply, language);
+    const suggestions = await Promise.all(
+      normalizeSuggestions(parsed.suggestions).map((item) => this.ensureLanguage(item, language)),
+    );
     if (!parsed.meaningful) {
       return { meaningful: false, reply, suggestions, goal: null, diagnosis: null };
     }
-    const goal = this.normalizeGoal(parsed.goal);
-    const diagnosis = turnNumber >= 3 ? this.normalizeDiagnosis(parsed.diagnosis) : null;
+    const goal = await this.ensureGoalLanguage(this.normalizeGoal(parsed.goal), language);
+    const diagnosis = await this.ensureDiagnosisLanguage(
+      turnNumber >= 3 ? this.normalizeDiagnosis(parsed.diagnosis) : null,
+      language,
+    );
     if (turnNumber >= 3 && (!goal || !diagnosis)) {
       throw new AppException('SARVAM_UNAVAILABLE', 'The AI could not complete the diagnosis. Please send your last message again.');
     }
@@ -364,11 +482,11 @@ Rules:
     if (!this.isLive()) return mockAnalyzeMessage(input);
     const system = `You are PakkaKar, a warm practical anti-procrastination accountability coach for Indian users. You know this user's current goal, procrastination pattern and streak context — personalize your reply naturally, reference their goal or pattern when helpful, and gently push them toward one tiny next action.
 ${languageRule(input.language)}
-Return strict JSON only, ONE object, no text outside JSON: {"intent":"excuse|stuck|goal_change|general|proof_help|gibberish|off_topic","meaningful":boolean,"reply":string,"suggestions":string[],"reason":string|null,"miniGoal":string|null,"newGoal":{"title":string,"category":"reading|cleaning|fitness|study|custom","proofRule":string}|null}.
+Return strict JSON only, ONE object, no text outside JSON: {"intent":"excuse|stuck|goal_change|general|proof_help|gibberish|off_topic","meaningful":boolean,"reply":string,"suggestions":string[],"overload":"genuine|avoidance|null","reason":string|null,"miniGoal":string|null,"newGoal":{"title":string,"category":"reading|cleaning|fitness|study|custom","proofRule":string}|null}.
 Rules:
-- suggestions: 2 short quick-reply options the user might tap next (max 28 chars each, in the required language), relevant to this turn (e.g. "I'm stuck", "Kal exam hai", "How do I send proof?").
-- Gibberish, random characters, meaningless text or unrelated chatter: intent="gibberish" or "off_topic", meaningful=false, reply is ONE short friendly clarifying question in the required language asking about their goal. reason=null, miniGoal=null, newGoal=null.
-- User gives an excuse for not doing the goal today (genuine overload like exam/illness/travel/emergency OR avoidance like laziness/boredom/"baad me"/reels): intent="excuse", meaningful=true, reply is ONE short empathetic line in the required language, reason explains briefly in the required language, miniGoal is a smaller version of the current goal (e.g. 10 pages -> 2 pages) in the required language.
+- suggestions: 2 short quick-reply options the user might tap next (max 28 chars each, in the required language), relevant to this turn (e.g. "I'm stuck", exam excuse in the user's language, "How do I send proof?").
+- Gibberish, random characters, meaningless text or unrelated chatter: intent="gibberish" or "off_topic", meaningful=false, reply is ONE short friendly clarifying question in the required language asking about their goal. overload=null, reason=null, miniGoal=null, newGoal=null.
+- User gives an excuse/reason for not doing the goal today in ANY language (Hindi, Punjabi, Hinglish, English, etc.): intent="excuse", meaningful=true. Set overload="genuine" for real constraints (exam/paper tomorrow, illness/fever, travel, family emergency, real pressure); set overload="avoidance" for laziness, boredom, "baad me", reels/phone, "man nahi hai". reply is ONE short empathetic line in the required language, reason explains briefly in the required language, miniGoal is a smaller version of the current goal (e.g. 10 pages -> 2 pages) in the required language. Handle exam/paper mentions in Punjabi/Hindi/Hinglish as genuine overload even if phrased simply.
 - User feels stuck, bored, overwhelmed about starting, or asks how to start: intent="stuck", meaningful=true, reply is ONE encouraging line in the required language pointing to the first micro-step. reason/miniGoal/newGoal=null.
 - User asks to change or add a goal: intent="goal_change", meaningful=true, newGoal is the extracted goal in the required language, reply confirms it in the required language.
 - Normal message / asks about proof / sends proof note text / asks about their goals or progress: intent="general" or "proof_help", meaningful=true, reply is 1-2 short sentences in the required language with the next concrete action or a clear answer from the session context. If the user asks about "my goals", "my progress", "what should I do today" or similar, ALWAYS answer directly using the provided active goal, diagnosis, streak and balances — never ask "which goal?" when an active goal is provided.`;
@@ -385,22 +503,91 @@ Rules:
         180,
       );
       if (!reply) throw new AppException('SARVAM_UNAVAILABLE', 'The AI returned an unreadable response. Please try again.');
-      return { intent: 'general', meaningful: true, reply, suggestions: [], reason: null, miniGoal: null, newGoal: null };
+      return {
+        intent: 'general',
+        meaningful: true,
+        reply: await this.ensureLanguage(reply, input.language),
+        suggestions: [],
+        overload: null,
+        reason: null,
+        miniGoal: null,
+        newGoal: null,
+      };
     }
-    const reply = typeof parsed.reply === 'string' ? parsed.reply.trim() : '';
-    const suggestions = normalizeSuggestions(parsed.suggestions);
-    if (!parsed.intent || !CHAT_INTENTS.includes(parsed.intent as ChatIntent) || typeof parsed.meaningful !== 'boolean' || !reply) {
+    const rawReply = typeof parsed.reply === 'string' ? parsed.reply.trim() : '';
+    if (!parsed.intent || !CHAT_INTENTS.includes(parsed.intent as ChatIntent) || typeof parsed.meaningful !== 'boolean' || !rawReply) {
       throw new AppException('SARVAM_UNAVAILABLE', 'The AI returned an unreadable response. Please try again.');
     }
+    const rawReason = typeof parsed.reason === 'string' ? parsed.reason.trim() : null;
+    const rawMiniGoal = typeof parsed.miniGoal === 'string' ? parsed.miniGoal.trim() : null;
     return {
       intent: parsed.intent as ChatIntent,
       meaningful: parsed.meaningful,
-      reply,
-      suggestions,
-      reason: typeof parsed.reason === 'string' ? parsed.reason.trim() : null,
-      miniGoal: typeof parsed.miniGoal === 'string' ? parsed.miniGoal.trim() : null,
-      newGoal: this.normalizeGoal(parsed.newGoal),
+      reply: await this.ensureLanguage(rawReply, input.language),
+      suggestions: await Promise.all(
+        normalizeSuggestions(parsed.suggestions).map((item) => this.ensureLanguage(item, input.language)),
+      ),
+      overload:
+        parsed.overload === 'genuine' || parsed.overload === 'avoidance' ? parsed.overload : null,
+      reason: rawReason ? await this.ensureLanguage(rawReason, input.language) : null,
+      miniGoal: rawMiniGoal ? await this.ensureLanguage(rawMiniGoal, input.language) : null,
+      newGoal: await this.ensureGoalLanguage(this.normalizeGoal(parsed.newGoal), input.language),
     };
+  }
+
+  /** Dedicated multilingual excuse classifier: 105B reads the message natively (Punjabi, Hinglish, etc.). */
+  async classifyExcuse(text: string, goalTitle: string, language: string): Promise<ExcuseAnalysis> {
+    if (!this.isLive()) return mockClassifyExcuse(text, goalTitle);
+    const system = `You are PakkaKar's multilingual intent classifier. Read the user's message in ANY language or script (Hindi, Punjabi, Hinglish, English, etc.) in the context of their daily goal.
+${languageRule(language)}
+Return strict JSON only, ONE object, no text outside JSON: {"overload":"genuine|avoidance","reply":string,"reason":string,"miniGoal":string,"suggestions":string[]}.
+- overload="genuine" when the message gives a real constraint or pressure: exam/paper/test tomorrow, illness/fever/health, travel, family emergency, wedding, genuine overwhelming pressure. Treat words like exam, paper, pariksha, peper, imtihan in any language/script as exam.
+- overload="avoidance" for laziness, boredom, "baad me", reels/phone distraction, "man nahi hai", excuses without a real constraint.
+- reply: ONE short empathetic line in the required language.
+- reason: one short explanation in the required language.
+- miniGoal: a smaller version of the current goal (e.g. 10 pages -> 2 pages) in the required language.
+- suggestions: 2 short quick replies in the required language.`;
+    const parsed = await this.chatJson<Partial<ExcuseAnalysis>>(
+      system,
+      `Current goal: ${goalTitle}\nUser message: ${text}`,
+      600,
+    );
+    if (parsed.overload !== 'genuine' && parsed.overload !== 'avoidance') {
+      throw new AppException('SARVAM_UNAVAILABLE', 'The AI returned an unreadable response. Please try again.');
+    }
+    const reply = await this.ensureLanguage(
+      (typeof parsed.reply === 'string' && parsed.reply.trim()) ||
+        (parsed.overload === 'genuine' ? 'Today feels heavy. Let us make it smaller.' : 'A tiny start still counts today.'),
+      language,
+    );
+    const reason = await this.ensureLanguage(
+      (typeof parsed.reason === 'string' && parsed.reason.trim()) || reply,
+      language,
+    );
+    const miniGoal = await this.ensureLanguage(
+      (typeof parsed.miniGoal === 'string' && parsed.miniGoal.trim()) || shrinkGoalSuggestion(text, goalTitle),
+      language,
+    );
+    const suggestions = await Promise.all(
+      normalizeSuggestions(parsed.suggestions).map((item) => this.ensureLanguage(item, language)),
+    );
+    return { overload: parsed.overload, reply, reason, miniGoal, suggestions };
+  }
+
+  private async liveTranslateText(text: string, targetLanguage: string): Promise<string> {
+    const langName = LANGUAGE_NAMES[targetLanguage] ?? targetLanguage;
+    const system = `${languageRule(targetLanguage)} You are a professional translator. Translate the text into ${langName}. Output ONLY the translation, no quotes, no explanation, no JSON. Keep numbers, ₹ and {placeholders} unchanged.`;
+    // 105B returns plain translated text here (it ignores JSON wrappers for translation prompts).
+    let out = (await this.liveChatText(system, text, 500)).trim();
+    if (out.startsWith('{')) {
+      try {
+        const parsed = parseJsonObject<{ text?: string }>(out);
+        if (typeof parsed.text === 'string') out = parsed.text;
+      } catch {
+        // keep plain text
+      }
+    }
+    return out.replace(/^["'“”]+|["'“”]+$/g, '').trim();
   }
 
   async overloadCheck(text: string, goalTitle: string): Promise<OverloadResult> {
@@ -463,7 +650,7 @@ Write ONE short follow-up question (max 20 words) that checks the user truly und
     if (!answer) {
       throw new AppException('SARVAM_UNAVAILABLE', 'The AI returned an unreadable response. Please try again.');
     }
-    return answer.replace(/^["']|["']$/g, '');
+    return this.ensureLanguage(answer.replace(/^["']|["']$/g, ''), language);
   }
 
   async clefCheck(jpegDataUri: string, taskContext: string, mode: 'proof' | 'retake'): Promise<ClefResult> {
@@ -664,15 +851,56 @@ Write ONE short follow-up question (max 20 words) that checks the user truly und
           model: TRANSLATE_MODEL,
         },
       });
-      const translated = (result.translated_text ?? '').trim();
-      if (!translated) {
-        throw new AppException('SARVAM_UNAVAILABLE', 'Sarvam translation returned no text.');
+      let translated = (result.translated_text ?? '').trim();
+      // Numbers/symbol-only strings (e.g. "₹20") carry no script to validate.
+      const hasLetters = /[A-Za-z\u0900-\u0D7F]/.test(input);
+      const broken = (value: string) =>
+        !value ||
+        (value.includes('?') && !input.includes('?')) ||
+        (hasLetters && !this.scriptMatches(value, targetLanguage));
+      if (broken(translated)) {
+        // Mayura can garble some pairs (Devanagari -> English "?????", Hindi mixed into Punjabi,
+        // English words left in Hindi); repair via 105B translation before caching.
+        try {
+          const fallback = await this.liveTranslateText(input, targetLanguage);
+          if (!broken(fallback)) translated = fallback;
+        } catch (error) {
+          this.logger.warn(`translate repair failed: ${String(error)}`);
+        }
+      }
+      if (broken(translated)) {
+        throw new AppException('SARVAM_UNAVAILABLE', 'Sarvam translation returned unreadable text.');
       }
       if (this.translationCache.size > 2000) this.translationCache.clear();
       this.translationCache.set(cacheKey, translated);
       out.push(translated);
     }
     return out;
+  }
+
+  private translationLooksClean(value: string, source: string, targetLanguage: string): boolean {
+    if (!value || (value.includes('?') && !source.includes('?'))) return false;
+    const hasLetters = /[A-Za-z\u0900-\u0D7F]/.test(source);
+    if (!hasLetters) return true;
+    return this.scriptMatches(value, targetLanguage);
+  }
+
+  /** Repairs one bad label translation; last resort keeps the original English label. */
+  private async repairUiLabel(source: string, value: string, targetLanguage: string): Promise<string> {
+    if (this.translationLooksClean(value, source, targetLanguage)) return value;
+    try {
+      const [viaTranslate] = await this.translate([source], targetLanguage, 'en-IN');
+      if (this.translationLooksClean(viaTranslate, source, targetLanguage)) return viaTranslate;
+    } catch (error) {
+      this.logger.warn(`UI label Mayura repair failed: ${String(error)}`);
+    }
+    try {
+      const viaLlm = await this.liveTranslateText(source, targetLanguage);
+      if (this.translationLooksClean(viaLlm, source, targetLanguage)) return viaLlm;
+    } catch (error) {
+      this.logger.warn(`UI label 105B repair failed: ${String(error)}`);
+    }
+    return source;
   }
 
   /**
@@ -698,10 +926,11 @@ Write ONE short follow-up question (max 20 words) that checks the user truly und
         keyed[`k${index}`] = text;
       });
       const translated = await this.chatJson<Record<string, unknown>>(system, JSON.stringify(keyed), 3000);
+      const raw = new Map<string, string>();
       const stillMissing: string[] = [];
       missing.forEach((text, index) => {
         const value = translated[`k${index}`];
-        if (typeof value === 'string' && value.trim()) cache!.set(text, value.trim());
+        if (typeof value === 'string' && value.trim()) raw.set(text, value.trim());
         else stillMissing.push(text);
       });
       if (stillMissing.length) {
@@ -712,8 +941,12 @@ Write ONE short follow-up question (max 20 words) that checks the user truly und
         const retry = await this.chatJson<Record<string, unknown>>(system, JSON.stringify(retryKeyed), 3000);
         stillMissing.forEach((text, index) => {
           const value = retry[`k${index}`];
-          cache!.set(text, typeof value === 'string' && value.trim() ? value.trim() : text);
+          if (typeof value === 'string' && value.trim()) raw.set(text, value.trim());
         });
+      }
+      for (const [source, value] of raw) {
+        const repaired = await this.repairUiLabel(source, value, targetLanguage);
+        cache.set(source, repaired);
       }
     }
     return normalized.map((text) => (text ? cache!.get(text) ?? text : text));

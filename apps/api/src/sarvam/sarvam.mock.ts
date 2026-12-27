@@ -4,6 +4,7 @@ import {
   FirstStepPlan,
   GoalCategory,
   GoalExtraction,
+  ExcuseAnalysis,
   MessageAnalysis,
   MessageAnalysisInput,
   OnboardingTurnResult,
@@ -96,6 +97,7 @@ export function mockAnalyzeMessage(input: MessageAnalysisInput): MessageAnalysis
       meaningful: true,
       reply: overload.reason,
       suggestions: ['How do I send proof?', 'I feel stuck'],
+      overload: overload.verdict === 'genuine_overload' ? 'genuine' : 'avoidance',
       reason: overload.reason,
       miniGoal: overload.miniGoal,
       newGoal: null,
@@ -110,12 +112,47 @@ export function mockAnalyzeMessage(input: MessageAnalysisInput): MessageAnalysis
       newGoal: mockExtractGoal([text]),
     };
   }
+  const asksGoal =
+    Boolean(input.goalTitle) &&
+    /\b(goal|goals|target|progress)\b/i.test(lower) &&
+    /(?:\?|what|which|show|list|kya|kaun|क्या|कौन|ਕੀ|ਕਿਹੜ)/i.test(lower);
+  const asksAmount =
+    /\b(unlock|unlocked|vault|streak|earned|savings?|how much)\b/i.test(lower) ||
+    /₹|rupees|paisa|kitna|कितना|कितने|ਕਿੰਨੇ|ਕਿੰਨਾ/i.test(text);
+  if (asksGoal || asksAmount) {
+    const parts: string[] = [];
+    if (asksGoal) parts.push(`Your current goal today is "${input.goalTitle}". Take one tiny step now.`);
+    if (asksAmount) {
+      parts.push(
+        `You have unlocked ₹${input.unlockedInr ?? 0} so far, with ₹${input.lockedInr ?? 0} still locked and a ${input.streak ?? 0}-day streak.`,
+      );
+    }
+    return {
+      intent: 'general',
+      meaningful: true,
+      reply: parts.join(' '),
+      suggestions: ['How do I send proof?', 'I feel stuck'],
+      newGoal: null,
+    };
+  }
   return {
     intent: 'general',
     meaningful: true,
     reply: mockChatReply(text, Boolean(input.goalTitle)),
     suggestions: ['How do I send proof?', 'I feel stuck'],
     newGoal: null,
+  };
+}
+
+export function mockClassifyExcuse(text: string, goalTitle: string): ExcuseAnalysis {
+  const overload = mockOverloadCheck(text, goalTitle);
+  const genuine = overload.verdict === 'genuine_overload';
+  return {
+    overload: genuine ? 'genuine' : 'avoidance',
+    reply: overload.reason,
+    reason: overload.reason,
+    miniGoal: overload.miniGoal,
+    suggestions: ['How do I send proof?', 'I feel stuck'],
   };
 }
 
@@ -159,7 +196,8 @@ export function mockDiagnose(turns: string[]): DiagnosisResult {
 }
 
 export function mockExtractGoal(turns: string[]): GoalExtraction {
-  const combined = turns.join(' ').replace(/\s+/g, ' ').trim();
+  const meaningful = turns.filter(looksMeaningful);
+  const combined = (meaningful.length ? meaningful : turns).join(' ').replace(/\s+/g, ' ').trim();
   const firstSentence = combined.split(/[.!?\n]/).map((part) => part.trim()).find(Boolean) ?? 'Daily goal';
   const title = firstSentence.length > 72 ? `${firstSentence.slice(0, 69)}...` : firstSentence;
   const lower = combined.toLowerCase();

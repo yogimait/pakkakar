@@ -10,6 +10,7 @@ export const ERROR_DEFINITIONS = {
   ENVELOPE_NOT_FOUND: { statusCode: 404, message: 'That daily envelope could not be found.' },
   INVALID_STATE: { statusCode: 409, message: 'That action is not allowed in the current state.' },
   DUPLICATE_RESOURCE: { statusCode: 409, message: 'A resource with those values already exists.' },
+  PAYLOAD_TOO_LARGE: { statusCode: 413, message: 'Request body is too large.' },
   RATE_LIMITED: { statusCode: 429, message: 'Too many requests. Try again shortly.' },
   SARVAM_UNAVAILABLE: { statusCode: 503, message: 'Sarvam AI is unavailable right now. Try again shortly.' },
   PROVIDER_UNAVAILABLE: { statusCode: 503, message: 'The AI provider is unavailable right now. Try again shortly.' },

@@ -1,0 +1,275 @@
+{
+  "generatedAt": "2026-12-27T10:12:18.519Z",
+  "baseUrl": "http://localhost:4000",
+  "provider": "live",
+  "totals": {
+    "cases": 44,
+    "passed": 44,
+    "failed": 0
+  },
+  "results": [
+    {
+      "group": "hi-IN",
+      "name": "session created",
+      "pass": true,
+      "detail": "cmy5ovhb1000btxm8q9wr65nb"
+    },
+    {
+      "group": "hi-IN",
+      "name": "gibberish: no card, script reply",
+      "pass": true,
+      "detail": "lang=hi-IN text=\"नमस्ते! आज आपका कौन सा छोटा लक्ष्य है?\" suggestions=[\"पढ़ाई शुरू करनी है\",\"काम पूरा करना है\"]"
+    },
+    {
+      "group": "hi-IN",
+      "name": "gibberish: suggestions in script",
+      "pass": true,
+      "detail": "[\"पढ़ाई शुरू करनी है\",\"काम पूरा करना है\"]"
+    },
+    {
+      "group": "hi-IN",
+      "name": "onboarding turn 1: script reply + suggestions",
+      "pass": true,
+      "detail": "text=\"आज आपको 10 पन्ने पढ़ने हैं। यह लक्ष्य कब तक पूरा करना है और शुरू करने में क्या ब\" suggestions=[\"10 पन्ने कब तक?\",\"क्या रुकावट है?\"]"
+    },
+    {
+      "group": "hi-IN",
+      "name": "onboarding turn 2: script reply + suggestions",
+      "pass": true,
+      "detail": "text=\"आपने आज 10 पन्ने पढ़ने का लक्ष्य बताया है और शुरुआत में घबराहट महसूस होती है। इस\" suggestions=[\"समय सीमा क्या है?\",\"पढ़ने में क्या रुकावट है?\"]"
+    },
+    {
+      "group": "hi-IN",
+      "name": "onboarding turn 3: diagnosis card in script + suggestions",
+      "pass": true,
+      "detail": "type=blank_page_freeze text=\"घबराहट और रील्स की आदत को समझना एक अच्छी शुरुआत है।\" badStrings=[]"
+    },
+    {
+      "group": "hi-IN",
+      "name": "goal + ₹20 envelope in script",
+      "pass": true,
+      "detail": "goal=\"10 पन्ने पढ़ना\" envelope=20"
+    },
+    {
+      "group": "hi-IN",
+      "name": "post-onboarding gibberish: script clarify, no card",
+      "pass": true,
+      "detail": "\"आपका वर्तमान लक्ष्य 10 पन्ने पढ़ना है। क्या आप आज इस पर काम शुरू करना चाहते हैं?\""
+    },
+    {
+      "group": "hi-IN",
+      "name": "goals question: script reply + suggestions",
+      "pass": true,
+      "detail": "\"आपका वर्तमान लक्ष्य 10 पन्ने पढ़ना है। आज की शुरुआत बस 1 पन्ना पढ़ने से करें।\" suggestions=[\"मैं 1 पन्ना पढ़ूंगा\",\"रील्स छोड़ रहा हूँ\"]"
+    },
+    {
+      "group": "hi-IN",
+      "name": "stuck: first_step card in script",
+      "pass": true,
+      "detail": "text=\"डरना और बोरिंग लगना सामान्य है। बस किताब खोलकर पहला वाक्य पढ़ें, यह आप\" bad=[]"
+    },
+    {
+      "group": "hi-IN",
+      "name": "genuine excuse: downscale card in script",
+      "pass": true,
+      "detail": "mini=\"आज 1 पन्ना पढ़ें\" bad=[]"
+    },
+    {
+      "group": "hi-IN",
+      "name": "downscale accept: localized reply",
+      "pass": true,
+      "detail": "\"मिनी-गोल स्वीकार किया गया: \"आज 1 पन्ना पढ़ें\". इसे पूरा करके प्रमाण-पत्र भेज दीजिए। सत्यापन पर ₹10 न\""
+    },
+    {
+      "group": "hi-IN",
+      "name": "language switch hi->en persists",
+      "pass": true
+    },
+    {
+      "group": "hi-IN",
+      "name": "language switch syncs existing goal title to English",
+      "pass": true,
+      "detail": "title=\"Reading 10 pages\""
+    },
+    {
+      "group": "hi-IN",
+      "name": "post-switch reply is English",
+      "pass": true,
+      "detail": "lang=en-IN \"Your active goal today is to read 10 pages. Since you have an exam tomorrow, your mini-goal is just \""
+    },
+    {
+      "group": "en-IN",
+      "name": "session created",
+      "pass": true,
+      "detail": "cmy5ovon6001ktxm8pc953tpa"
+    },
+    {
+      "group": "en-IN",
+      "name": "gibberish: no card, script reply",
+      "pass": true,
+      "detail": "lang=en-IN text=\"Hi! Could you share one daily goal you want help with today?\" suggestions=[\"My goal is...\",\"I want to start...\"]"
+    },
+    {
+      "group": "en-IN",
+      "name": "gibberish: suggestions in script",
+      "pass": true,
+      "detail": "[\"My goal is...\",\"I want to start...\"]"
+    },
+    {
+      "group": "en-IN",
+      "name": "onboarding turn 1: script reply + suggestions",
+      "pass": true,
+      "detail": "text=\"You want to read 10 pages today. What is your deadline, and what stops you from \" suggestions=[\"My deadline is today\",\"I get distracted easily\"]"
+    },
+    {
+      "group": "en-IN",
+      "name": "onboarding turn 2: script reply + suggestions",
+      "pass": true,
+      "detail": "text=\"You want to read 10 pages today. What makes you feel nervous before you start?\" suggestions=[\"What scares you most?\",\"Tell me your deadline\"]"
+    },
+    {
+      "group": "en-IN",
+      "name": "onboarding turn 3: diagnosis card in script + suggestions",
+      "pass": true,
+      "detail": "type=distraction_loop text=\"It is completely normal to feel nervous before starting, and you have \" badStrings=[]"
+    },
+    {
+      "group": "en-IN",
+      "name": "goal + ₹20 envelope in script",
+      "pass": true,
+      "detail": "goal=\"Read 10 pages today\" envelope=20"
+    },
+    {
+      "group": "en-IN",
+      "name": "post-onboarding gibberish: script clarify, no card",
+      "pass": true,
+      "detail": "\"What is your reading goal for today?\""
+    },
+    {
+      "group": "en-IN",
+      "name": "goals question: script reply + suggestions",
+      "pass": true,
+      "detail": "\"Your goal today is to read 10 pages. Start by opening your book and reading just the first page right now.\" suggestions=[\"I'm stuck\",\"How do I send proof?\"]"
+    },
+    {
+      "group": "en-IN",
+      "name": "stuck: first_step card in script",
+      "pass": true,
+      "detail": "text=\"Let's break the boredom by reading just one paragraph right now.\" bad=[]"
+    },
+    {
+      "group": "en-IN",
+      "name": "genuine excuse: downscale card in script",
+      "pass": true,
+      "detail": "mini=\"Read 2 pages today\" bad=[]"
+    },
+    {
+      "group": "en-IN",
+      "name": "downscale accept: localized reply",
+      "pass": true,
+      "detail": "\"Mini-goal accepted: \"Read 2 pages today\". Finish it and send proof. On verification ₹10 unlocks and \""
+    },
+    {
+      "group": "pa-IN",
+      "name": "session created",
+      "pass": true,
+      "detail": "cmy5ovr46002ptxm8r6lsps00"
+    },
+    {
+      "group": "pa-IN",
+      "name": "gibberish: no card, script reply",
+      "pass": true,
+      "detail": "lang=pa-IN text=\"ਸਤਿ ਸ੍ਰੀ ਅਕਾਲ! ਤੁਹਾਡਾ ਰੋਜ਼ਾਨਾ ਟੀਚਾ ਕੀ ਹੈ?\" suggestions=[\"ਪੜ੍ਹਾਈ ਸ਼ੁਰੂ ਕਰਨੀ ਹੈ\",\"ਕੰਮ ਪੂਰਾ ਕਰਨਾ ਹੈ\"]"
+    },
+    {
+      "group": "pa-IN",
+      "name": "gibberish: suggestions in script",
+      "pass": true,
+      "detail": "[\"ਪੜ੍ਹਾਈ ਸ਼ੁਰੂ ਕਰਨੀ ਹੈ\",\"ਕੰਮ ਪੂਰਾ ਕਰਨਾ ਹੈ\"]"
+    },
+    {
+      "group": "pa-IN",
+      "name": "onboarding turn 1: script reply + suggestions",
+      "pass": true,
+      "detail": "text=\"ਤੁਸੀਂ ਅੱਜ 10 ਪੰਨੇ ਪੜ੍ਹਨੇ ਹਨ, ਬਹੁਤ ਵਧੀਆ। ਤੁਹਾਡੀ ਆਖਰੀ ਤਰੀਕ ਕਦੋਂ ਹੈ?\" suggestions=[\"ਤਰੀਕ ਦੱਸੋ\",\"ਪੜ੍ਹਨ ਵਿੱਚ ਰੁਕਾਵਟ?\"]"
+    },
+    {
+      "group": "pa-IN",
+      "name": "onboarding turn 2: script reply + suggestions",
+      "pass": true,
+      "detail": "text=\"ਤੁਸੀਂ ਦੱਸਿਆ ਕਿ ਅੱਜ 10 ਪੰਨੇ ਪੜ੍ਹਨੇ ਹਨ, ਪਰ ਸ਼ੁਰੂ ਕਰਨ ਤੋਂ ਪਹਿਲਾਂ ਬਹੁਤ ਘਬਰਾਹਟ ਹੁੰਦੀ \" suggestions=[\"ਤਰੀਕ ਦੱਸੋ\",\"ਘਬਰਾਹਟ ਦੂਰ ਕਰੀਏ\"]"
+    },
+    {
+      "group": "pa-IN",
+      "name": "onboarding turn 3: diagnosis card in script + suggestions",
+      "pass": true,
+      "detail": "type=blank_page_freeze text=\"ਤੁਹਾਡੀ ਘਬਰਾਹਟ ਨੂੰ ਸਮਝਦੇ ਹਾਂ, ਤੁਸੀਂ ਅੱਜ 10 ਪੰਨੇ ਪੜ੍ਹਨੇ ਹਨ ਅਤੇ ਰੀਲਾਂ ਦੇਖ\" badStrings=[]"
+    },
+    {
+      "group": "pa-IN",
+      "name": "goal + ₹20 envelope in script",
+      "pass": true,
+      "detail": "goal=\"ਅੱਜ 10 ਪੰਨੇ ਪੜ੍ਹਨੇ\" envelope=20"
+    },
+    {
+      "group": "pa-IN",
+      "name": "post-onboarding gibberish: script clarify, no card",
+      "pass": true,
+      "detail": "\"ਤੁਹਾਡਾ ਟੀਚਾ ਅੱਜ 10 ਪੰਨੇ ਪੜ੍ਹਨਾ ਹੈ। ਕੀ ਤੁਸੀਂ ਇਸੇ ਬਾਰੇ ਗੱਲ ਕਰਨਾ ਚਾਹੁੰਦੇ ਹੋ?\""
+    },
+    {
+      "group": "pa-IN",
+      "name": "goals question: script reply + suggestions",
+      "pass": true,
+      "detail": "\"ਤੁਹਾਡਾ ਅੱਜ ਦਾ ਟੀਚਾ ਅੱਜ 10 ਪੰਨੇ ਪੜ੍ਹਨਾ ਹੈ। ਅੱਜ ਸਿਰਫ਼ ਪਹਿਲਾ ਪੰਨਾ ਖੋਲ੍ਹੋ ਅਤੇ ਪੜ੍ਹਨਾ ਸ਼ੁਰੂ ਕਰੋ।\" suggestions=[\"ਮੈਂ ਪਹਿਲਾ ਪੰਨਾ ਖੋਲ੍ਹ ਲਿਆ\",\"ਮੈਂ ਅੱਜ 1 ਪੰਨਾ ਪੜ੍ਹਾਂਗਾ\"]"
+    },
+    {
+      "group": "pa-IN",
+      "name": "stuck: first_step card in script",
+      "pass": true,
+      "detail": "text=\"ਡਰਨ ਦੀ ਲੋੜ ਨਹੀਂ, ਬਸ ਪਹਿਲਾ ਪੈਰਾ ਪੜ੍ਹੋ, ਬਾਕੀ ਆਪੇ ਹੋ ਜਾਵੇਗਾ।\" bad=[]"
+    },
+    {
+      "group": "pa-IN",
+      "name": "genuine excuse: downscale card in script",
+      "pass": true,
+      "detail": "mini=\"ਅੱਜ ਸਿਰਫ਼ 1 ਪੰਨਾ ਪੜ੍ਹੋ\" bad=[]"
+    },
+    {
+      "group": "pa-IN",
+      "name": "downscale accept: localized reply",
+      "pass": true,
+      "detail": "\"ਮਿੰਨੀ-ਗੋਲ ਸਵੀਕਾਰ ਕੀਤਾ ਗਿਆ: \"ਅੱਜ ਸਿਰਫ਼ 1 ਪੰਨਾ ਪੜ੍ਹੋ\". ਇਸਨੂੰ ਪੂਰਾ ਕਰੋ ਅਤੇ ਸਬੂਤ ਭੇਜੋ। ਤਸਦੀਕ ਹੋਣ 'ਤੇ ₹10\""
+    },
+    {
+      "group": "pa-IN",
+      "name": "Bulbul TTS Punjabi WAV",
+      "pass": true,
+      "detail": "/api/v1/media/audio/8a62fb8181a85b2a821527172e224622ab74c083.wav"
+    },
+    {
+      "group": "pa-IN",
+      "name": "TTS audio serves WAV RIFF",
+      "pass": true,
+      "detail": "bytes=144692"
+    },
+    {
+      "group": "pa-IN",
+      "name": "Saaras Punjabi STT transcript in Gurmukhi",
+      "pass": true,
+      "detail": "\"ਅੱਜ ਇੱਕ ਛੋਟਾ ਕਦਮ ਚੁੱਕੋ ਅਤੇ ਪਹਿਲਾ ਪੰਨਾ ਖੋਲੋ।\""
+    },
+    {
+      "group": "pa-IN",
+      "name": "Mayura en->pa translation in Gurmukhi",
+      "pass": true,
+      "detail": "\"ਪਹਿਲੇ ਪੰਨੇ ਨੂੰ ਖੋਲ੍ਹੋ।\""
+    },
+    {
+      "group": "pa-IN",
+      "name": "UI labels in Gurmukhi",
+      "pass": true,
+      "detail": "[\"ਵਾਲਟ\",\"ਨੋਟਸ\",\"ਅਨਲੌਕਡ\",\"ਦਿੱਖ\",\"ਟੀਚਾ, ਬਹਾਨਾ, ਜਾਂ ਮਦਦ...\"]"
+    }
+  ]
+}

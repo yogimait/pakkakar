@@ -436,3 +436,57 @@ export async function withTransientRetry<T>(
   }
   throw new Error('Request failed.');
 }
+
+export function safeStorageGet(key: string): string | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    return window.localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+export function safeStorageSet(key: string, value: string): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(key, value);
+  } catch {
+    // Ignore storage access or quota failures
+  }
+}
+
+export function safeStorageRemove(key: string): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.removeItem(key);
+  } catch {
+    // Ignore storage access failures
+  }
+}
+
+export function trapDialogTabFocus(
+  dialogEl: HTMLElement | null,
+  event: KeyboardEvent
+): void {
+  if (event.key !== 'Tab' || !dialogEl) return;
+  const focusables = Array.from(
+    dialogEl.querySelectorAll<HTMLElement>(
+      'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])'
+    )
+  ).filter((el) => el.offsetParent !== null || el === document.activeElement);
+
+  if (focusables.length === 0) return;
+  const first = focusables[0];
+  const last = focusables[focusables.length - 1];
+  const active = document.activeElement as HTMLElement | null;
+
+  if (event.shiftKey) {
+    if (!active || active === first || !dialogEl.contains(active)) {
+      event.preventDefault();
+      last.focus();
+    }
+  } else if (!active || active === last || !dialogEl.contains(active)) {
+    event.preventDefault();
+    first.focus();
+  }
+}

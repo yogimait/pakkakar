@@ -29,9 +29,18 @@ export interface MessageAnalysis {
   meaningful: boolean;
   reply: string;
   suggestions: string[];
+  overload?: 'genuine' | 'avoidance' | null;
   reason?: string | null;
   miniGoal?: string | null;
   newGoal?: GoalExtraction | null;
+}
+
+export interface ExcuseAnalysis {
+  overload: 'genuine' | 'avoidance';
+  reply: string;
+  reason: string;
+  miniGoal: string;
+  suggestions: string[];
 }
 
 export interface MessageAnalysisInput {

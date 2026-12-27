@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { BookOpen, Search, X } from 'lucide-react';
-import { formatDateIst, formatTimeIst } from '@/lib/helpers';
+import { formatDateIst, formatTimeIst, trapDialogTabFocus } from '@/lib/helpers';
 import type { UiLabels } from '@/lib/i18n';
 import type { ProgressCardDto } from '@/lib/types';
 
@@ -32,12 +32,17 @@ export function ProgressDrawer({
   const onSearchRef = useRef(onSearch);
   onSearchRef.current = onSearch;
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
+  const dialogRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     if (!open) return;
     closeButtonRef.current?.focus();
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') {
+        onClose();
+        return;
+      }
+      trapDialogTabFocus(dialogRef.current, e);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -66,11 +71,13 @@ export function ProgressDrawer({
     <div className="fixed inset-0 z-40 flex justify-end bg-[var(--backdrop)]">
       <button
         type="button"
+        tabIndex={-1}
         aria-label={labels.cancel}
         onClick={onClose}
         className="flex-1 cursor-default"
       />
       <aside
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-label={labels.progressTitle}

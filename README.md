@@ -105,9 +105,13 @@ npm test --workspace @pakkakar/api
 npm run typecheck --workspace @pakkakar/web && npm run lint --workspace @pakkakar/web && npm run test --workspace @pakkakar/web && npm run build --workspace @pakkakar/web
 npm run smoke                     # run against mock mode to avoid spending Sarvam credits
 node evals/run-evals.mjs          # 31 eval cases; add --live only when credits allow
+node evals/e2e-edge.mjs           # 36 API edge E2E cases on mock :4010
+node tools/e2e-db-clock.cjs       # 38 settlement/ledger checks; isolated disposable DB only (see docs/Testing.md)
+node tools/e2e-live-languages.mjs # 44 live Hindi/English/Punjabi API checks (spends credits)
+npm run e2e --workspace @pakkakar/web  # 10 Playwright browser specs (mock API :4010 + web :3100)
 ```
 
-Current verification (2026-12-27, live Sarvam): API Jest **28/28** (ledger, dHash, mock chat guards, 105B JSON robustness incl. trailing-prose phone bug), web Vitest **14/14**, typecheck/lint/build pass, Impeccable detector exit 0, smoke 16/16 (mock test mode), mock evals 31/31 with 0 false unlocks, **live evals 31/31 with 0 false unlocks** (Suite A 9/9 overload vs avoidance, Suite B 10/10 languages through Mayura + Bulbul + Saaras, Suite C 12/12 anti-cheat invariants), live Hindi/gibberish/no-flash browser E2E with suggestion chips, 6-theme pre-paint switching, Bhai 11 states, loader slow/retry states, localized error mapping, and all 7 Sarvam products verified. Full details in `docs/Testing.md`.
+Current verification (2026-12-27, live Sarvam): API Jest **29/29**, web Vitest **14/14**, typecheck/lint/build pass, Impeccable detector exit 0, smoke 16/16, mock evals 31/31, **live evals 31/31 with 0 false unlocks**, **API edge E2E 36/36**, **DB-clock/settlement E2E 38/38**, **live HI/EN/PA E2E 44/44**, and **browser Playwright E2E 54/54 matrix rows** (mock 10 specs + capped live; screenshots/evidence in `apps/web/e2e/`). All ledger hash-chain/replay/invariant audits clean. Full details, fixes found and remaining manual gaps in `docs/Testing.md` and `docs/E2E-Test-Plan.md`.
 
 ## Team and docs
 
@@ -115,7 +119,7 @@ Three-agent build (lead `opencode`, Antigravity frontend + Stitch MCP design, Co
 
 ## Status and limits
 
-See `docs/Roadmap.md` and `docs/Testing.md`. Remaining: real-photo live verified unlock (synthetic eval note scored clarify 84% — honest anti-cheat), real mobile HTTPS check, demo video/submission forms. Current limits: anonymous sessions (no auth), per-session duplicate detection, one retake per envelope, buffer envelopes have no redemption path yet, local audio disk cache (ephemeral on Render free), live Sarvam calls consume the shared credit pool (no free demo presets anymore), mock test mode is deterministic test logic not AI judgement.
+See `docs/Roadmap.md` and `docs/Testing.md`. Remaining: real-photo live verified unlock (synthetic eval note scored clarify 84% — honest anti-cheat), real Android/iOS hardware camera/mic + installed PWA pass, Render cold-wake observation, demo video/submission forms. Current limits: anonymous sessions (no auth), per-session duplicate detection, one retake per envelope, buffer envelopes have no redemption path yet, local audio disk cache (ephemeral on Render free), live Sarvam calls consume the shared credit pool (no free demo presets anymore), mock test mode is deterministic test logic not AI judgement.
 
 ## Credits
 

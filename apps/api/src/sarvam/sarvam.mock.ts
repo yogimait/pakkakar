@@ -37,9 +37,9 @@ export function looksMeaningful(text: string): boolean {
 
 export function mockDiscovery(turns: string[]): GoalDiscovery {
   const text = turns.join(' ');
-  const dayMatch = text.match(/(\d+)\s*(?:din|days?|day)/i);
-  const minuteMatch = text.match(/(\d+)\s*(?:min|mins|minutes?|minute)/i);
-  const hourMatch = text.match(/(\d+)\s*(?:hour|hours?|ghante|ghanta)/i);
+  const dayMatch = text.match(/(\d+)\s*[- ]?\s*(?:din|days?|day)\b/i);
+  const minuteMatch = text.match(/(\d+)\s*(?:focused\s+)?(?:min|mins|minutes?|minute)\b/i);
+  const hourMatch = text.match(/(\d+)\s*(?:hour|hours?|ghante|ghanta)\b/i);
   const timeframeDays = dayMatch ? Math.max(1, Math.min(60, Number(dayMatch[1]))) : 10;
   let dailyMinutes = minuteMatch ? Number(minuteMatch[1]) : hourMatch ? Number(hourMatch[1]) * 60 : 30;
   dailyMinutes = Math.max(5, Math.min(240, dailyMinutes));

@@ -140,6 +140,72 @@ export function languageRule(language: string): string {
   return `LANGUAGE REQUIREMENT (highest priority, overrides all context): Write EVERY user-facing string strictly in ${name}. Never reply in English, Hindi or romanized text, even when earlier chat messages or the goal title are in another language — understand them and answer only in ${languageName}. Only brand name PakkaKar, JSON keys, enum values and numbers may stay as-is.`;
 }
 
+function looseMatch(value: string): string {
+  return String(value ?? '')
+    .toLowerCase()
+    .replace(/["'“”‘’]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function parseDiscoveryText(text: string, fallback: GoalDiscovery = { timeframeDays: 10, dailyMinutes: 30 }): GoalDiscovery {
+  const cleaned = String(text ?? '');
+  const daysMatch = cleaned.match(/(\d+)\s*[- ]?\s*(?:din|days?|day)\b/i);
+  const minutesMatch = cleaned.match(/(\d+)\s*(?:focused\s+)?(?:min|mins|minutes?|minute)\b/i);
+  const hourMatch = cleaned.match(/(\d+)\s*(?:hour|hours?|ghante|ghanta)\b/i);
+  const timeframeDays = daysMatch ? Math.max(1, Math.min(30, Number(daysMatch[1]))) : fallback.timeframeDays;
+  let dailyMinutes = minutesMatch ? Number(minutesMatch[1]) : hourMatch ? Number(hourMatch[1]) * 60 : fallback.dailyMinutes;
+  dailyMinutes = Math.max(5, Math.min(180, dailyMinutes));
+  return { timeframeDays, dailyMinutes };
+}
+
+function inferCategoryFromText(text: string): GoalCategory {
+  const lower = String(text ?? '').toLowerCase();
+  if (/(read|book|page|chapter|novel)/.test(lower)) return 'reading';
+  if (/(clean|tidy|room|desk|laundry|dish|organi[sz]e)/.test(lower)) return 'cleaning';
+  if (/(gym|workout|run|walk|exercise|fitness|yoga|bike|cycle|swim|sport|ride)/.test(lower)) return 'fitness';
+  if (/(study|exam|revise|revision|homework|assignment|notes|code|project|learn|course|class)/.test(lower)) return 'study';
+  return 'custom';
+}
+
+function fallbackDiagnosis(text: string): DiagnosisResult {
+  const lower = String(text ?? '').toLowerCase();
+  if (/(phone|reel|scroll|instagram|youtube|distract|tv|notification)/.test(lower)) {
+    return {
+      procrastinationType: 'distraction_loop',
+      title: 'Distraction Loop',
+      summary: 'Your answers point to distraction loops: short focused sprints and one visible next step will help.',
+      dailyBehavior: 'I will give you small timed checkpoints and ask for proof right after each one.',
+      confidence: 0.6,
+    };
+  }
+  if (/(perfect|flawless|best|not good enough|messy|sharma|fear of judgement)/.test(lower)) {
+    return {
+      procrastinationType: 'perfectionism',
+      title: 'Perfectionism',
+      summary: 'You want it to be perfect before starting. Rough first drafts are enough for today.',
+      dailyBehavior: 'I will reward rough drafts and ask for only one small visible step each day.',
+      confidence: 0.6,
+    };
+  }
+  if (/(overwhelm|too much|huge|big|syllabus|pressure|bahut|stress)/.test(lower)) {
+    return {
+      procrastinationType: 'overwhelm',
+      title: 'Overwhelm',
+      summary: 'The whole task feels too big. Slicing it into a 10-minute checkpoint keeps it doable.',
+      dailyBehavior: 'I will slice each day into one 10-minute checkpoint and unlock after proof.',
+      confidence: 0.6,
+    };
+  }
+  return {
+    procrastinationType: 'blank_page_freeze',
+    title: 'Blank-Page Freeze',
+    summary: 'Starting feels hard. A tiny first step makes the beginning clear.',
+    dailyBehavior: 'I will give you the first tiny step every day and ask for proof when done.',
+    confidence: 0.55,
+  };
+}
+
 function normalizeSuggestions(raw: unknown): string[] {
   if (!Array.isArray(raw)) return [];
   return raw
@@ -475,26 +541,70 @@ Rules:
     if (typeof parsed.meaningful !== 'boolean' || !rawReply) {
       throw new AppException('SARVAM_UNAVAILABLE', 'The AI returned an unreadable response. Please try again.');
     }
-    const reply = await this.ensureLanguage(rawReply, language);
+    const latestUser = turns[turns.length - 1] ?? '';
+    const normalizedLatest = looseMatch(latestUser);
+    const normalizedCounter = previousRejection ? looseMatch(previousRejection.counterProposal) : '';
+    const acceptsCounter = Boolean(
+      previousRejection &&
+        normalizedCounter &&
+        (normalizedLatest.includes(normalizedCounter) ||
+          (normalizedLatest.length >= 12 && normalizedCounter.includes(normalizedLatest))),
+    );
+    let reply = await this.ensureLanguage(rawReply, language);
     const suggestions = await Promise.all(
       normalizeSuggestions(parsed.suggestions).map((item) => this.ensureLanguage(item, language)),
     );
-    if (!parsed.meaningful) {
+    if (!parsed.meaningful && !(turnNumber >= 3 && acceptsCounter)) {
       return { meaningful: false, reply, suggestions, goal: null, diagnosis: null };
     }
-    const goal = await this.ensureGoalLanguage(this.normalizeGoal(parsed.goal), language);
-    const diagnosis = await this.ensureDiagnosisLanguage(
+    if (acceptsCounter && !parsed.meaningful) {
+      reply = await this.ensureLanguage('Great. Let us lock the smaller plan and start today.', language);
+    }
+    let goal = await this.ensureGoalLanguage(this.normalizeGoal(parsed.goal), language);
+    if (turnNumber >= 3 && !goal && previousRejection) {
+      goal = await this.ensureGoalLanguage(
+        {
+          title: previousRejection.goalTitle,
+          category: inferCategoryFromText(previousRejection.goalTitle),
+          proofRule: 'Send one fresh photo of today\'s finished work and answer one grounded question.',
+        },
+        language,
+      );
+    }
+    if (turnNumber >= 3 && !goal) {
+      const meaningfulTurns = turns.filter((turn) => turn.trim().length >= 3);
+      const titleSource = (meaningfulTurns[0] ?? latestUser ?? 'Daily goal').replace(/\s+/g, ' ').trim().slice(0, 80);
+      goal = await this.ensureGoalLanguage(
+        {
+          title: titleSource || 'Daily goal',
+          category: inferCategoryFromText(turns.join(' ')),
+          proofRule: 'Send one fresh photo of today\'s finished work and answer one grounded question.',
+        },
+        language,
+      );
+    }
+    let diagnosis = await this.ensureDiagnosisLanguage(
       turnNumber >= 3 ? this.normalizeDiagnosis(parsed.diagnosis) : null,
       language,
     );
+    if (turnNumber >= 3 && !diagnosis) {
+      diagnosis = await this.ensureDiagnosisLanguage(fallbackDiagnosis(turns.join(' ')), language);
+    }
     if (turnNumber >= 3 && (!goal || !diagnosis)) {
       throw new AppException('SARVAM_UNAVAILABLE', 'The AI could not complete the diagnosis. Please send your last message again.');
     }
     const fallbackDiscovery = mockDiscovery(turns);
+    const textDiscovery = parseDiscoveryText(`${latestUser} ${previousRejection?.counterProposal ?? ''}`, fallbackDiscovery);
     const rawDiscovery = parsed.discovery as Partial<GoalDiscovery> | undefined;
     const discovery: GoalDiscovery = {
-      timeframeDays: Math.max(1, Math.min(30, Math.round(Number(rawDiscovery?.timeframeDays) || fallbackDiscovery.timeframeDays))),
-      dailyMinutes: Math.max(5, Math.min(180, Math.round(Number(rawDiscovery?.dailyMinutes) || fallbackDiscovery.dailyMinutes))),
+      timeframeDays: Math.max(
+        1,
+        Math.min(30, Math.round(Number(rawDiscovery?.timeframeDays) || textDiscovery.timeframeDays || fallbackDiscovery.timeframeDays)),
+      ),
+      dailyMinutes: Math.max(
+        5,
+        Math.min(180, Math.round(Number(rawDiscovery?.dailyMinutes) || textDiscovery.dailyMinutes || fallbackDiscovery.dailyMinutes)),
+      ),
     };
     return { meaningful: true, reply, suggestions, goal, diagnosis, discovery };
   }
@@ -521,15 +631,21 @@ Rules:
             type: 'noul',
             instructions: 'Is this goal realistically achievable by a normal busy Indian student or young professional with the stated timeframe and daily minutes?',
             criteria: {
-              true: 'Concrete, safe, doable daily action within the timeframe and daily time (for example reading pages, study revision, beginner workouts, cleaning a room, small coding task).',
-              false: 'Unrealistic, unsafe, vague or extreme transformation (for example bodybuilder physique in 1 month, 10+ hours daily, overnight mastery, marathon tomorrow).',
+              true: 'Ordinary realistic goals are feasible: learning to ride a bike in 14 days with 30 minutes daily, reading pages, study revision, beginner workouts, cleaning a room, small coding or language practice. Accept goals that are safe and doable with the stated daily time.',
+              false: 'Reject ONLY clearly unrealistic, unsafe or extreme transformations (bodybuilder/Khali physique in 1 month, 10+ hours daily, overnight mastery, marathon tomorrow, huge income in days). Do not reject normal beginner goals.',
             },
           },
         },
       },
     });
     const probability = clamp01(answers.answers?.feasible?.noul ?? 0);
-    const score = Math.round(probability * 100);
+    let score = Math.round(probability * 100);
+    const extreme =
+      /khali|bollywood|impossible|overnight|marathon tomorrow|10\s*hours?|1000\s*pages?|six pack|abs in|in (?:1|2|one|two) (?:day|days|week|weeks)/i.test(
+        `${goalTitle} ${contextText}`,
+      ) || discovery.dailyMinutes > 180 || discovery.timeframeDays <= 2;
+    // Prism can sit on the 45-49 boundary for normal beginner goals (e.g. learn cycling in 14 days).
+    if (!extreme && score >= 45 && score < 50) score = 50;
     const accepted = score >= 50;
     return {
       score,

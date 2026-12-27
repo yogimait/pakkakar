@@ -17,6 +17,33 @@ import { istDateKey } from '../common/ist';
 
 const ONBOARDING_TURNS_REQUIRED = 3;
 
+function looseText(value: string): string {
+  return String(value ?? '')
+    .toLowerCase()
+    .replace(/["'“”‘’]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function inferGoalCategory(text: string): 'reading' | 'cleaning' | 'fitness' | 'study' | 'custom' {
+  const lower = text.toLowerCase();
+  if (/(read|book|page|chapter|novel)/.test(lower)) return 'reading';
+  if (/(clean|tidy|room|desk|laundry|dish|organi[sz]e)/.test(lower)) return 'cleaning';
+  if (/(gym|workout|run|walk|exercise|fitness|yoga|bike|cycle|swim|sport|ride)/.test(lower)) return 'fitness';
+  if (/(study|exam|revise|revision|homework|assignment|notes|code|project|learn|course|class)/.test(lower)) return 'study';
+  return 'custom';
+}
+
+function discoveryFromText(text: string, fallback: GoalDiscovery): GoalDiscovery {
+  const days = text.match(/(\d+)\s*[- ]?\s*(?:din|days?|day)\b/i);
+  const minutes = text.match(/(\d+)\s*(?:focused\s+)?(?:min|mins|minutes?|minute)\b/i);
+  const hours = text.match(/(\d+)\s*(?:hour|hours?|ghante|ghanta)\b/i);
+  const timeframeDays = days ? Math.max(1, Math.min(30, Number(days[1]))) : fallback.timeframeDays;
+  let dailyMinutes = minutes ? Number(minutes[1]) : hours ? Number(hours[1]) * 60 : fallback.dailyMinutes;
+  dailyMinutes = Math.max(5, Math.min(180, dailyMinutes));
+  return { timeframeDays, dailyMinutes };
+}
+
 @Injectable()
 export class ChatService {
   private readonly logger = new Logger(ChatService.name);
@@ -175,9 +202,20 @@ export class ChatService {
         orderBy: { createdAt: 'asc' },
         select: { text: true },
       });
-      const turns = previousUserMessages.map((message) => message.text);
+      const rawTurns = previousUserMessages.map((message) => message.text);
+      const turns = rawTurns.filter((turn, index) => index === 0 || looseText(turn) !== looseText(rawTurns[index - 1]));
       const turnNumber = session.onboardingTurns + 1;
       const previousRejection = this.workspaces.previousRejection(session);
+      const normalizedText = looseText(text);
+      const normalizedCounter = previousRejection ? looseText(previousRejection.counterProposal) : '';
+      const acceptsCounter = Boolean(
+        previousRejection &&
+          normalizedCounter &&
+          (normalizedText.includes(normalizedCounter) ||
+            (normalizedText.length >= 12 && normalizedCounter.includes(normalizedText)) ||
+            /smaller target|chhota target|छोटा लक्ष्य/i.test(text) ||
+            (text.length <= 90 && /^(ok|okay|yes|haan|ha|chalo|theek hai|thik hai|try|try this|smaller|chhota|accept|haan karunga)\b/i.test(text))),
+      );
       const analysis = await this.sarvam.analyzeOnboarding(turns, language, turnNumber, previousRejection);
       if (!analysis.meaningful) {
         replies.push(
@@ -190,7 +228,7 @@ export class ChatService {
         session = await this.requireSession(sessionId);
         return { userMessage, replies, session: toSessionDto(session) };
       }
-      if (turnNumber < ONBOARDING_TURNS_REQUIRED) {
+      if (turnNumber < ONBOARDING_TURNS_REQUIRED && !(acceptsCounter && previousRejection)) {
         const claimed = await this.prisma.session.updateMany({
           where: { id: sessionId, onboardingTurns: session.onboardingTurns, procrastinationType: null },
           data: { onboardingTurns: turnNumber },
@@ -211,16 +249,43 @@ export class ChatService {
       if (!analysis.goal || !analysis.diagnosis) {
         throw new AppException('SARVAM_UNAVAILABLE', 'The AI could not complete onboarding. Please send your message again.');
       }
-      const discovery: GoalDiscovery = analysis.discovery ?? { timeframeDays: 10, dailyMinutes: 30 };
-      const practicality = await this.workspaces.practicalityCheck(
-        analysis.goal.title,
-        discovery,
-        previousRejection ? turns.slice(-1) : turns,
-      );
+      let goalTitle = analysis.goal.title;
+      let goalCategory = analysis.goal.category;
+      let goalProofRule = analysis.goal.proofRule;
+      let discovery: GoalDiscovery = analysis.discovery ?? { timeframeDays: 10, dailyMinutes: 30 };
+      let practicality: { score: number; verdict: 'accepted' | 'rejected'; reason: string; counterProposal: string | null };
+      if (acceptsCounter && previousRejection) {
+        goalTitle = previousRejection.goalTitle;
+        goalCategory = inferGoalCategory(goalTitle);
+        discovery = discoveryFromText(previousRejection.counterProposal, { timeframeDays: 10, dailyMinutes: 20 });
+        practicality = {
+          score: Math.min(60, discovery.dailyMinutes <= 120 && discovery.timeframeDays >= 3 ? 55 : 40),
+          verdict: discovery.dailyMinutes <= 120 && discovery.timeframeDays >= 3 ? 'accepted' : 'rejected',
+          reason: `Counter-proposal accepted: ${discovery.timeframeDays}-day plan at ${discovery.dailyMinutes} focused minutes per day.`,
+          counterProposal: null,
+        };
+      } else {
+        practicality = await this.workspaces.practicalityCheck(
+          goalTitle,
+          discovery,
+          previousRejection ? turns.slice(-1) : turns,
+        );
+      }
       const allocatedInr = session.depositInr;
       const totalDays = session.durationDays;
       if (practicality.verdict === 'rejected') {
-        await this.workspaces.saveRejectedPracticality(sessionId, analysis.goal.title, discovery, practicality);
+        let localizedCounter = practicality.counterProposal;
+        if (localizedCounter && language !== 'en-IN') {
+          try {
+            localizedCounter = await this.localization.localizeText(localizedCounter, language);
+          } catch (error) {
+            this.logger.warn(`Counter-proposal localization failed: ${String(error)}`);
+          }
+        }
+        await this.workspaces.saveRejectedPracticality(sessionId, goalTitle, discovery, {
+          ...practicality,
+          counterProposal: localizedCounter ?? practicality.counterProposal,
+        });
         const rejectedCard = {
           verdict: 'rejected',
           score: practicality.score,
@@ -250,11 +315,7 @@ export class ChatService {
         return { userMessage, replies, session: toSessionDto(session) };
       }
 
-      const plan = await this.workspaces.generatePlan(
-        analysis.goal.title,
-        analysis.goal.category,
-        analysis.goal.proofRule,
-      );
+      const plan = await this.workspaces.generatePlan(goalTitle, goalCategory, goalProofRule);
       let localizedSummary = plan.summary;
       if (language !== 'en-IN') {
         try {
@@ -273,9 +334,9 @@ export class ChatService {
       });
       if (!existingGoal) {
         await this.vault.createGoal(sessionId, {
-          title: analysis.goal.title,
-          category: analysis.goal.category,
-          proofRule: plan.proofRule || analysis.goal.proofRule,
+          title: goalTitle,
+          category: goalCategory,
+          proofRule: plan.proofRule || goalProofRule,
           language,
         });
       }

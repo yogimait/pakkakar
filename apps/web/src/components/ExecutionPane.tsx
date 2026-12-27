@@ -11,7 +11,6 @@ import {
   Clock,
   Flame,
   Loader2,
-  Sparkles,
   Vault,
   X,
   XCircle,
@@ -52,30 +51,30 @@ interface ExecutionPaneSharedProps {
 function getChecklistIcon(status: ChecklistStatus) {
   switch (status) {
     case 'verified':
-      return <CheckCircle2 className="mt-0.5 h-[18px] w-[18px] shrink-0 text-[var(--state-verified)]" />;
+      return <CheckCircle2 className="mt-0.5 h-[17px] w-[17px] shrink-0 text-[var(--state-verified)]" />;
     case 'verifying':
-      return <Loader2 className="mt-0.5 h-[18px] w-[18px] shrink-0 text-[var(--accent-primary)]" />;
+      return <Loader2 className="mt-0.5 h-[17px] w-[17px] shrink-0 text-[var(--accent-primary)]" />;
     case 'held':
-      return <AlertCircle className="mt-0.5 h-[18px] w-[18px] shrink-0 text-[var(--state-warn)]" />;
+      return <AlertCircle className="mt-0.5 h-[17px] w-[17px] shrink-0 text-[var(--state-warn)]" />;
     case 'forfeited':
-      return <XCircle className="mt-0.5 h-[18px] w-[18px] shrink-0 text-[var(--state-danger)]" />;
+      return <XCircle className="mt-0.5 h-[17px] w-[17px] shrink-0 text-[var(--state-danger)]" />;
     default:
-      return <Circle className="mt-0.5 h-[18px] w-[18px] shrink-0 text-[var(--ink-muted)]/55" />;
+      return <Circle className="mt-0.5 h-[17px] w-[17px] shrink-0 text-[var(--ink-muted)]/45" />;
   }
 }
 
-function getChecklistBadgeTone(status: ChecklistStatus): string {
+function getChecklistStatusTone(status: ChecklistStatus): string {
   switch (status) {
     case 'verified':
-      return 'bg-[var(--state-verified-bg)] text-[var(--state-verified)]';
+      return 'text-[var(--state-verified)]';
     case 'verifying':
-      return 'bg-[var(--accent-soft)] text-[var(--accent-primary)]';
+      return 'text-[var(--accent-primary)]';
     case 'held':
-      return 'bg-[var(--state-warn-bg)] text-[var(--state-warn)]';
+      return 'text-[var(--state-warn)]';
     case 'forfeited':
-      return 'bg-[var(--state-danger-bg)] text-[var(--state-danger)]';
+      return 'text-[var(--state-danger)]';
     default:
-      return 'bg-[var(--bg-canvas)] text-[var(--ink-muted)]';
+      return 'text-[var(--ink-muted)]';
   }
 }
 
@@ -111,11 +110,11 @@ function CountdownDial({
 }) {
   const remainingMs = cutoffIso ? Math.max(0, new Date(cutoffIso).getTime() - nowMs) : 0;
   const fullDayMs = 24 * 3600_000;
-  const ratio = settled ? 1 : Math.max(0.04, Math.min(1, remainingMs / fullDayMs));
+  const ratio = settled ? 1 : Math.max(0.05, Math.min(1, remainingMs / fullDayMs));
   const urgent = !settled && remainingMs > 0 && remainingMs < 2 * 3600_000;
 
-  const size = 148;
-  const stroke = 7;
+  const size = 132;
+  const stroke = 4;
   const r = (size - stroke) / 2;
   const circ = 2 * Math.PI * r;
   const dashOffset = circ * (1 - ratio);
@@ -128,7 +127,7 @@ function CountdownDial({
 
   return (
     <div
-      className="relative flex h-[148px] w-[148px] shrink-0 items-center justify-center"
+      className="relative flex h-[132px] w-[132px] shrink-0 items-center justify-center"
       aria-label={`${timeLabel} ${countdown} ${leftSuffix}`}
     >
       <svg
@@ -160,73 +159,12 @@ function CountdownDial({
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-        <Clock className="mb-1 h-3.5 w-3.5 text-[var(--hero-muted)]" />
-        <span className="font-mono-tabular text-[19px] font-semibold tracking-tight leading-none text-[var(--hero-ink)]">
+        <span className="font-mono-tabular text-[18px] font-medium tracking-tight leading-none text-[var(--hero-ink)]">
           {countdown}
         </span>
-        <span className="mt-1 text-[10.5px] font-medium tracking-wider text-[var(--hero-muted)] uppercase">
+        <span className="mt-1.5 text-[10px] font-medium tracking-widest text-[var(--hero-muted)] uppercase">
           {leftSuffix}
         </span>
-      </div>
-    </div>
-  );
-}
-
-function PracticalityGauge({
-  score,
-  accepted,
-  label,
-}: {
-  score: number;
-  accepted: boolean;
-  label: string;
-}) {
-  const clamped = Math.max(0, Math.min(100, Math.round(score)));
-  const r = 52;
-  const cx = 68;
-  const cy = 62;
-  const semiCirc = Math.PI * r;
-  const dashOffset = semiCirc * (1 - clamped / 100);
-  const strokeColor = accepted ? 'var(--state-verified)' : 'var(--state-danger)';
-
-  return (
-    <div className="flex flex-col items-center">
-      <div className="relative h-[78px] w-[136px]">
-        <svg viewBox="0 0 136 74" className="h-full w-full" aria-hidden="true">
-          <path
-            d={`M ${cx - r} ${cy} A ${r} ${r} 0 0 1 ${cx + r} ${cy}`}
-            fill="none"
-            stroke="var(--bg-subtle)"
-            strokeWidth="10"
-            strokeLinecap="round"
-          />
-          <path
-            d={`M ${cx - r} ${cy} A ${r} ${r} 0 0 1 ${cx + r} ${cy}`}
-            fill="none"
-            stroke={strokeColor}
-            strokeWidth="10"
-            strokeLinecap="round"
-            strokeDasharray={semiCirc}
-            strokeDashoffset={dashOffset}
-            className="transition-[stroke-dashoffset] duration-500"
-          />
-        </svg>
-        <div
-          role="progressbar"
-          aria-label={label}
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={clamped}
-          className="absolute inset-x-0 bottom-0 flex flex-col items-center leading-none"
-        >
-          <span
-            className={`tabular-nums font-display text-[32px] font-semibold tracking-[-0.02em] ${
-              accepted ? 'text-[var(--state-verified)]' : 'text-[var(--state-danger)]'
-            }`}
-          >
-            {clamped}%
-          </span>
-        </div>
       </div>
     </div>
   );
@@ -262,7 +200,6 @@ function MissionBoardContent({
 
   const doneCount = checklist.filter((item) => item.status === 'verified').length;
   const totalCount = checklist.length;
-  const checklistPct = totalCount > 0 ? Math.min(1, doneCount / totalCount) : 0;
   const effectiveCutoff = cutoffAt ?? session.cutoffAt;
   const countdown = formatCountdown(effectiveCutoff, nowMs);
   const canSendProof = session.onboardingComplete && primaryFunded !== null;
@@ -280,44 +217,25 @@ function MissionBoardContent({
   const verifiedDayCount = verifiedDates.size;
   const forfeitedDayCount = forfeitedDates.size;
 
-  const quickPrompts = session.onboardingComplete
-    ? [
-        labels.askBahiPromptStart,
-        ...(primaryFunded ? [labels.askBahiPromptShrink, labels.askBahiPromptProof] : []),
-      ]
-    : [labels.exampleRead, labels.exampleClean, labels.askBahiPromptStart];
-
-  const todayAmount = primaryFunded
-    ? primaryFunded.envelope.amountInr
-    : settledToday
-      ? session.dailyBudgetInr
-      : session.dailyBudgetInr;
-
-  const heroGridCols = compact
-    ? 'grid-cols-1 gap-4'
-    : 'grid-cols-1 gap-4 2xl:grid-cols-12';
+  const todayAmount = primaryFunded ? primaryFunded.envelope.amountInr : session.dailyBudgetInr;
 
   return (
-    <div className={compact ? 'space-y-4' : 'mx-auto w-full max-w-[920px] space-y-4'}>
-      {/* ONBOARDING RITUAL STAGE — bold editorial invitation, not a blank chat box */}
+    <div className={compact ? 'space-y-5' : 'mx-auto w-full max-w-[860px] space-y-6'}>
       {!session.onboardingComplete ? (
+        /* MINIMAL ONBOARDING RITUAL STAGE */
         <>
-          <div className="mission-hero-surface relative overflow-hidden rounded-[24px] p-6 sm:p-8">
-            <div className="relative z-10 flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
-              <div className="max-w-[44ch] space-y-3">
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--hero-border)] bg-[var(--hero-surface)] px-3 py-1 text-[11px] font-semibold tracking-wider text-[var(--hero-ring-active)] uppercase">
-                  <Sparkles className="h-3 w-3" />
-                  <span>{labels.onboardingStatus}</span>
-                </span>
-                <h2 className="font-display text-[28px] font-semibold leading-[1.14] tracking-[-0.02em] text-[var(--hero-ink)] sm:text-[34px]">
+          <div className="mission-hero-surface relative overflow-hidden rounded-[28px] p-7 sm:p-10">
+            <div className="relative z-10 flex flex-col items-start gap-8 sm:flex-row sm:items-center sm:justify-between">
+              <div className="max-w-[40ch]">
+                <h2 className="font-display text-[30px] font-semibold leading-[1.12] tracking-[-0.025em] text-[var(--hero-ink)] sm:text-[38px]">
                   {labels.emptyHeading}
                 </h2>
-                <p className="text-[14.5px] leading-relaxed text-[var(--hero-muted)]">
+                <p className="mt-3 text-[15px] leading-relaxed text-[var(--hero-muted)]">
                   {labels.emptyBody}
                 </p>
 
                 {onFillPrompt && (
-                  <div className="flex flex-wrap gap-2 pt-2">
+                  <div className="mt-7 flex flex-wrap gap-2.5">
                     {[labels.exampleRead, labels.exampleClean].map((prompt) => (
                       <button
                         key={prompt}
@@ -326,7 +244,7 @@ function MissionBoardContent({
                           onFillPrompt(prompt);
                           onAfterAction?.();
                         }}
-                        className="group inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[var(--hero-cta-bg)] px-4 py-2 text-[13.5px] font-semibold text-[var(--hero-cta-ink)] shadow-sm transition-transform duration-150 hover:-translate-y-0.5"
+                        className="group inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[var(--hero-cta-bg)] px-5 py-2 text-[13.5px] font-semibold text-[var(--hero-cta-ink)] transition-transform duration-150 hover:-translate-y-0.5"
                       >
                         <span>{prompt}</span>
                         <ArrowUpRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
@@ -336,64 +254,45 @@ function MissionBoardContent({
                 )}
               </div>
 
-              <div className="flex shrink-0 flex-col items-center gap-2">
-                <div className="flex h-[112px] w-[112px] items-center justify-center rounded-3xl border border-[var(--hero-border)] bg-[var(--hero-surface)]">
-                  <Bahi state={bahiState === 'idle' ? 'greeting' : bahiState} size={82} interactive showAura />
-                </div>
+              <div className="shrink-0 self-center sm:self-auto">
+                <Bahi
+                  state={bahiState === 'idle' ? 'greeting' : bahiState}
+                  size={compact ? 76 : 96}
+                  interactive
+                  showAura
+                  onDark
+                />
               </div>
             </div>
           </div>
 
-          {/* 3-Step Protocol Preview Bento Row */}
-          <div className={`grid gap-3 ${compact ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-3'}`}>
-            {[
-              { num: '01', title: labels.practicalityScore, value: `${session.durationDays} ${labels.dayPlanSuffix}` },
-              { num: '02', title: labels.simulatedVault, value: formatInr(session.depositInr) },
-              { num: '03', title: labels.contextSubmitProof, value: `${formatInr(session.dailyBudgetInr)}${labels.perDay}` },
-            ].map((step) => (
-              <div
-                key={step.num}
-                className="bento-tile flex flex-col justify-between rounded-[20px] p-4"
-              >
-                <span className="font-mono-tabular text-[11px] font-semibold text-[var(--accent-primary)]">
-                  {step.num}
-                </span>
-                <div className="mt-3">
-                  <div className="font-display text-[20px] font-semibold text-[var(--ink-primary)] tabular-nums">
-                    {step.value}
-                  </div>
-                  <div className="mt-0.5 text-[12.5px] text-[var(--ink-muted)]">{step.title}</div>
-                </div>
-              </div>
-            ))}
+          {/* Whisper-clean 1-line protocol strip */}
+          <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-[var(--border-subtle)] px-1 pb-4 text-[12.5px] text-[var(--ink-muted)]">
+            <span className="tabular-nums">
+              <strong className="font-mono-tabular mr-1.5 text-[var(--accent-primary)]">01</strong>
+              {session.durationDays} {labels.dayPlanSuffix}
+            </span>
+            <span className="tabular-nums">
+              <strong className="font-mono-tabular mr-1.5 text-[var(--accent-primary)]">02</strong>
+              {formatInr(session.depositInr)} {labels.simulatedVault}
+            </span>
+            <span className="tabular-nums">
+              <strong className="font-mono-tabular mr-1.5 text-[var(--accent-primary)]">03</strong>
+              {formatInr(session.dailyBudgetInr)}
+              {labels.perDay}
+            </span>
           </div>
 
-          {/* Practicality + Empty Checklist & Disabled Proof Controls (preserves E2E & onboarding visibility) */}
-          <div className={`grid gap-4 ${compact ? 'grid-cols-1' : 'grid-cols-1 md:grid-cols-12'}`}>
-            <section
-              aria-label={labels.todaysChecklist}
-              className={`bento-tile flex flex-col justify-between rounded-[22px] p-5 ${
-                compact ? '' : 'md:col-span-7'
-              }`}
-            >
-              <div>
-                <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-[11px] font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
-                    {labels.todaysChecklist}
-                  </h3>
-                  <span className="tabular-nums text-[12px] font-medium text-[var(--ink-muted)]">
-                    0/0
-                  </span>
-                </div>
-                <p className="mt-3 text-[13.5px] leading-relaxed text-[var(--ink-secondary)]">
-                  {labels.noChecklistYet}
-                </p>
-              </div>
-
-              <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-subtle)] pt-4">
-                <span className="text-[12px] text-[var(--ink-muted)]">
-                  {proofBlockedHint ?? labels.setGoalFirstHint}
-                </span>
+          {/* Serene empty checklist + practicality readout */}
+          <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
+            <section aria-label={labels.todaysChecklist} className="min-w-0 flex-1 space-y-2 px-1">
+              <h3 className="text-[11px] font-medium tracking-wider text-[var(--ink-muted)] uppercase">
+                {labels.todaysChecklist}
+              </h3>
+              <p className="text-[14px] leading-relaxed text-[var(--ink-secondary)]">
+                {labels.noChecklistYet}
+              </p>
+              <div className="pt-2">
                 <button
                   type="button"
                   disabled={!canSendProof}
@@ -401,80 +300,65 @@ function MissionBoardContent({
                     onTriggerProof();
                     onAfterAction?.();
                   }}
-                  className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[var(--accent-primary)] px-4 text-[13px] font-semibold text-[var(--on-accent)] transition-colors hover:bg-[var(--accent-primary-hover)] disabled:cursor-not-allowed disabled:bg-[var(--bg-subtle)] disabled:text-[var(--ink-muted)]"
+                  className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[var(--bg-subtle)] px-4 text-[13px] font-medium text-[var(--ink-muted)] disabled:cursor-not-allowed"
                 >
                   <Camera className="h-4 w-4" />
                   <span>{labels.contextSubmitProof}</span>
                 </button>
+                {proofBlockedHint && (
+                  <p className="mt-2 text-[12px] text-[var(--ink-muted)]">{proofBlockedHint}</p>
+                )}
               </div>
             </section>
 
-            <div
-              className={`bento-tile flex flex-col items-center justify-center rounded-[22px] p-5 text-center ${
-                compact ? '' : 'md:col-span-5'
-              }`}
-            >
-              <span className="text-[11px] font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
+            <div className="shrink-0 px-1 sm:text-right">
+              <span className="text-[11px] font-medium tracking-wider text-[var(--ink-muted)] uppercase">
                 {labels.practicalityScore}
               </span>
-              <div className="mt-3">
-                {practicalityScore !== null ? (
-                  <PracticalityGauge
-                    score={practicalityScore}
-                    accepted={false}
-                    label={labels.practicalityScore}
-                  />
-                ) : (
-                  <div className="font-display text-[36px] font-semibold leading-none text-[var(--ink-muted)]/45 tabular-nums">
-                    —
-                  </div>
-                )}
+              <div
+                className={`mt-1 font-display text-[36px] font-semibold leading-none tabular-nums ${
+                  practicalityScore !== null
+                    ? 'text-[var(--state-danger)]'
+                    : 'text-[var(--ink-muted)]/40'
+                }`}
+              >
+                {practicalityScore !== null ? `${practicalityScore}%` : '—'}
               </div>
-              <div className="mt-2 flex items-center gap-2 text-[12px] text-[var(--ink-muted)]">
-                <Clock className="h-3.5 w-3.5" />
-                {countdown && (
+              {countdown && (
+                <div className="mt-2 flex items-center gap-1.5 text-[11.5px] text-[var(--ink-muted)] sm:justify-end">
+                  <Clock className="h-3 w-3" />
                   <span className="font-mono-tabular">
                     {countdown} {labels.leftSuffix}
                   </span>
-                )}
-              </div>
+                </div>
+              )}
             </div>
           </div>
         </>
       ) : (
+        /* MINIMAL ACTIVE MISSION CONTROL */
         <>
-          {/* ACTIVE MISSION CONTROL — Jaw-dropping Dark Jewel Hero Tile + Bento Grid */}
-          <div className="mission-hero-surface relative overflow-hidden rounded-[26px] p-6 sm:p-7">
-            <div className="relative z-10 flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
-              {/* Left: Goal + Hero Rupee Stake + Primary Proof CTA */}
-              <div className="min-w-0 flex-1 space-y-4">
-                <div className="flex flex-wrap items-center gap-2">
+          {/* Hero Jewel Instrument Card */}
+          <div className="mission-hero-surface relative overflow-hidden rounded-[28px] p-7 sm:p-9">
+            <div className="relative z-10 flex flex-col gap-7 md:flex-row md:items-center md:justify-between">
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-3 text-[12px] font-medium text-[var(--hero-muted)]">
                   <span
-                    className={`inline-flex items-center gap-1.5 rounded-full border border-[var(--hero-border)] bg-[var(--hero-surface)] px-3 py-1 text-[11.5px] font-semibold ${
-                      settledToday
-                        ? 'text-[var(--hero-ring-done)]'
-                        : 'text-[var(--hero-ring-active)]'
+                    className={`inline-flex items-center gap-1.5 ${
+                      settledToday ? 'text-[var(--hero-ring-done)]' : 'text-[var(--hero-ring-active)]'
                     }`}
                   >
                     <span
                       aria-hidden="true"
                       className={`h-1.5 w-1.5 rounded-full ${
-                        settledToday
-                          ? 'bg-[var(--hero-ring-done)]'
-                          : 'bg-[var(--hero-ring-active)] animate-pulse-soft'
+                        settledToday ? 'bg-[var(--hero-ring-done)]' : 'bg-[var(--hero-ring-active)]'
                       }`}
                     />
-                    <span>
-                      {settledToday
-                        ? labels.contextAllSettled
-                        : primaryFunded
-                          ? `${labels.contextFundedLabel} · ${formatInr(primaryFunded.envelope.amountInr)}`
-                          : labels.noStakeToday}
-                    </span>
+                    <span>{settledToday ? labels.contextAllSettled : labels.contextFundedLabel}</span>
                   </span>
 
                   {streak > 0 && (
-                    <span className="tabular-nums inline-flex items-center gap-1 rounded-full border border-[var(--hero-border)] bg-[var(--hero-surface)] px-2.5 py-1 text-[11.5px] font-semibold text-[var(--hero-ink)]">
+                    <span className="tabular-nums inline-flex items-center gap-1 text-[var(--hero-muted)]">
                       <Flame className="h-3.5 w-3.5 text-[var(--hero-ring-active)]" />
                       <span>
                         {streak} {labels.dayStreak}
@@ -483,21 +367,20 @@ function MissionBoardContent({
                   )}
                 </div>
 
-                <div>
-                  <div className="flex items-baseline gap-2.5">
-                    <span className="tabular-nums font-display text-[44px] font-semibold leading-none tracking-[-0.03em] text-[var(--hero-ink)] sm:text-[52px]">
-                      {formatInr(todayAmount)}
-                    </span>
-                    <span className="text-[13px] font-medium text-[var(--hero-muted)]">
-                      {settledToday ? labels.unlockedPast : labels.todayWord}
-                    </span>
-                  </div>
-                  <h2 className="font-display mt-2.5 line-clamp-2 text-[22px] font-semibold leading-[1.22] tracking-[-0.015em] text-[var(--hero-ink)] sm:text-[26px]">
-                    {primaryGoal?.title ?? labels.noGoalsYet}
-                  </h2>
+                <div className="mt-3 flex items-baseline gap-2.5">
+                  <span className="tabular-nums font-display text-[48px] font-semibold leading-none tracking-[-0.03em] text-[var(--hero-ink)] sm:text-[56px]">
+                    {formatInr(todayAmount)}
+                  </span>
+                  <span className="text-[13px] text-[var(--hero-muted)]">
+                    {settledToday ? labels.unlockedPast : labels.todayWord}
+                  </span>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                <h2 className="font-display mt-3 line-clamp-2 max-w-[30ch] text-[22px] font-semibold leading-[1.24] tracking-[-0.015em] text-[var(--hero-ink)] sm:text-[26px]">
+                  {primaryGoal?.title ?? labels.noGoalsYet}
+                </h2>
+
+                <div className="mt-6">
                   <button
                     type="button"
                     disabled={!canSendProof}
@@ -505,30 +388,15 @@ function MissionBoardContent({
                       onTriggerProof();
                       onAfterAction?.();
                     }}
-                    className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl bg-[var(--hero-cta-bg)] px-5 py-2.5 text-[13.5px] font-semibold text-[var(--hero-cta-ink)] shadow-sm transition-transform duration-150 hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:translate-y-0"
+                    className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-full bg-[var(--hero-cta-bg)] px-6 py-2.5 text-[13.5px] font-semibold text-[var(--hero-cta-ink)] transition-transform duration-150 hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:translate-y-0"
                   >
                     <Camera className="h-4 w-4" />
                     <span>{labels.contextSubmitProof}</span>
                   </button>
-
-                  {onFillPrompt && !settledToday && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onFillPrompt(labels.askBahiPromptStart);
-                        onAfterAction?.();
-                      }}
-                      className="inline-flex min-h-[46px] items-center justify-center gap-1.5 rounded-xl border border-[var(--hero-border)] bg-[var(--hero-surface)] px-4 py-2.5 text-[13px] font-medium text-[var(--hero-ink)] transition-colors hover:bg-white/15"
-                    >
-                      <Sparkles className="h-3.5 w-3.5 text-[var(--hero-ring-active)]" />
-                      <span>{labels.askBahiBtn}</span>
-                    </button>
-                  )}
                 </div>
               </div>
 
-              {/* Right: Sculpted Radial Countdown Dial + Reactive Bhai */}
-              <div className="flex shrink-0 items-center justify-center gap-4 self-center md:self-auto">
+              <div className="flex shrink-0 items-center justify-center gap-5 self-center md:self-auto">
                 {countdown && (
                   <CountdownDial
                     cutoffIso={effectiveCutoff}
@@ -540,63 +408,51 @@ function MissionBoardContent({
                   />
                 )}
                 {!compact && (
-                  <div className="hidden flex-col items-center sm:flex">
-                    <Bahi state={bahiState} size={60} interactive showAura />
+                  <div className="hidden sm:block">
+                    <Bahi state={bahiState} size={76} interactive showAura onDark />
                   </div>
                 )}
               </div>
             </div>
           </div>
 
-          {/* Bento Row 2: Execution Checklist + Precision Gauge & Passbook Ticket */}
-          <div className={`grid ${heroGridCols}`}>
-            {/* Today's Execution Checklist Card */}
+          {/* Calm 2-column open workspace grid below hero */}
+          <div className={`grid gap-6 ${compact ? 'grid-cols-1' : 'grid-cols-1 2xl:grid-cols-12'}`}>
+            {/* Checklist — open hairline list */}
             <section
               aria-label={labels.todaysChecklist}
-              className={`bento-tile rounded-[22px] p-5 ${compact ? '' : '2xl:col-span-7'}`}
+              className={`rounded-[22px] bg-[var(--bg-surface)] p-6 ${
+                compact ? '' : '2xl:col-span-7'
+              }`}
+              style={{ border: '1px solid var(--border-subtle)' }}
             >
-              <div className="flex items-baseline justify-between gap-2">
-                <h3 className="text-[11px] font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
+              <div className="flex items-baseline justify-between gap-2 pb-3 border-b border-[var(--border-subtle)]">
+                <h3 className="text-[11px] font-medium tracking-wider text-[var(--ink-muted)] uppercase">
                   {labels.todaysChecklist}
                 </h3>
                 {totalCount > 0 && (
-                  <span className="tabular-nums font-display text-[22px] font-semibold leading-none text-[var(--ink-primary)]">
-                    {doneCount}
-                    <span className="text-[15px] font-normal text-[var(--ink-muted)]">
-                      /{totalCount}
-                    </span>
+                  <span className="tabular-nums text-[14px] font-semibold text-[var(--ink-primary)]">
+                    {doneCount}/{totalCount}
                   </span>
                 )}
               </div>
-
-              {totalCount > 0 && (
-                <div
-                  aria-hidden="true"
-                  className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-[var(--bg-subtle)]"
-                >
-                  <div
-                    className="h-full w-full origin-left rounded-full bg-[var(--state-verified)] transition-transform duration-300"
-                    style={{ transform: `scaleX(${checklistPct})` }}
-                  />
-                </div>
-              )}
 
               {checklist.length === 0 ? (
                 <p className="mt-4 text-[13.5px] leading-relaxed text-[var(--ink-muted)]">
                   {labels.noChecklistYet}
                 </p>
               ) : (
-                <ul className="mt-3 divide-y divide-[var(--border-subtle)]">
+                <ul className="divide-y divide-[var(--border-subtle)]">
                   {checklist.map((item) => (
-                    <li key={item.id} className="flex items-start gap-3 py-3.5 first:pt-2 last:pb-1">
+                    <li key={item.id} className="flex items-start gap-3 py-3.5 last:pb-1">
                       {getChecklistIcon(item.status)}
                       <div className="min-w-0 flex-1">
-                        <div className="flex items-start justify-between gap-2.5">
-                          <span className="text-[14px] font-semibold leading-snug text-[var(--ink-primary)]">
+                        <div className="flex items-baseline justify-between gap-3">
+                          <span className="text-[14px] font-medium leading-snug text-[var(--ink-primary)]">
                             {item.title}
                           </span>
                           <span
-                            className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${getChecklistBadgeTone(
+                            className={`shrink-0 text-[11.5px] font-medium ${getChecklistStatusTone(
                               item.status
                             )}`}
                           >
@@ -604,7 +460,7 @@ function MissionBoardContent({
                           </span>
                         </div>
                         {item.proofRequirement && (
-                          <p className="mt-1 text-[12.5px] leading-relaxed text-[var(--ink-muted)]">
+                          <p className="mt-1 text-[12px] leading-relaxed text-[var(--ink-muted)]">
                             {item.proofRequirement}
                           </p>
                         )}
@@ -615,64 +471,47 @@ function MissionBoardContent({
               )}
             </section>
 
-            {/* Right Bento Stack: Practicality Arc + 10-Day Digital Passbook Ticket */}
-            <div className={`grid gap-4 ${compact ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-2 2xl:col-span-5 2xl:grid-cols-1'}`}>
-              {/* Practicality Precision Arc Tile */}
-              {practicalityScore !== null && (
-                <div className="bento-tile flex flex-col justify-between rounded-[22px] p-5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
+            {/* Unified Minimal Summary Tile: Practicality + 10-Day Stamp + Vault */}
+            <div
+              className={`flex flex-col justify-between rounded-[22px] bg-[var(--bg-surface)] p-6 ${
+                compact ? '' : '2xl:col-span-5'
+              }`}
+              style={{ border: '1px solid var(--border-subtle)' }}
+            >
+              <div>
+                {practicalityScore !== null && (
+                  <div className="flex items-baseline justify-between gap-2 pb-4 border-b border-[var(--border-subtle)]">
+                    <span className="text-[11px] font-medium tracking-wider text-[var(--ink-muted)] uppercase">
                       {labels.practicalityScore}
                     </span>
                     <span
-                      className={`rounded-full px-2 py-0.5 text-[10.5px] font-semibold ${
+                      className={`tabular-nums font-display text-[28px] font-semibold leading-none ${
                         session.onboardingComplete
-                          ? 'bg-[var(--state-verified-bg)] text-[var(--state-verified)]'
-                          : 'bg-[var(--state-danger-bg)] text-[var(--state-danger)]'
+                          ? 'text-[var(--state-verified)]'
+                          : 'text-[var(--state-danger)]'
                       }`}
                     >
-                      {session.onboardingComplete ? labels.statusPassed : labels.statusFailed}
+                      {practicalityScore}%
                     </span>
                   </div>
-                  <div className="mt-2">
-                    <PracticalityGauge
-                      score={practicalityScore}
-                      accepted={session.onboardingComplete}
-                      label={labels.practicalityScore}
-                    />
-                  </div>
-                  {session.planSummary && (
-                    <p className="mt-2 line-clamp-2 text-center text-[12px] leading-relaxed text-[var(--ink-muted)]">
-                      {session.planSummary}
-                    </p>
-                  )}
-                </div>
-              )}
+                )}
 
-              {/* 10-Day Digital Passbook Ticket */}
-              <div className="bento-tile flex flex-col justify-between rounded-[22px] p-5">
-                <div>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
-                      {labels.sessionVault}
-                    </span>
-                    <span className="tabular-nums text-[11.5px] font-semibold text-[var(--ink-secondary)]">
+                <div className={practicalityScore !== null ? 'pt-4' : ''}>
+                  <div className="flex items-center justify-between text-[11px] font-medium tracking-wider text-[var(--ink-muted)] uppercase">
+                    <span>{labels.sessionVault}</span>
+                    <span className="tabular-nums">
                       {verifiedDayCount}/{totalDays}
                     </span>
                   </div>
 
-                  {/* 10-day visual stamp strip */}
-                  <div
-                    className="mt-3 grid grid-cols-10 gap-1"
-                    aria-hidden="true"
-                  >
+                  <div className="mt-3 grid grid-cols-10 gap-1.5" aria-hidden="true">
                     {Array.from({ length: totalDays }).map((_, idx) => {
                       const isDone = idx < verifiedDayCount;
                       const isMiss = !isDone && idx < verifiedDayCount + forfeitedDayCount;
                       return (
                         <span
                           key={idx}
-                          className={`h-2.5 rounded-full transition-colors ${
+                          className={`h-2 rounded-full ${
                             isDone
                               ? 'bg-[var(--state-verified)]'
                               : isMiss
@@ -684,10 +523,9 @@ function MissionBoardContent({
                     })}
                   </div>
                 </div>
+              </div>
 
-                {/* Perforated dashed passbook divider */}
-                <div className="my-3.5 border-t border-dashed border-[var(--border-strong)]" />
-
+              <div className="mt-5 border-t border-dashed border-[var(--border-strong)] pt-4">
                 <dl className="grid grid-cols-3 gap-2 text-[11px]">
                   <div>
                     <dt className="text-[var(--ink-muted)]">{labels.unlocked}</dt>
@@ -715,17 +553,17 @@ function MissionBoardContent({
                   </div>
                 </dl>
 
-                <div className="mt-4 grid grid-cols-2 gap-2">
+                <div className="mt-4 flex items-center gap-4 pt-1 text-[12.5px] font-medium">
                   <button
                     type="button"
                     onClick={(e) => {
                       onOpenNotes(e.currentTarget);
                       onAfterAction?.();
                     }}
-                    className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-[var(--bg-canvas)] px-2.5 text-[12px] font-semibold text-[var(--ink-primary)] transition-colors hover:bg-[var(--bg-subtle)]"
+                    className="inline-flex min-h-[36px] items-center gap-1.5 text-[var(--ink-secondary)] transition-colors hover:text-[var(--accent-primary)]"
                   >
-                    <BookOpen className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
-                    <span className="truncate">{labels.notesBtn}</span>
+                    <BookOpen className="h-3.5 w-3.5" />
+                    <span>{labels.notesBtn}</span>
                   </button>
                   <button
                     type="button"
@@ -734,47 +572,26 @@ function MissionBoardContent({
                       onAfterAction?.();
                     }}
                     aria-label={labels.vaultTitle}
-                    className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-[var(--bg-canvas)] px-2.5 text-[12px] font-semibold text-[var(--ink-primary)] transition-colors hover:bg-[var(--bg-subtle)]"
+                    className="inline-flex min-h-[36px] items-center gap-1.5 text-[var(--ink-secondary)] transition-colors hover:text-[var(--accent-primary)]"
                   >
-                    <Vault className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
-                    <span className="truncate">{labels.vaultBtn}</span>
+                    <Vault className="h-3.5 w-3.5" />
+                    <span>{labels.vaultBtn}</span>
                   </button>
                 </div>
               </div>
             </div>
           </div>
-
-          {/* Bento Row 3: Quick Coach Triggers Strip */}
-          {onFillPrompt && quickPrompts.length > 0 && (
-            <div className="flex flex-wrap items-center gap-2 pt-0.5">
-              {quickPrompts.map((prompt) => (
-                <button
-                  key={prompt}
-                  type="button"
-                  onClick={() => {
-                    onFillPrompt(prompt);
-                    onAfterAction?.();
-                  }}
-                  className="group inline-flex min-h-[44px] items-center gap-2 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-2 text-[12.5px] font-medium text-[var(--ink-secondary)] shadow-[var(--shadow-pill)] transition-all hover:border-[var(--accent-primary)]/40 hover:text-[var(--accent-primary)]"
-                >
-                  <Sparkles className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
-                  <span>{prompt}</span>
-                  <ArrowUpRight className="h-3.5 w-3.5 opacity-55 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:opacity-100" />
-                </button>
-              ))}
-            </div>
-          )}
         </>
       )}
     </div>
   );
 }
 
-/** Desktop CENTER Bento Mission Control Board (replaces chat-first layout). */
+/** Desktop CENTER Minimal Mission Control Board. */
 export function ExecutionPane(props: ExecutionPaneSharedProps) {
   if (!props.session) return null;
   return (
-    <aside className="quiet-scroll hidden min-w-0 flex-1 overflow-y-auto bg-[var(--bg-canvas)] px-5 py-6 xl:flex xl:flex-col 2xl:px-8">
+    <aside className="quiet-scroll hidden min-w-0 flex-1 overflow-y-auto bg-[var(--bg-canvas)] px-7 py-8 xl:flex xl:flex-col 2xl:px-10">
       <MissionBoardContent {...props} />
     </aside>
   );
@@ -785,7 +602,7 @@ interface ExecutionDrawerProps extends ExecutionPaneSharedProps {
   onClose: () => void;
 }
 
-/** Responsive drawer exposing the Bento Mission Control Board on mobile and compact viewports. */
+/** Responsive drawer exposing Mission Control Board on mobile and compact viewports. */
 export function ExecutionDrawer({ open, onClose, ...shared }: ExecutionDrawerProps) {
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
   const dialogRef = useRef<HTMLElement | null>(null);
@@ -822,7 +639,7 @@ export function ExecutionDrawer({ open, onClose, ...shared }: ExecutionDrawerPro
         aria-label={shared.labels.todaysChecklist}
         className="animate-drawer-in flex h-dvh w-full max-w-[400px] flex-col border-l border-[var(--border-hairline)] bg-[var(--bg-canvas)] shadow-[var(--shadow-overlay)]"
       >
-        <div className="flex shrink-0 items-center justify-between border-b border-[var(--border-hairline)] px-4 py-3">
+        <div className="flex shrink-0 items-center justify-between border-b border-[var(--border-subtle)] px-4 py-3">
           <h2 className="font-display text-[18px] font-semibold text-[var(--ink-primary)]">
             {shared.labels.todaysChecklist}
           </h2>

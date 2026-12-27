@@ -1344,11 +1344,10 @@ export function PakkaKarApp() {
 
         {/* RIGHT: Docked Bhai Coach Co-pilot (Full-width on mobile/tablet, docked rail on xl+) */}
         <div className="relative flex min-h-0 min-w-0 flex-1 flex-col bg-[var(--bg-rail)] xl:w-[376px] xl:flex-none xl:border-l xl:border-[var(--border-hairline)] 2xl:w-[408px]">
-          {/* Slim Coach bar on xl+ desktop */}
-          <div className="hidden shrink-0 items-center justify-between border-b border-[var(--border-subtle)] px-4 py-2.5 xl:flex">
+          {/* Ultra-minimal Coach bar on xl+ desktop */}
+          <div className="hidden shrink-0 items-center justify-between border-b border-[var(--border-subtle)] px-4 py-3 xl:flex">
             <div className="flex items-center gap-2">
-              <Bahi state={bahiState} size={20} />
-              <span className="text-[12.5px] font-semibold text-[var(--ink-primary)]">
+              <span className="text-[12px] font-semibold tracking-wide text-[var(--ink-primary)]">
                 {activeLabels.bahiName}
               </span>
               <span
@@ -1360,9 +1359,6 @@ export function PakkaKarApp() {
                 }`}
               />
             </div>
-            <span className="truncate text-[11.5px] text-[var(--ink-muted)] max-w-[180px]">
-              {activeLabels.askBahiBtn}
-            </span>
           </div>
 
           {/* Mobile / tablet quick triggers for Goal Sessions & Bento Mission Board */}

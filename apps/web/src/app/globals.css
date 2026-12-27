@@ -490,94 +490,178 @@ body {
 @keyframes bahi-breath {
   0%,
   100% {
-    transform: translateY(0);
+    transform: translateY(0) rotate(0deg);
   }
-  50% {
-    transform: translateY(-2.4px);
+  28% {
+    transform: translateY(-7px) rotate(-5deg);
+  }
+  62% {
+    transform: translateY(-3px) rotate(4.5deg);
   }
 }
 
 @keyframes bahi-greeting {
   0% {
-    transform: rotate(0deg) translateY(0);
+    transform: rotate(0deg) translateY(0) scale(1);
   }
-  35% {
-    transform: rotate(-4deg) translateY(-3px);
+  25% {
+    transform: rotate(-10deg) translateY(-10px) scale(1.1);
   }
-  70% {
-    transform: rotate(2deg) translateY(-1px);
+  55% {
+    transform: rotate(8deg) translateY(-5px) scale(1.05);
+  }
+  80% {
+    transform: rotate(-3deg) translateY(-1px) scale(1);
   }
   100% {
-    transform: rotate(0deg) translateY(0);
+    transform: rotate(0deg) translateY(0) scale(1);
   }
 }
 
 @keyframes bahi-fold-open {
-  0% {
-    transform: translate(0, 0) scale(1);
-  }
-  45% {
-    transform: translate(-1.6px, -2.2px) scale(1.08);
-  }
+  0%,
   100% {
     transform: translate(0, 0) scale(1);
+  }
+  35% {
+    transform: translate(-3.4px, -4.4px) scale(1.22);
+  }
+  65% {
+    transform: translate(-1px, -1.6px) scale(1.08);
+  }
+}
+
+@keyframes bahi-fold-breeze {
+  0%,
+  65%,
+  100% {
+    transform: translate(0, 0) scale(1);
+  }
+  76% {
+    transform: translate(-2.8px, -3.5px) scale(1.2);
+  }
+  88% {
+    transform: translate(-0.8px, -1px) scale(1.06);
   }
 }
 
 @keyframes bahi-verify-land {
   0% {
-    transform: translateY(0) scale(1);
+    transform: translateY(0) scale(1, 1);
   }
-  35% {
-    transform: translateY(-5px) scale(1.04);
+  25% {
+    transform: translateY(-16px) scale(0.9, 1.14);
   }
-  65% {
-    transform: translateY(0.5px) scale(0.98);
+  54% {
+    transform: translateY(3px) scale(1.16, 0.84);
+  }
+  78% {
+    transform: translateY(-6px) scale(0.97, 1.05);
   }
   100% {
-    transform: translateY(0) scale(1);
+    transform: translateY(0) scale(1, 1);
   }
 }
 
 @keyframes bahi-reject-settle {
   0% {
-    transform: translateY(0);
+    transform: translateX(0) translateY(0);
   }
-  45% {
-    transform: translateY(2.2px);
+  25% {
+    transform: translateX(-5px) translateY(1px);
+  }
+  55% {
+    transform: translateX(5px) translateY(2px);
   }
   100% {
-    transform: translateY(0);
+    transform: translateX(0) translateY(0);
   }
 }
 
-@keyframes bahi-poke-bounce {
+/* Signature unified big flip-leap choreography */
+@keyframes bahi-big-leap {
   0% {
-    transform: scale(1, 1) translateY(0);
+    transform: translateY(0) rotate(0deg) scale(1, 1);
   }
-  22% {
-    transform: scale(1.09, 0.9) translateY(2px);
+  15% {
+    transform: translateY(7px) rotate(-6deg) scale(1.26, 0.72);
   }
-  50% {
-    transform: scale(0.96, 1.07) translateY(-5px);
+  42% {
+    transform: translateY(-22px) rotate(185deg) scale(0.9, 1.18);
   }
-  78% {
-    transform: scale(1.02, 0.98) translateY(0.5px);
+  64% {
+    transform: translateY(-16px) rotate(360deg) scale(1.06, 1.06);
+  }
+  79% {
+    transform: translateY(4px) rotate(360deg) scale(1.2, 0.82);
+  }
+  90% {
+    transform: translateY(-5px) rotate(360deg) scale(0.95, 1.06);
   }
   100% {
-    transform: scale(1, 1) translateY(0);
+    transform: translateY(0) rotate(360deg) scale(1, 1);
   }
 }
 
-@keyframes bahi-eye-blink {
-  0%,
-  91%,
-  100% {
-    transform: scaleY(1);
+@keyframes bahi-ring-burst {
+  0% {
+    opacity: 0.9;
+    transform: scale(0.5);
   }
-  94%,
-  97% {
-    transform: scaleY(0.12);
+  100% {
+    opacity: 0;
+    transform: scale(2.15);
+  }
+}
+
+@keyframes bahi-ring-burst-2 {
+  0% {
+    opacity: 0;
+    transform: scale(0.45);
+  }
+  18% {
+    opacity: 0.75;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(2.45);
+  }
+}
+
+@keyframes bahi-burst-tl {
+  0% { opacity: 0; transform: translate(0, 0) scale(0.3); }
+  25% { opacity: 1; transform: translate(-11px, -13px) scale(1.3); }
+  100% { opacity: 0; transform: translate(-20px, -22px) scale(0.4); }
+}
+
+@keyframes bahi-burst-tr {
+  0% { opacity: 0; transform: translate(0, 0) scale(0.3); }
+  25% { opacity: 1; transform: translate(12px, -12px) scale(1.35); }
+  100% { opacity: 0; transform: translate(21px, -21px) scale(0.4); }
+}
+
+@keyframes bahi-burst-bl {
+  0% { opacity: 0; transform: translate(0, 0) scale(0.3); }
+  25% { opacity: 1; transform: translate(-13px, 6px) scale(1.2); }
+  100% { opacity: 0; transform: translate(-22px, 11px) scale(0.4); }
+}
+
+@keyframes bahi-burst-br {
+  0% { opacity: 0; transform: translate(0, 0) scale(0.3); }
+  25% { opacity: 1; transform: translate(13px, 6px) scale(1.2); }
+  100% { opacity: 0; transform: translate(22px, 11px) scale(0.4); }
+}
+
+@keyframes bahi-think-glance {
+  0%,
+  100% {
+    transform: translateX(0) translateY(0);
+  }
+  25% {
+    transform: translateX(-3px) translateY(-1.5px);
+  }
+  65% {
+    transform: translateX(3px) translateY(-1.5px);
   }
 }
 
@@ -681,94 +765,130 @@ body {
 }
 
 .bahi-tab-idle {
-  animation: bahi-breath 3.6s ease-in-out infinite;
+  animation: bahi-breath 3.4s ease-in-out infinite;
 }
 
 .bahi-tab-greeting {
   transform-origin: 24px 36px;
-  animation: bahi-greeting 560ms cubic-bezier(0.2, 0.8, 0.2, 1) 1;
+  animation: bahi-greeting 680ms cubic-bezier(0.22, 1, 0.36, 1) 1;
 }
 
 .bahi-fold-lift {
   transform-origin: 31px 35px;
-  animation: bahi-fold-open 600ms cubic-bezier(0.2, 0.8, 0.2, 1) 1;
+  animation: bahi-fold-open 660ms cubic-bezier(0.2, 0.8, 0.2, 1) 1;
+}
+
+.bahi-fold-breeze {
+  transform-origin: 31px 35px;
+  animation: bahi-fold-breeze 4.6s ease-in-out infinite;
 }
 
 .bahi-tab-verified {
   transform-origin: 24px 34px;
-  animation: bahi-verify-land 480ms cubic-bezier(0.2, 0.8, 0.2, 1) 1;
+  animation: bahi-verify-land 680ms cubic-bezier(0.22, 1, 0.36, 1) 1;
 }
 
 .bahi-tab-rejected {
-  animation: bahi-reject-settle 260ms ease-out 1;
+  animation: bahi-reject-settle 380ms ease-out 1;
 }
 
 .bahi-tab-waking {
-  animation: bahi-breath 1.4s ease-in-out infinite;
+  animation: bahi-breath 1.45s ease-in-out infinite;
 }
 
-.bahi-poke-bounce {
-  transform-origin: 24px 38px;
-  animation: bahi-poke-bounce 460ms cubic-bezier(0.22, 1, 0.36, 1) 1;
+.bahi-big-leap {
+  transform-origin: 24px 27px;
+  animation: bahi-big-leap 1050ms cubic-bezier(0.22, 1, 0.36, 1) 1;
 }
 
-.bahi-eye-blink {
-  transform-box: fill-box;
+.bahi-ring-burst {
   transform-origin: center;
-  animation: bahi-eye-blink 4.8s ease-in-out infinite;
+  animation: bahi-ring-burst 850ms cubic-bezier(0.16, 1, 0.3, 1) 1 forwards;
+}
+
+.bahi-ring-burst-2 {
+  transform-origin: center;
+  animation: bahi-ring-burst-2 980ms cubic-bezier(0.16, 1, 0.3, 1) 1 forwards;
+}
+
+.bahi-burst-tl {
+  animation: bahi-burst-tl 820ms cubic-bezier(0.16, 1, 0.3, 1) 0.14s 1 both;
+}
+
+.bahi-burst-tr {
+  animation: bahi-burst-tr 820ms cubic-bezier(0.16, 1, 0.3, 1) 0.14s 1 both;
+}
+
+.bahi-burst-bl {
+  animation: bahi-burst-bl 820ms cubic-bezier(0.16, 1, 0.3, 1) 0.18s 1 both;
+}
+
+.bahi-burst-br {
+  animation: bahi-burst-br 820ms cubic-bezier(0.16, 1, 0.3, 1) 0.18s 1 both;
+}
+
+.bahi-think-glance {
+  animation: bahi-think-glance 2.1s ease-in-out infinite;
 }
 
 .bahi-cue-ripple {
   transform-origin: 24px 42px;
-  animation: bahi-ripple 1.2s ease-out infinite;
+  animation: bahi-ripple 1.1s ease-out infinite;
 }
 
 .bahi-cue-sweep {
   transform-origin: 18px 43px;
-  animation: bahi-rule-sweep 680ms ease-in-out infinite alternate;
+  animation: bahi-rule-sweep 640ms ease-in-out infinite alternate;
 }
 
 .bahi-face-speak {
   transform-origin: 23px 26px;
-  animation: bahi-speak-mouth 360ms ease-in-out infinite;
+  animation: bahi-speak-mouth 320ms ease-in-out infinite;
 }
 
 .bahi-wave-bar {
   transform-box: fill-box;
   transform-origin: center bottom;
-  animation: bahi-wave-bar 760ms ease-in-out infinite;
+  animation: bahi-wave-bar 640ms ease-in-out infinite;
 }
 
 .bahi-halo-pulse {
-  animation: bahi-halo-pulse 2.8s ease-in-out infinite;
+  animation: bahi-halo-pulse 2.4s ease-in-out infinite;
 }
 
 .bahi-sparkle-1 {
-  animation: bahi-sparkle 1.4s ease-out infinite;
+  animation: bahi-sparkle 1.15s ease-out infinite;
 }
 
 .bahi-sparkle-2 {
-  animation: bahi-sparkle 1.4s ease-out 0.35s infinite;
+  animation: bahi-sparkle 1.15s ease-out 0.25s infinite;
 }
 
 .bahi-sparkle-3 {
-  animation: bahi-sparkle 1.4s ease-out 0.7s infinite;
+  animation: bahi-sparkle 1.15s ease-out 0.52s infinite;
 }
 
 /* Focus mood quiets decorative ambient mascot motion */
 [data-mood="focus"] .bahi-tab-idle,
 [data-mood="focus"] .bahi-tab-greeting,
 [data-mood="focus"] .bahi-fold-lift,
+[data-mood="focus"] .bahi-fold-breeze,
 [data-mood="focus"] .bahi-tab-waking,
 [data-mood="focus"] .bahi-cue-ripple,
 [data-mood="focus"] .bahi-face-speak,
-[data-mood="focus"] .bahi-eye-blink,
+[data-mood="focus"] .bahi-think-glance,
 [data-mood="focus"] .bahi-halo-pulse,
 [data-mood="focus"] .bahi-wave-bar,
 [data-mood="focus"] .bahi-sparkle-1,
 [data-mood="focus"] .bahi-sparkle-2,
 [data-mood="focus"] .bahi-sparkle-3,
-[data-mood="focus"] .bahi-poke-bounce {
+[data-mood="focus"] .bahi-big-leap,
+[data-mood="focus"] .bahi-ring-burst,
+[data-mood="focus"] .bahi-ring-burst-2,
+[data-mood="focus"] .bahi-burst-tl,
+[data-mood="focus"] .bahi-burst-tr,
+[data-mood="focus"] .bahi-burst-bl,
+[data-mood="focus"] .bahi-burst-br {
   animation: none !important;
 }
 
@@ -790,11 +910,18 @@ body {
   .bahi-tab-idle,
   .bahi-tab-greeting,
   .bahi-fold-lift,
+  .bahi-fold-breeze,
   .bahi-tab-verified,
   .bahi-tab-rejected,
   .bahi-tab-waking,
-  .bahi-poke-bounce,
-  .bahi-eye-blink,
+  .bahi-big-leap,
+  .bahi-ring-burst,
+  .bahi-ring-burst-2,
+  .bahi-burst-tl,
+  .bahi-burst-tr,
+  .bahi-burst-bl,
+  .bahi-burst-br,
+  .bahi-think-glance,
   .bahi-cue-ripple,
   .bahi-cue-sweep,
   .bahi-face-speak,

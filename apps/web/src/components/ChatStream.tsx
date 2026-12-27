@@ -128,20 +128,20 @@ export function ChatStream({
       >
         <div className="mx-auto flex w-full max-w-[680px] flex-col gap-3">
           {messages.length === 0 && !pendingProgress && !sendingChat ? (
-            <section className="mx-auto flex w-full max-w-[520px] flex-col items-center py-6 text-center sm:py-10 xl:py-8">
-              <div className="mb-5">
-                <Bahi state="greeting" size={64} interactive showAura />
+            <section className="mx-auto flex w-full max-w-[520px] flex-col items-center py-6 text-center sm:py-10 xl:items-start xl:py-6 xl:text-left">
+              <div className="mb-5 xl:hidden">
+                <Bahi state="greeting" size={76} interactive showAura />
               </div>
 
-              <h2 className="font-display max-w-[18ch] text-[24px] font-semibold leading-[1.18] tracking-[-0.02em] text-[var(--ink-primary)] sm:text-[28px] xl:text-[22px]">
+              <h2 className="font-display max-w-[18ch] text-[24px] font-semibold leading-[1.18] tracking-[-0.02em] text-[var(--ink-primary)] sm:text-[28px] xl:hidden">
                 {labels.emptyHeading}
               </h2>
 
-              <p className="mt-2.5 max-w-[40ch] text-[13.5px] leading-[1.58] text-[var(--ink-secondary)]">
+              <p className="mt-2.5 max-w-[40ch] text-[13.5px] leading-[1.58] text-[var(--ink-secondary)] xl:mt-0 xl:text-[13px] xl:text-[var(--ink-muted)]">
                 {labels.emptyBody}
               </p>
 
-              <div className="mt-5 flex w-full flex-col gap-2">
+              <div className="mt-5 flex w-full flex-col gap-2 xl:hidden">
                 {starterExamples.map((example) => (
                   <button
                     key={example}

@@ -2,7 +2,7 @@
 
 ## 1. Visual Direction, Stitch Concepts & Design Research
 
-**Direction:** **Passbook Ledger + Bahi Companion** — synthesizes the Stitch concepts (**Niyam Passbook**, **Kagaz Studio**, **Dastavez Modern**, **Vault Ledger & Goals**) with product research in `docs/Design-Research.md` and `docs/Mascot-Research.md`. Warm paper surfaces, quiet ink-indigo accents, thin `1px` rules, tabular rupee alignment, six light/dark mood palettes, and **Bahi (`बही`)**, an interactive folded cloth ledger index tab companion.
+**Direction:** **Passbook Ledger + Bhai Companion** — synthesizes the Stitch concepts (**Niyam Passbook**, **Kagaz Studio**, **Dastavez Modern**, **Vault Ledger & Goals**) with product research in `docs/Design-Research.md` and `docs/Mascot-Research.md`. Warm paper surfaces, quiet ink-indigo accents, thin `1px` rules, tabular rupee alignment, six light/dark mood palettes, and **Bhai (`भाई`)**, an interactive folded cloth ledger index tab companion (pronounced like Hindi *भाई* = friendly companion).
 
 **Stitch MCP Reference (`PakkaKar Mobile Accountability Redesign`, Project `3791390151067423629`):**
 - `009a5e17c1084dc0be8fc639ad6ef659` (**Niyam Passbook Chat**): passbook balance strip, dashed receipt dividers, 5-step audit list.
@@ -11,9 +11,9 @@
 - `674367f3af994b81b682c9a2f19282bb` (**Vault Ledger & Goals**): 10-day segmented progress bar, stamped envelope chips, SHA-256 hash chain drill-down.
 
 **Viewport & Responsive Shell:**
-- Edge-to-edge open layout on mobile (`< 768px`), `100dvh` height, `env(safe-area-inset-bottom)` composer padding, unrestricted pinch-zoom, Bahi (`48px`) in empty greeting and (`22px`) in active pending status.
-- Fluid `900–1199px` tablet/laptop layout: left Bahi companion rail (`216px`), open central chat column (`max-width: 704px`), folded active-goal bar above the stream.
-- Agentic desktop shell (`>= 1200px`, `max-width: 1280px` centered grid): `216px` left Bahi companion rail (`BahiRail`), seamless central chat column (`max-width: 704px`, soft gutter fades — no boxed borders), and `236px` right ledger context rail (`ContextRail`).
+- Edge-to-edge open layout on mobile (`< 768px`), `100dvh` height, `env(safe-area-inset-bottom)` composer padding, unrestricted pinch-zoom, Bhai (`48px`) in empty greeting and (`22px`) in active pending status.
+- Fluid `900–1199px` tablet/laptop layout: left Bhai companion rail (`216px`), open central chat column (`max-width: 704px`), folded active-goal bar above the stream.
+- Agentic desktop shell (`>= 1200px`, `max-width: 1280px` centered grid): `216px` left Bhai companion rail (`BahiRail`), seamless central chat column (`max-width: 704px`, soft gutter fades — no boxed borders), and `236px` right ledger context rail (`ContextRail`).
 - Side drawers open full-width sheet on mobile and `max-width: 420px` on `>= 768px`.
 - `overflow-x: clip` on `html` and `body`.
 
@@ -27,8 +27,10 @@ Three moods (**Passbook** default, **Focus**, **Library**) × three brightness s
 | Passbook dark | `#171922` / `#222633` / `#F4F1E8` | `#AFC4FF` / `#171A24` | `#8AD7AA` / `#FFAAA0` / `#F0C783` | `#AFC4FF` / `#DCE5FA` / `#B56355` |
 | Focus light | `#F3F2EE` / `#FBFAF6` / `#222820` | `#345B46` / `#FFFFFF` | `#206244` / `#8F332C` / `#7D5218` | `#345B46` / `#D6E5DA` / `#8C5341` |
 | Focus dark | `#171D1A` / `#243029` / `#EDF4EE` | `#9BCDAD` / `#171A24` | `#8AD7AA` / `#FFAAA0` / `#F0C783` | `#9BCDAD` / `#C9E5D3` / `#A66F50` |
-| Library light | `#F7EEE7` / `#FFFAF3` / `#2A201F` | `#74394F` / `#FFFFFF` | `#1F6845` / `#96332C` / `#815313` | `#74394F` / `#F0D4BE` / `#936341` |
-| Library dark | `#211A1D` / `#30242B` / `#FFF1E9` | `#E9B3CB` / `#171A24` | `#8AD7AA` / `#FFAAA0` / `#F0C783` | `#E9B3CB` / `#F2D0DF` / `#986548` |
+| Library light (latte) | `#F3E9DD` / `#FBF4EA` / `#2B1E17` | `#6F4E37` / `#FFFFFF` | `#2E6B4F` / `#9B3A2E` / `#8A5A1F` | `#6F4E37` / `#E8D3BC` / `#A0522D` |
+| Library dark (espresso) | `#1B1410` / `#271C16` / `#F5E9DC` | `#D9A066` / `#1E140F` | `#8FD3A8` / `#FFA79C` / `#E8C07A` | `#D9A066` / `#F0D9BE` / `#B5653A` |
+
+Library contrast: latte primary ink `12.6:1`, coffee brown accent `7.54:1` on `--on-accent`, border `#8C7463` `3.66:1`; espresso crema ink `12.9:1`, caramel accent `8.3:1` on `#1E140F`, border `#9A7F6B` `4.88:1`.
 
 ## 3. Typography (Self-Hosted Offline Stack)
 
@@ -40,15 +42,15 @@ Three moods (**Passbook** default, **Focus**, **Library**) × three brightness s
 ## 4. Component Anatomy
 
 1. **Sticky Header (`VaultHeader`)**:
-   - Row 1: `PakkaKar` wordmark (`Source Serif 4`), 11-language switcher (`hi-IN`..`od-IN`, `en-IN`, native language names only, updates `<html lang>`), `AppearancePopover` (Passbook / Focus / Library + System / Light / Dark), `Vault`, and `Notes` (`44px` minimum height, wraps cleanly on narrow screens).
+   - Row 1: Bilingual `Pakkaकर` + mini `24px` Bhai wordmark (`BrandWordmark`, `aria-label="PakkaKar"`, `Source Serif 4` Latin + Devanagari sans), 11-language switcher (`hi-IN`..`od-IN`, `en-IN`, native language names only, updates `<html lang>`), `AppearancePopover` (Passbook / Focus / Coffee Library + System / Light / Dark), `Vault`, and `Notes` (`44px` minimum height, wraps cleanly on narrow screens).
    - Row 2 (`Simulated vault`): `Unlocked` as primary `24px` tabular anchor, quieter `Locked` / `Forfeited` values, plain `N-day streak` text when `streak > 0` (neutral `—` placeholders during boot), and thin `3px` segmented ledger progress track.
-2. **Bahi Mascot (`Bahi.tsx`), Side Rails & Stream (`ChatStream`)**:
-   - **Bahi (`बही`)**: Inline `48×48` folded cloth index tab (`tab`, `fold`, `face`, `cue` groups; simplified body+fold at `<= 20px` and `app/icon.svg`), driven strictly by lifecycle events across 11 states (`idle`, `greeting`, `listening`, `thinking`, `speaking`, `encouraging`, `celebrating`, `rejected`, `concerned`, `sleepy`, `waking`). Left rail `"Ask Bahi"` opens editable goal-aware prompts in the composer.
+2. **Bhai Mascot (`Bahi.tsx`), Side Rails & Stream (`ChatStream`)**:
+   - **Bhai (`भाई`)**: Inline `48×48` folded cloth index tab (`tab`, `fold`, `face`, `cue` groups; simplified body+fold at `<= 20px` and `app/icon.svg`), driven strictly by lifecycle events across 11 states (`idle`, `greeting`, `listening`, `thinking`, `speaking`, `encouraging`, `celebrating`, `rejected`, `concerned`, `sleepy`, `waking`). Left rail `"Ask Bhai"` opens editable goal-aware prompts in the composer.
    - First-run card: `Source Serif 4` headline *"What's one thing you want to finish today?"* + editable prefill chips (`Read 10 pages`, `Clear my desk`).
    - Quick-reply suggestion pills (`ChatMessage.suggestions`): 0–3 contextual pill buttons (`44px` height) rendered under the active assistant message; tapping sends immediately.
-   - Message grouping: consecutive turns grouped by sender; `PakkaKar` label on first assistant item only; `<time>` at end of each group.
+   - Message grouping: consecutive turns grouped by sender; `Pakkaकर` label (`aria-label="PakkaKar"`) on first assistant item only; `<time>` at end of each group.
    - Smart scroll: auto-scrolls only when near bottom; shows `"New message"` jump pill when reading history.
-   - Honest pending row: single `aria-busy="true"` status row with `22px` Bahi and real operation status without fake checkmarks.
+   - Honest pending row: single `aria-busy="true"` status row with `22px` Bhai and real operation status without fake checkmarks.
 3. **6 Inline Cards (`MessageCard`) — One Surface Per Card**:
    - `verification_result`: Outcome line (`Verified · ₹20 unlocked`, `Another check needed`, `Proof rejected`), restrained rectangular seal (`animate-stamp-pop`), reason immediately below, numeric `Proof score` meter (`85-point verification threshold`, or `"Proof score unavailable"` on dHash early reject), and `<details>` (`View 5 checks`) expanded on latest receipt and collapsed on older cards.
    - `diagnosis`: `18px` display title, plain observation, `Recommended approach` ruled row, and expandable `Pattern details`.
@@ -70,7 +72,7 @@ Three moods (**Passbook** default, **Focus**, **Library**) × three brightness s
 
 ## 6. End-to-End Localization, Opening the Passbook Splash & Error Mapping
 
-- **UI Dictionary (`apps/web/src/lib/i18n.ts`)**: Single `EN_UI_LABELS` dictionary covers every visible label, button, status, error, theme option, Bahi copy, and `aria-label`. Non-English sessions translate deduplicated labels in one `POST /api/v1/translate/ui` call (with retry backoff) and cache per language in memory + `localStorage` (`pakkakar_ui_labels_v2_<lang>`).
-- **Opening the Passbook Splash Gate**: Bundles `hi-IN` and `en-IN` critical boot/recovery strings so cold boot shows native `Opening your passbook…` (`आपकी बही खुल रही है…`) immediately with animated waking Bahi, switches once after `~8s` to `Still connecting. The server may be waking up.`, and falls back to sleepy Bahi + localized Retry on failure (never raw English parser errors).
+- **UI Dictionary (`apps/web/src/lib/i18n.ts`)**: Single `EN_UI_LABELS` dictionary covers every visible label, button, status, error, theme option, Bhai copy, and `aria-label`. Non-English sessions translate deduplicated labels in one `POST /api/v1/translate/ui` call (with retry backoff) and cache per language in memory + `localStorage` (`pakkakar_ui_labels_v3_<lang>`).
+- **Opening the Passbook Splash Gate**: Bundles `hi-IN` and `en-IN` critical boot/recovery strings so cold boot shows the `Pakkaकर` + mini Bhai lockup, waking Bhai (`88px`), and native `Opening your passbook…` (`आपका पासबुक खुल रहा है…`) immediately, switches once after `~8s` to `Still connecting. The server may be waking up.`, and falls back to sleepy Bhai + localized Retry on failure (never raw English parser errors).
 - **Error Code Mapping (`localizeAppError`)**: Deterministic API error codes map to localized UI strings (`VALIDATION_FAILED`, `NOT_FOUND`, `INVALID_STATE`, `DUPLICATE_RESOURCE`, `RATE_LIMITED`, `SARVAM_UNAVAILABLE`, `PROVIDER_UNAVAILABLE`, `INTERNAL_ERROR`), preventing raw backend/network English errors from leaking in non-English UI.
-- **Atomic Language Switch**: Changing the header language opens a blocking status overlay with waking Bahi over the existing chat in the old language while fetching target `UiLabels`, translating non-matching messages/card/suggestion strings grouped by `message.language` via `/api/v1/translate` (skipping IDs/enums/URLs), and persisting `POST /api/v1/sessions/:id/language` before swapping UI and history atomically.
+- **Atomic Language Switch**: Changing the header language opens a blocking status overlay with waking Bhai over the existing chat in the old language while fetching target `UiLabels`, translating non-matching messages/card/suggestion strings grouped by `message.language` via `/api/v1/translate` (skipping IDs/enums/URLs), and persisting `POST /api/v1/sessions/:id/language` before swapping UI and history atomically.

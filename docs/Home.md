@@ -12,7 +12,7 @@ PakkaKar is a chat-first anti-procrastination and micro-stake accountability age
 - [[Proof-Pipeline]] — 5-layer verification, dHash, Cleo/Prism signals, verdict gate
 - [[Sarvam-API]] — verified Sarvam endpoints, model IDs, request/response shapes
 - [[Design-Research]] — UI/UX research, three design directions, Passbook Ledger spec, tokens, accessibility
-- [[Mascot-Research]] — Bahi mascot dictionary, 11 states, 6 theme palettes, agentic rails/layout, loader, personalization research
+- [[Mascot-Research]] — Bhai mascot dictionary, 11 states, 6 theme palettes, agentic rails/layout, loader, personalization research
 - [[Testing]] — commands, test map, eval suites, live verification evidence
 - [[Deployment]] — Render API + Postgres, Vercel web, env vars, post-deploy checklist
 - [[Demo-Script]] — 90-second demo walkthrough, assets, hackathon submission checklist

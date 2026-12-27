@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { BookOpen, ChevronDown, Globe, Vault } from 'lucide-react';
 import { AppearancePopover } from '@/components/AppearancePopover';
+import { BrandWordmark } from '@/components/Bahi';
 import { formatInr } from '@/lib/helpers';
 import type { UiLabels } from '@/lib/i18n';
 import { SUPPORTED_LANGUAGES } from '@/lib/languages';
@@ -52,10 +53,10 @@ export function VaultHeader({
   return (
     <header className="sticky top-0 z-20 border-b border-[var(--border-hairline)] bg-[var(--bg-surface)]">
       <div className="mx-auto w-full max-w-[1280px]">
-        {/* Row 1: Wordmark + Language, Theme, Vault, Notes */}
-        <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 md:px-6">
-          <h1 className="font-display text-[22px] font-semibold leading-none tracking-tight text-[var(--accent-primary)]">
-            PakkaKar
+        {/* Row 1: Brand lockup + Language, Theme, Vault, Notes */}
+        <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 sm:px-4 md:px-6">
+          <h1 className="shrink-0 leading-none">
+            <BrandWordmark size="header" />
           </h1>
 
           <div className="flex flex-wrap items-center gap-1.5">

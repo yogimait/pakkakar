@@ -11,7 +11,7 @@ export const VALID_BRIGHTNESS: readonly ThemeBrightness[] = ['system', 'light', 
 export const THEME_META_COLORS: Record<ThemeMood, Record<ResolvedBrightness, string>> = {
   passbook: { light: '#f7f3ea', dark: '#171922' },
   focus: { light: '#f3f2ee', dark: '#171d1a' },
-  library: { light: '#f7eee7', dark: '#211a1d' },
+  library: { light: '#f3e9dd', dark: '#1b1410' },
 };
 
 export function isThemeMood(value: string | null | undefined): value is ThemeMood {

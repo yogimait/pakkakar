@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { RefreshCw, WifiOff, X } from 'lucide-react';
-import { Bahi, type BahiState } from '@/components/Bahi';
+import { Bahi, BrandWordmark, type BahiState } from '@/components/Bahi';
 import { BahiRail } from '@/components/BahiRail';
 import { CameraCaptureModal } from '@/components/CameraCaptureModal';
 import { ChatComposer } from '@/components/ChatComposer';
@@ -161,9 +161,15 @@ export function PakkaKarApp() {
   const [speakingMessageId, setSpeakingMessageId] = useState<string | null>(null);
   const [spokenAudioUrls, setSpokenAudioUrls] = useState<Map<string, string>>(new Map());
 
+  const themeRef = useRef<{ mood: ThemeMood; brightness: ThemeBrightness }>({
+    mood: 'passbook',
+    brightness: 'system',
+  });
+
   // Sync theme mood + brightness from storage and listen to system preference
   useEffect(() => {
     const stored = readStoredThemePreferences();
+    themeRef.current = stored;
     setMood(stored.mood);
     setBrightness(stored.brightness);
     applyThemeToDocument(stored.mood, stored.brightness);
@@ -182,15 +188,17 @@ export function PakkaKarApp() {
   }, [mood, brightness]);
 
   const handleChangeMood = (nextMood: ThemeMood) => {
+    themeRef.current = { ...themeRef.current, mood: nextMood };
     setMood(nextMood);
-    applyThemeToDocument(nextMood, brightness);
-    persistThemePreferences(nextMood, brightness);
+    applyThemeToDocument(nextMood, themeRef.current.brightness);
+    persistThemePreferences(nextMood, themeRef.current.brightness);
   };
 
   const handleChangeBrightness = (nextBrightness: ThemeBrightness) => {
+    themeRef.current = { ...themeRef.current, brightness: nextBrightness };
     setBrightness(nextBrightness);
-    applyThemeToDocument(mood, nextBrightness);
-    persistThemePreferences(mood, nextBrightness);
+    applyThemeToDocument(themeRef.current.mood, nextBrightness);
+    persistThemePreferences(themeRef.current.mood, nextBrightness);
   };
 
   // Switch splash copy once after ~8s without fake stages
@@ -826,8 +834,8 @@ export function PakkaKarApp() {
             <Bahi state={bootError ? 'sleepy' : 'waking'} size={88} />
           </div>
 
-          <h1 className="font-display mt-4 text-[22px] font-semibold text-[var(--accent-primary)]">
-            PakkaKar
+          <h1 className="mt-4 leading-none">
+            <BrandWordmark size="loader" />
           </h1>
 
           {statusCopy && (

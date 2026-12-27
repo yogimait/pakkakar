@@ -52,14 +52,20 @@ Health: live API returns `sarvamProvider: "live"`, mock test API returns `sarvam
 - API Jest: 4 suites, **28/28 tests passed** (ledger logic, dHash, mock chat guards, 105B JSON robustness); API typecheck + Nest build passed.
 - Web: typecheck passed, ESLint passed, Vitest **14/14**, production build passed, Impeccable detector exit 0 (`[]`).
 
-**Personality release — Bahi mascot, themes, loader, suggestions (T08, later 2026-12-27)**
-- Bahi (बही) animated original SVG mascot with 11 states (idle, greeting, listening, thinking, speaking, encouraging, verified, rejected, overload, sleepy, waking) driven by real mic/pending/audio/proof/downscale/error state; interactive hover/focus tilt + "Ask Bahi" goal-aware prompt panel that fills the composer; favicon updated; reduced-motion static poses; `aria-hidden` decorative.
-- "Opening the Passbook" splash: ledger + Bahi tab, fold opening + ruled line sweep; bundled hi-IN/en-IN boot strings; slow-connection copy after 8 s for Render cold start; sleepy Bahi + Retry on failure.
-- Fluid desktop layout: left Bahi companion rail + right focus/context rail (today's goal, funded amount / no stake, next action, streak, verified notes) around an open chat column with soft gutter fades (no boxed shell borders); tablet folds to companion rail; mobile clean chat column with small Bahi.
+**Personality release — Bhai mascot, themes, loader, suggestions (T08, later 2026-12-27)**
+- Bhai (भाई) animated original SVG mascot with 11 states (idle, greeting, listening, thinking, speaking, encouraging, verified, rejected, overload, sleepy, waking) driven by real mic/pending/audio/proof/downscale/error state; interactive hover/focus tilt + "Ask Bhai" goal-aware prompt panel that fills the composer; favicon updated; reduced-motion static poses; `aria-hidden` decorative.
+- "Opening the Passbook" splash: ledger + Bhai tab, fold opening + ruled line sweep; bundled hi-IN/en-IN boot strings; slow-connection copy after 8 s for Render cold start; sleepy Bhai + Retry on failure.
+- Fluid desktop layout: left Bhai companion rail + right focus/context rail (today's goal, funded amount / no stake, next action, streak, verified notes) around an open chat column with soft gutter fades (no boxed shell borders); tablet folds to companion rail; mobile clean chat column with small Bhai.
 - 6 themes: Passbook / Focus / Library × System / Light / Dark with pre-paint init script, persisted, no theme flash; dark mode tokens verified; Focus quiets secondary motion/tips.
 - `ChatMessage.suggestions` quick-reply chips rendered under assistant messages (tap sends in-message language); `localizeAppError` maps API error codes to localized friendly errors with Retry (no raw English errors in Hindi UI).
 - Checks: web typecheck, ESLint, Vitest **14/14**, next build, Impeccable exit 0 (`[]`); mock Edge E2E passed (loader 8 s slow copy + sleepy retry, all 6 themes pre-paint, rails, suggestion chips, drawers, proof, PDF, voice); live hi-IN check on existing session passed: `/translate/ui` clean, Hindi reply + suggestions `["शुरू कर दिया","मदद चाहिए"]`, 0 English flash, forced 503 `SARVAM_UNAVAILABLE` showed localized Hindi alert.
-- Screenshots: `docs/screenshots/{desktop-light,desktop-dark,mobile-chat,mobile-dark,loader,mascot-states}.png` (+ vault/progress drawers).
+- Screenshots: `docs/screenshots/{desktop-light,desktop-dark,mobile-chat,mobile-dark,library-light,library-dark,loader}.png` (+ vault/progress drawers).
+
+**Rename / bilingual wordmark / coffee Library theme (T09, later 2026-12-27)**
+- Mascot renamed user-facing **Bahi → Bhai (बही → भाई)** across i18n/UI strings/aria/labels; loader Hindi line now `आपका पासबुक खुल रहा है…`; internal code identifiers (`Bahi.tsx`, `bahi*` keys) unchanged; no `Bahi`/`बही` visible in UI.
+- New `BrandWordmark`: **`Pakkaकर`** (Latin + Devanagari) with mini Bhai folded-tab SVG beside it in header, loader and chat sender label; page title/manifest keep `PakkaKar`; header fits 390px.
+- Library theme replaced with **coffee palette**: light latte `#F3E9DD`/`#FBF4EA`/ink `#2B1E17`/coffee `#6F4E37`; dark espresso `#1B1410`/`#271C16`/crema `#F5E9DC`/caramel `#D9A066`; verified/rejected/clarify colors contrast-checked. Passbook/Focus unchanged. Fixed stale theme-closure bug in PakkaKarApp.
+- Checks: web typecheck, ESLint, Vitest **14/14**, next build, Impeccable exit 0 (`[]`), mock E2E pass, live :4000 capture verification 0 console/HTTP/exception errors; screenshots saved (`library-light.png`, `library-dark.png`, updated `desktop-light.png`, `mobile-chat.png`, `loader.png`).
 
 **Mock test mode (explicit, port 4010)**
 - Smoke **16/16 passed** (includes gibberish-onboarding guard, language endpoint, intent routing).
@@ -90,7 +96,7 @@ Health: live API returns `sarvamProvider: "live"`, mock test API returns `sarvam
 **Deployment (commit `f99b766`, deploy `dep-dcobei7b9u1s73edbn30` on Render)**
 - Render push auto-deploy did not fire; manual deploy API call was required. After deploy: `/health` -> `sarvamProvider: "live"`; `GET /api/v1/demo/presets` -> 404 `NOT_FOUND`; `POST /sessions {hi-IN}` + gibberish -> HTTP 201 reply in Hindi (72 Devanagari chars, 0 Latin words), `language: hi-IN`, no card; `POST /sessions/:id/language {en-IN}` -> 201 `en-IN`.
 - Vercel production: built bundle contains localization signals and Render API URL; no "Try Live Demo"/demo-bar text; page HTTP 200.
-- Personality release `1f09c98` deployed (Render `dep-dcocn6qvcj2c7383kfo0` + Vercel): health live, demo endpoint 404, deployed hi-IN gibberish reply with Hindi `suggestions: ["पढ़ाई शुरू करनी है","काम का लक्ष्य बताएं"]` (0 Latin words), Vercel bundle markers for Opening the Passbook loader, Bahi, suggestions and Appearance/themes all present.
+- Personality release `1f09c98` deployed (Render `dep-dcocn6qvcj2c7383kfo0` + Vercel): health live, demo endpoint 404, deployed hi-IN gibberish reply with Hindi `suggestions: ["पढ़ाई शुरू करनी है","काम का लक्ष्य बताएं"]` (0 Latin words), Vercel bundle markers for Opening the Passbook loader, Bhai, suggestions and Appearance/themes all present.
 - See [[Deployment]] for ops details.
 
 ## Not yet verified

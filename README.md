@@ -9,28 +9,33 @@ Users set daily goals by text or voice, lock a simulated deposit (₹200), get h
 Repo: `https://github.com/yogimait/pakkakar` (public; project name may change).
 
 <p align="center">
-  <img src="docs/screenshots/desktop-light.png" width="700" alt="PakkaKar Passbook light desktop with Bahi companion rail, open chat, focus rail and suggestions" />
+  <img src="docs/screenshots/desktop-light.png" width="700" alt="PakkaKar Passbook light desktop with Bhai companion rail, open chat, focus rail and suggestions" />
 </p>
 <p align="center">
-  <img src="docs/screenshots/mobile-chat.png" width="230" alt="PakkaKar mobile chat with Bahi mascot and suggestion chips" />
-  <img src="docs/screenshots/desktop-dark.png" width="520" alt="PakkaKar dark mode with Bahi and Passbook Ledger theme" />
+  <img src="docs/screenshots/mobile-chat.png" width="230" alt="PakkaKar mobile chat with Bhai mascot and suggestion chips" />
+  <img src="docs/screenshots/desktop-dark.png" width="520" alt="PakkaKar dark mode with Bhai and Passbook Ledger theme" />
 </p>
 <p align="center">
-  <img src="docs/screenshots/loader.png" width="200" alt="Opening the Passbook loader with Bahi" />
-  <img src="docs/screenshots/mascot-states.png" width="560" alt="Bahi mascot 11 states" />
+  <img src="docs/screenshots/loader.png" width="200" alt="Opening the Passbook loader with Bhai" />
+  <img src="docs/screenshots/library-light.png" width="520" alt="Library coffee light theme with Bhai" />
+</p>
+<p align="center">
+  <img src="docs/screenshots/library-dark.png" width="700" alt="Library espresso dark theme with Bhai" />
 </p>
 
-## Design — Passbook Ledger + Bahi
+## Design — Passbook Ledger + Bhai
 
 Modern, minimalist, subtle Indian-passbook identity: warm paper surfaces, ink indigo accent, crisp 1px rules, tabular rupee figures, and one restrained verification seal. Self-hosted **Source Serif 4** display + **IBM Plex Sans** UI with per-script Indic fallbacks. Built from Codex research (`docs/Design-Research.md`, `docs/Mascot-Research.md`) and Stitch MCP concepts. Full tokens, mascot dictionary, themes and component anatomy: `DESIGN.md`.
 
-**Bahi (बही)** — an original animated mascot: a folded cloth ledger tab with an indigo body, cream page fold, single stitch, ink eyes and ruled mouth. Bahi lives in the companion rail, greeting/empty state, loader, pending rows and receipts, with **11 server/app-driven states**: idle, greeting, listening, thinking/working, speaking, encouraging, celebrating verified, neutral rejected, concerned/overload, sleepy/offline and waking. Interactive: hover/focus tilt, "Ask Bahi" goal-aware prompt panel (fills composer for review), reacts to mic recording, audio playback, pending API work, verified/rejected/downscale results and errors. Reduced-motion poses and `aria-hidden` decoration keep it accessible.
+**Bhai (भाई)** — an original animated mascot: a folded cloth ledger tab with an indigo body, cream page fold, single stitch, ink eyes and ruled mouth. Bhai lives in the companion rail, greeting/empty state, loader, pending rows and receipts, with **11 server/app-driven states**: idle, greeting, listening, thinking/working, speaking, encouraging, celebrating verified, neutral rejected, concerned/overload, sleepy/offline and waking. Interactive: hover/focus tilt, "Ask Bhai" goal-aware prompt panel (fills composer for review), reacts to mic recording, audio playback, pending API work, verified/rejected/downscale results and errors. Reduced-motion poses and `aria-hidden` decoration keep it accessible.
 
-**Agentic layout:** on desktop ≥1200px a full-width canvas with soft gutter fades holds a left **Bahi companion rail**, a fluid open chat column (no boxed shell borders) and a right **focus rail** (today's goal, funded amount / no stake, next action, streak, verified notes). Medium screens fold to one companion rail; mobile stays a clean open chat column with a small Bahi. Header keeps wordmark, language, **Appearance**, Vault and Notes.
+**Agentic layout:** on desktop ≥1200px a full-width canvas with soft gutter fades holds a left **Bhai companion rail**, a fluid open chat column (no boxed shell borders) and a right **focus rail** (today's goal, funded amount / no stake, next action, streak, verified notes). Medium screens fold to one companion rail; mobile stays a clean open chat column with a small Bhai. Header keeps wordmark, language, **Appearance**, Vault and Notes.
 
-**Modes & themes:** Appearance panel with mood **Passbook / Focus / Library** × brightness **System / Light / Dark** (6 contrast-checked palettes, applied before paint, persisted, no theme flash). Focus quiets secondary motion/tips.
+**Brand lockup:** `Pakkaकर` — half Latin, half Devanagari wordmark with a mini Bhai folded-tab mascot attached in the header and loader. Page title/manifest keep "PakkaKar".
 
-**Opening the Passbook loader:** animated ledger + Bahi index tab, fold opening and ruled line sweep; bundled Hindi/English boot strings, slow-connection message after ~8s (Render free cold start), sleepy Bahi + Retry on failure. No fake percentages.
+**Modes & themes:** Appearance panel with mood **Passbook / Focus / Library** × brightness **System / Light / Dark** (6 contrast-checked palettes, applied before paint, persisted, no theme flash). Focus quiets secondary motion/tips; **Library is a warm coffee palette** — latte/cream light (`#F3E9DD` / `#FBF4EA`, coffee `#6F4E37`) and espresso/mocha dark (`#1B1410` / `#271C16`, caramel `#D9A066`).
+
+**Opening the Passbook loader:** animated ledger + Bhai index tab, fold opening and ruled line sweep; bundled Hindi/English boot strings (`आपका पासबुक खुल रहा है…`), slow-connection message after ~8s (Render free cold start), sleepy Bhai + Retry on failure. No fake percentages. Mascot renamed **Bhai** in every UI string; `Pakkaकर` bilingual wordmark carries a mini Bhai beside it in header, loader and sender label.
 
 **Interactivity & localization:** `ChatMessage.suggestions` renders quick-reply chips in the message language (tap to send) next to personalized replies; **no English flash** — assistant text/cards are generated or translated server-side into the selected language, UI chrome labels come from `POST /api/v1/translate/ui` (one 105B call + cache), and switching language translates history + labels under an overlay before swapping atomically. API error codes map to localized friendly errors with Retry — raw English errors never appear in Hindi UI.
 
@@ -102,7 +107,7 @@ npm run smoke                     # run against mock mode to avoid spending Sarv
 node evals/run-evals.mjs          # 31 eval cases; add --live only when credits allow
 ```
 
-Current verification (2026-12-27, live Sarvam): API Jest **28/28** (ledger, dHash, mock chat guards, 105B JSON robustness incl. trailing-prose phone bug), web Vitest **14/14**, typecheck/lint/build pass, Impeccable detector exit 0, smoke 16/16 (mock test mode), mock evals 31/31 with 0 false unlocks, **live evals 31/31 with 0 false unlocks** (Suite A 9/9 overload vs avoidance, Suite B 10/10 languages through Mayura + Bulbul + Saaras, Suite C 12/12 anti-cheat invariants), live Hindi/gibberish/no-flash browser E2E with suggestion chips, 6-theme pre-paint switching, Bahi 11 states, loader slow/retry states, localized error mapping, and all 7 Sarvam products verified. Full details in `docs/Testing.md`.
+Current verification (2026-12-27, live Sarvam): API Jest **28/28** (ledger, dHash, mock chat guards, 105B JSON robustness incl. trailing-prose phone bug), web Vitest **14/14**, typecheck/lint/build pass, Impeccable detector exit 0, smoke 16/16 (mock test mode), mock evals 31/31 with 0 false unlocks, **live evals 31/31 with 0 false unlocks** (Suite A 9/9 overload vs avoidance, Suite B 10/10 languages through Mayura + Bulbul + Saaras, Suite C 12/12 anti-cheat invariants), live Hindi/gibberish/no-flash browser E2E with suggestion chips, 6-theme pre-paint switching, Bhai 11 states, loader slow/retry states, localized error mapping, and all 7 Sarvam products verified. Full details in `docs/Testing.md`.
 
 ## Team and docs
 

@@ -192,8 +192,11 @@ export function ChatStream({
                 }`}
               >
                 {!isUser && isFirstInGroup && (
-                  <span className="mb-1 block text-[12px] font-semibold text-[var(--accent-primary)]">
-                    PakkaKar
+                  <span
+                    aria-label="PakkaKar"
+                    className="mb-1 block text-[12px] font-semibold text-[var(--accent-primary)]"
+                  >
+                    Pakka<span lang="hi">कर</span>
                   </span>
                 )}
 

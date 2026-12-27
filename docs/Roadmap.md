@@ -30,7 +30,7 @@
 - [x] Cold-start progress UI, mobile camera/mic components, Impeccable detector clean, Swagger, evals JSON report
 - [x] Live Sarvam verification: all 7 products + live PDF First-Step; **live evals 31/31 passed, 0 false unlocks** (Suite A 9/9, B 10/10 languages, C 12/12 invariants) — see [[Testing]]
 - [x] Sample asset `apps/web/public/samples/sample-chapter.pdf` only; [[Deployment]] guide; [[Demo-Script]] rewritten for real flows; [[Design-Research]] + Passbook Ledger UI in `apps/web` + `DESIGN.md` + `docs/screenshots/`
-- [x] Personality release (T08): Bahi mascot (11 animated/interactive states, "Ask Bahi" panel, favicon), Opening the Passbook loader with slow/retry states, fluid 3-column desktop + soft-fade chat + focus rail, 6 themes (Passbook/Focus/Library × System/Light/Dark, pre-paint no flash), quick-reply `suggestions` chips, localized error mapping + retry; phone "unreadable response" bug fixed via tolerant JSON parser + plain-text LLM fallback
+- [x] Personality release (T08): Bhai mascot (11 animated/interactive states, "Ask Bhai" panel, favicon), Opening the Passbook loader with slow/retry states, fluid 3-column desktop + soft-fade chat + focus rail, 6 themes (Passbook/Focus/Library × System/Light/Dark, pre-paint no flash), quick-reply `suggestions` chips, localized error mapping + retry; phone "unreadable response" bug fixed via tolerant JSON parser + plain-text LLM fallback
 - [ ] Observe a live verified unlock with a real freshly photographed handwritten/desk photo on the deployed site (synthetic eval note was honestly clarified 84% / retake rejected, zero unlock)
 - [x] Deploy: Render API + Postgres (`https://pakkakar-api-w5sh.onrender.com`), Vercel web (`https://pakkakar.vercel.app`); post-redeploy check tracked in [[Deployment]]
 

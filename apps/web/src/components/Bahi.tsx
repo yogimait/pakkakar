@@ -310,3 +310,23 @@ export function Bahi({ state = 'idle', size = 48, className = '' }: BahiProps) {
     </svg>
   );
 }
+
+export function BrandWordmark({ size = 'header' }: { size?: 'header' | 'loader' }) {
+  const iconSize = size === 'loader' ? 28 : 24;
+  return (
+    <span
+      aria-label="PakkaKar"
+      className={`inline-flex items-center gap-1.5 font-display font-semibold leading-none tracking-tight text-[var(--accent-primary)] ${
+        size === 'loader' ? 'text-[24px]' : 'text-[20px] sm:text-[22px]'
+      }`}
+    >
+      <Bahi state="idle" size={iconSize} className="-mt-0.5 shrink-0" />
+      <span>
+        Pakka
+        <span lang="hi" className="font-sans text-[0.88em] font-semibold">
+          कर
+        </span>
+      </span>
+    </span>
+  );
+}

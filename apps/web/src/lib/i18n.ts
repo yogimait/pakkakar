@@ -217,7 +217,7 @@ export const EN_UI_LABELS = {
   brightnessSystem: 'System',
   brightnessLight: 'Light',
   brightnessDark: 'Dark',
-  bahiName: 'Bahi',
+  bahiName: 'Bhai',
   bahiNudge: 'One small step. What can you do in five minutes?',
   bahiOverload: "Want to make today's goal smaller?",
   bahiListening: 'Recording. Tap Stop when ready.',
@@ -226,7 +226,7 @@ export const EN_UI_LABELS = {
   bahiRejectedShort: "Proof wasn't accepted. See why.",
   bahiReady: 'Keeping your place for today.',
   bahiSpeaking: 'Reading reply aloud…',
-  askBahiBtn: 'Ask Bahi',
+  askBahiBtn: 'Ask Bhai',
   askBahiPromptStart: 'Help me start in 5 minutes',
   askBahiPromptShrink: "Make today's goal smaller",
   askBahiPromptProof: 'How do I send proof today?',
@@ -272,7 +272,7 @@ const BUNDLED_BOOT_STRINGS: Partial<Record<LanguageCode, BootCriticalStrings>> =
     brightnessDark: EN_UI_LABELS.brightnessDark,
   },
   'hi-IN': {
-    wakingPassbook: 'आपकी बही खुल रही है…',
+    wakingPassbook: 'आपका पासबुक खुल रहा है…',
     wakingSlow: 'अभी भी कनेक्ट हो रहा है। सर्वर शुरू हो रहा होगा।',
     bahiReconnect: 'कनेक्शन नहीं हो पाया। फिर कोशिश करें।',
     retry: 'फिर कोशिश करें',
@@ -314,7 +314,7 @@ export function getUniqueLabelCount(): number {
 }
 
 const LABEL_KEYS = Object.keys(EN_UI_LABELS) as UiLabelKey[];
-const CACHE_PREFIX = 'pakkakar_ui_labels_v2_';
+const CACHE_PREFIX = 'pakkakar_ui_labels_v3_';
 const memoryLabelCache = new Map<LanguageCode, UiLabels>([['en-IN', { ...EN_UI_LABELS }]]);
 const inFlightLabelLoads = new Map<LanguageCode, Promise<UiLabels>>();
 

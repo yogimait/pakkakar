@@ -89,9 +89,14 @@ describe('Language detection and UI label localization', () => {
     expect(failedOnce).toBe(true);
     expect(labels.vaultBtn).toBe('[ta] Vault');
   });
-  it('keeps UI label batch under 200 unique strings and bundles critical boot copy', () => {
+  it('keeps UI label batch under 200 unique strings, bundles Bhai copy, and has zero Bahi leaks', () => {
     expect(getUniqueLabelCount()).toBeLessThanOrEqual(200);
-    expect(getBootCriticalStrings('hi-IN')?.wakingPassbook).toContain('बही');
+    expect(EN_UI_LABELS.bahiName).toBe('Bhai');
+    expect(EN_UI_LABELS.askBahiBtn).toBe('Ask Bhai');
+    expect(JSON.stringify(Object.values(EN_UI_LABELS))).not.toMatch(/bahi/i);
+    const hiBoot = getBootCriticalStrings('hi-IN');
+    expect(hiBoot?.wakingPassbook).toContain('पासबुक');
+    expect(JSON.stringify(Object.values(hiBoot ?? {}))).not.toMatch(/बही|bahi/i);
     expect(getBootCriticalStrings('en-IN')?.wakingPassbook).toBe('Opening your passbook…');
   });
 

@@ -224,7 +224,7 @@ export function ChatComposer({
   const canUploadProof = activeTarget !== null;
 
   return (
-    <footer className="relative z-10 shrink-0 px-3 pt-1 pb-[max(0.85rem,env(safe-area-inset-bottom))] sm:px-6 md:px-8">
+    <footer className="relative z-10 shrink-0 px-3 pt-1 pb-[max(0.85rem,env(safe-area-inset-bottom))] sm:px-5 xl:px-3.5">
       <input
         ref={imageInputRef}
         type="file"

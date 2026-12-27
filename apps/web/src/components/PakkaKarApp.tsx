@@ -1291,11 +1291,14 @@ export function PakkaKarApp() {
     activeGoals,
     fundedGoals,
     checklist,
+    envelopes: vault?.envelopes ?? [],
+    bahiState,
     cutoffAt,
     nowMs,
     proofBlockedHint,
     labels: activeLabels,
     onTriggerProof: () => setProofTriggerSeq((s) => s + 1),
+    onFillPrompt: fillComposer,
     onOpenVault: (trigger: HTMLButtonElement) => {
       drawerOpenerRef.current = trigger;
       setVaultOpen(true);
@@ -1333,11 +1336,36 @@ export function PakkaKarApp() {
       />
 
       <div className="relative flex min-h-0 w-full flex-1">
+        {/* LEFT: Commitment Portfolio Rail (aside #1) */}
         <WorkspaceSidebar {...sidebarSharedProps} />
 
-        {/* Center seamless open reading column */}
-        <div className="relative flex min-h-0 min-w-0 flex-1 flex-col bg-[var(--bg-canvas)]">
-          {/* Mobile / tablet quick triggers for Goal Sessions & Live Execution */}
+        {/* CENTER: Bento Mission Control Board (aside #2 — Hero Stage on Desktop!) */}
+        <ExecutionPane {...executionSharedProps} />
+
+        {/* RIGHT: Docked Bhai Coach Co-pilot (Full-width on mobile/tablet, docked rail on xl+) */}
+        <div className="relative flex min-h-0 min-w-0 flex-1 flex-col bg-[var(--bg-rail)] xl:w-[376px] xl:flex-none xl:border-l xl:border-[var(--border-hairline)] 2xl:w-[408px]">
+          {/* Slim Coach bar on xl+ desktop */}
+          <div className="hidden shrink-0 items-center justify-between border-b border-[var(--border-subtle)] px-4 py-2.5 xl:flex">
+            <div className="flex items-center gap-2">
+              <Bahi state={bahiState} size={20} />
+              <span className="text-[12.5px] font-semibold text-[var(--ink-primary)]">
+                {activeLabels.bahiName}
+              </span>
+              <span
+                aria-hidden="true"
+                className={`h-1.5 w-1.5 rounded-full ${
+                  sendingChat || pendingProgress
+                    ? 'bg-[var(--accent-primary)] animate-pulse-soft'
+                    : 'bg-[var(--state-verified)]'
+                }`}
+              />
+            </div>
+            <span className="truncate text-[11.5px] text-[var(--ink-muted)] max-w-[180px]">
+              {activeLabels.askBahiBtn}
+            </span>
+          </div>
+
+          {/* Mobile / tablet quick triggers for Goal Sessions & Bento Mission Board */}
           <div className="flex items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-1.5 sm:px-4 xl:hidden">
             <button
               type="button"
@@ -1380,7 +1408,7 @@ export function PakkaKarApp() {
           {apiError && (
             <div
               role="alert"
-              className="mx-3 mt-2.5 flex items-center justify-between gap-2 rounded-2xl border border-[var(--state-danger)]/25 bg-[var(--state-danger-bg)] px-4 py-2.5 text-[13px] text-[var(--state-danger)] sm:mx-6"
+              className="mx-3 mt-2.5 flex items-center justify-between gap-2 rounded-2xl border border-[var(--state-danger)]/25 bg-[var(--state-danger-bg)] px-4 py-2.5 text-[13px] text-[var(--state-danger)] sm:mx-4"
             >
               <span className="flex items-center gap-2">
                 <Bahi state="sleepy" size={24} />
@@ -1401,7 +1429,7 @@ export function PakkaKarApp() {
           {actionError && !apiError && (
             <div
               role="alert"
-              className="mx-3 mt-2.5 flex items-center justify-between gap-2 rounded-2xl border border-[var(--state-warn)]/25 bg-[var(--state-warn-bg)] px-4 py-2.5 text-[13px] text-[var(--state-warn)] sm:mx-6"
+              className="mx-3 mt-2.5 flex items-center justify-between gap-2 rounded-2xl border border-[var(--state-warn)]/25 bg-[var(--state-warn-bg)] px-4 py-2.5 text-[13px] text-[var(--state-warn)] sm:mx-4"
             >
               <span className="flex items-center gap-2">
                 <Bahi state="sleepy" size={22} />
@@ -1515,8 +1543,6 @@ export function PakkaKarApp() {
             </div>
           )}
         </div>
-
-        <ExecutionPane {...executionSharedProps} />
       </div>
 
       <WorkspaceDrawer

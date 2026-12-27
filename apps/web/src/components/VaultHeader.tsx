@@ -75,6 +75,23 @@ export function VaultHeader({
         </div>
 
         <div className="flex shrink-0 items-center gap-0.5 sm:gap-1">
+          {ready && (
+            <button
+              type="button"
+              onClick={(e) => onOpenVault(e.currentTarget)}
+              aria-label={`${labels.unlocked} ${formatInr(unlocked)}`}
+              className="hidden min-h-[40px] items-center gap-1.5 rounded-full bg-[var(--state-verified-bg)] px-3 text-[12.5px] font-semibold text-[var(--state-verified)] transition-opacity hover:opacity-85 xl:inline-flex"
+            >
+              <span className="h-1.5 w-1.5 rounded-full bg-[var(--state-verified)]" aria-hidden="true" />
+              <span className="tabular-nums">{formatInr(unlocked)}</span>
+              {streak > 0 && (
+                <span className="tabular-nums border-l border-[var(--state-verified)]/30 pl-1.5 text-[11px] font-medium">
+                  {streak} {labels.dayStreak}
+                </span>
+              )}
+            </button>
+          )}
+
           <label className="relative flex items-center">
             <Globe className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-[var(--ink-muted)]" />
             <select

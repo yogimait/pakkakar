@@ -327,7 +327,7 @@ function WorkspaceSidebarContent({
 /** Desktop left tonal rail housing interactive Bhai, workspaces, and Global Wallet dock. */
 export function WorkspaceSidebar(props: WorkspaceSidebarSharedProps) {
   return (
-    <aside className="hidden lg:flex lg:w-[258px] lg:shrink-0 lg:flex-col lg:border-r lg:border-[var(--border-hairline)] lg:bg-[var(--bg-rail)]">
+    <aside className="hidden lg:flex lg:w-[238px] xl:w-[248px] lg:shrink-0 lg:flex-col lg:border-r lg:border-[var(--border-hairline)] lg:bg-[var(--bg-rail)]">
       <WorkspaceSidebarContent {...props} />
     </aside>
   );

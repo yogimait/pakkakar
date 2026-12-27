@@ -28,9 +28,9 @@ interface AppearancePopoverProps {
 }
 
 const MOOD_SWATCH: Record<ThemeMood, { paper: string; ink: string }> = {
-  passbook: { paper: '#f8f5ef', ink: '#1f3564' },
-  focus: { paper: '#f3f2ee', ink: '#2f5842' },
-  library: { paper: '#f3e9dd', ink: '#6f4e37' },
+  passbook: { paper: '#f6f4ef', ink: '#111c36' },
+  focus: { paper: '#f3f2ee', ink: '#172e22' },
+  library: { paper: '#f3e9dd', ink: '#2e1d14' },
 };
 
 export function AppearancePopover({

@@ -1,60 +1,46 @@
-# PakkaKar Design System ("Quiet Luxury Passbook")
+# PakkaKar Design System ("Mission Control Bento + Bhai Co-pilot")
 
-## 1. Visual Direction & Design Principles
+## 1. Visual Direction & Architecture
 
-**Direction:** **Quiet Luxury Agentic Workspace + Interactive Bhai Companion** — evolves the Passbook Ledger foundation into a calm, borderless 3-pane productivity workspace (Linear / Things 3 / Craft clarity with warm stationery tactility).
+**Direction:** **Mission Control Bento + Docked Bhai Co-pilot** — replaces the generic 3-column chatbot template with a dedicated anti-procrastination ritual instrument inspired by **Opal**, **Sunsama**, **Amie**, **Things 3**, and Indian passbook stationery.
 
-- **Tonal layering over box soup:** Full-height recessed side rails (`--bg-rail`), open reading canvas (`--bg-canvas`), elevated action cards (`--bg-elevated`), and whisper hairlines (`--border-hairline`, `--border-subtle`) replace nested 4-sided borders.
-- **Zero redundant desktop chrome:** Desktop top bar is a single sleek toolbar (`~56px`) with a `2px` integrated ledger progress line along its bottom edge. Balance figures live cleanly in the left Global Wallet dock and right Session Vault footer (and in a compact single-line strip strictly below `xl` viewports).
-- **Agentic feel:** Live state dot beside Bhai, traveling top shimmer beam on pending work, smooth top/bottom scroll edge fade masks, floating elevated translucent composer dock, and interactive cursor-tracking Bhai companion.
+- **Center stage = Mission, not chat bubbles:** When a goal is active, the primary viewport is dominated by an asymmetric **Bento Mission Control Board**: a high-contrast dark jewel **Hero Deadline & Stake Card** (radial SVG countdown dial + giant tabular `₹` stake + reactive Bhai + primary `Send proof photo` CTA), **Today's Execution Checklist**, **Semicircular Practicality Arc Gauge**, **10-Day Digital Passbook Ticket** (perforated dashed rule + 10 visual day-stamp slots), and **Quick Coach Actions**.
+- **Onboarding = Ritual Setup Studio:** Before a goal is locked, the center stage hosts a dramatic jewel **Bhai Spotlight Hero**, 3-step protocol preview (`01` → `02` → `03`), empty checklist & disabled proof action, and editable starter chips.
+- **Chat = Docked Co-pilot:** Bhai Coach sits in a dedicated right co-pilot rail (`376–408px` on `xl+`, full viewport on mobile/tablet) with all 7 inline cards, suggestion pills, and floating elevated composer dock.
 
-**Responsive Shell:**
-- **Desktop (`>= 1280px`):** Full-viewport `h-dvh` 3-pane workspace — `258px` left rail (`WorkspaceSidebar`), open fluid center column (`max-w-[680px]` content measure), `288px` right inspector (`ExecutionPane`).
-- **Laptop (`1024–1279px`):** Left rail + open center column; right inspector collapses into accessible drawer.
-- **Mobile/Tablet (`< 1024px`):** Single `100dvh` open column, compact single-line balance strip, sleek drawer trigger pills, `env(safe-area-inset-bottom)` floating composer padding.
-- Drawers slide over with subtle blurred backdrops (`max-w-[432px]` on `>= 768px`, full sheet on mobile).
+**Responsive Shell (`h-dvh`):**
+- **Desktop (`>= 1280px`):** Single toolbar `<header>` (with live unlocked `₹` pill + `2px` integrated bottom ledger bar) above 3 panes: `248px` Left Portfolio Rail (`WorkspaceSidebar`) | `flex-1` Center Bento Mission Control Board (`ExecutionPane`) | `376–408px` Right Docked Bhai Coach Co-pilot (`<main>` + `<footer>`).
+- **Tablet/Laptop (`1024–1279px`):** Left Portfolio Rail + full-width Coach stream; Mission Control opens via drawer trigger.
+- **Mobile (`< 1024px`):** Slim header, single-line compact balance strip, drawer trigger pills for Portfolio and Bento Mission Control, full-width Coach stream + floating composer.
 
-## 2. Color Tokens & Themes (6 Mood/Brightness Modes, WCAG 2.2 AA)
+## 2. Color Tokens & Hero Jewel Identity (6 Modes, WCAG 2.2 AA)
 
-Three moods (**Passbook** default, **Focus**, **Library**) × three brightness settings (**System** default, **Light**, **Dark**), applied pre-paint via `THEME_PREPAINT_SCRIPT` and persisted in `localStorage`.
-
-| Mode | Canvas / rail / surface | Ink / accent / on-accent | Verified / warn / danger | Mascot cloth / fold / stitch |
-|---|---|---|---|---|
-| Passbook light | `#F8F5EF` / `#F1ECE2` / `#FFFDFA` | `#1C1B16` / `#1F3564` / `#FFFFFF` | `#1B6543` / `#835112` / `#942E29` | `#1F3564` / `#F5E6C9` / `#B15143` |
-| Passbook dark | `#12151D` / `#0D1017` / `#1A1F2B` | `#F4F1EA` / `#A8C0FF` / `#111520` | `#88D8A9` / `#F0C882` / `#FFA69C` | `#A8C0FF` / `#E2E9FC` / `#CC7464` |
-| Focus light | `#F3F2EE` / `#EBEAE4` / `#FBFAF7` | `#20261E` / `#2F5842` / `#FFFFFF` | `#1F6043` / `#7D5218` / `#8F332C` | `#2F5842` / `#D7E6DB` / `#965A46` |
-| Focus dark | `#151B17` / `#101613` / `#1E2822` | `#EDF4EE` / `#9BCDAD` / `#141C17` | `#8AD7AA` / `#F0C783` / `#FFAAA0` | `#9BCDAD` / `#D2EADB` / `#B37A5B` |
-| Library light (latte) | `#F3E9DD` / `#EBDFD0` / `#FBF5EC` | `#281C15` / `#6F4E37` / `#FFFFFF` | `#2B684C` / `#8A5A1F` / `#9B3A2E` | `#6F4E37` / `#EBD8C2` / `#AA5831` |
-| Library dark (espresso) | `#1B1410` / `#150F0C` / `#241A14` | `#F5E9DC` / `#D9A066` / `#1E140F` | `#8FD3A8` / `#E8C07A` / `#FFA79C` | `#D9A066` / `#F2DFC8` / `#BC6B3F` |
-
-Shared semantic tokens across all modes: `--bg-elevated`, `--bg-hover`, `--border-hairline`, `--border-subtle`, `--border-strong`, `--accent-gold`, `--mascot-glow`, `--shadow-card`, `--shadow-pill`, `--shadow-composer`, `--shadow-overlay`.
+| Mode | Canvas / rail / surface | Ink / accent / on-accent | Hero Jewel (`bg` → `end`) / active ring / done ring |
+|---|---|---|---|
+| Passbook light | `#F6F4EF` / `#EFECE4` / `#FFFFFF` | `#161513` / `#1B3166` / `#FFFFFF` | `#111C36` → `#1E3363` / `#F4BE4F` / `#4AE3A4` |
+| Passbook dark | `#0D1016` / `#090C11` / `#141923` | `#F5F3EE` / `#93B3FF` / `#0D1220` | `#162344` → `#0F172D` / `#F4BE4F` / `#5DE3A8` |
+| Focus light | `#F3F2EE` / `#EAE9E2` / `#FDFCFA` | `#1C241C` / `#264D38` / `#FFFFFF` | `#172E22` → `#244734` / `#E8BE6C` / `#7BE0A7` |
+| Focus dark | `#131915` / `#0F1411` / `#1B241F` | `#EDF4EE` / `#9BCDAD` / `#141C17` | `#1E3528` → `#132119` / `#E8C279` / `#84DBA6` |
+| Library light (latte) | `#F3E9DD` / `#E9DCCB` / `#FCF7EF` | `#281C15` / `#6F4E37` / `#FFFFFF` | `#2E1D14` → `#4A3022` / `#E8B06D` / `#78D69F` |
+| Library dark (espresso) | `#1B1410` / `#140F0C` / `#241A14` | `#F5E9DC` / `#D9A066` / `#1E140F` | `#3B261A` → `#22160F` / `#E7B373` / `#8FD3A8` |
 
 ## 3. Typography (Self-Hosted Offline Stack)
 
-- **Display Serif (`--font-display`):** Self-hosted `@fontsource/source-serif-4` (`600`) with `Georgia`, `'Nirmala UI'`, `'Noto Sans Devanagari'`, serif fallback. Used for empty-state hero (`30px`–`38px`, `-0.02em`), wordmark, card titles (`20px`–`21px`), and drawer headers.
-- **Interface Sans (`--font-ui`):** Self-hosted `@fontsource/ibm-plex-sans` (`400`, `500`, `600`) with per-script Noto Sans fallbacks for clean Indic rendering across all 11 languages.
-- **Monospace (`--font-mono`):** Used strictly for live countdown clocks, SHA-256 ledger hashes, and receipt reference codes.
-- **Tabular Figures:** All rupee amounts, countdown timers, scores, and timestamps use `font-variant-numeric: tabular-nums`.
+- **Display Serif (`--font-display`):** `@fontsource/source-serif-4` (`600`) for hero `₹` stake, goal titles, onboarding headline, gauge readouts, wordmark, and card headings.
+- **Interface Sans (`--font-ui`):** `@fontsource/ibm-plex-sans` (`400`, `500`, `600`) + per-script Noto Sans fallbacks for clean rendering across all 11 supported languages.
+- **Monospace (`--font-mono`):** Strictly for live countdown clocks, SHA-256 hashes, protocol numbers, and `PK-...` receipt codes.
+- **Tabular Figures:** Applied to every rupee amount, timer, fraction, score, and timestamp.
 
-## 4. Component Anatomy
+## 4. Signature Components
 
-1. **Top Toolbar (`VaultHeader`)**: Single sleek row with `Pakkaकर` + mini Bhai wordmark, active goal title (`>= lg`), 11-language selector, `AppearancePopover` (with mood swatch dots), `Vault`, and `Notes`. Bottom edge carries a `2px` proportional ledger bar. Compact balance micro-strip renders strictly below `xl`.
-2. **Left Rail (`WorkspaceSidebar`)**: Interactive `Bhai` companion stage (`46px`, cursor-tracking eyes, poke bounce, ambient state aura, live status dot) + collapsible `"Ask Bhai"` tray, primary `+ New goal session` button, borderless workspace list rows with active left indicator & checklist progress bar, and anchored **Global Wallet** footer dock with 3-segment proportional bar.
-3. **Center Column (`ChatStream` + `ChatComposer`)**: Open editorial assistant prose (no bubble boxes), rounded right-aligned user pills, single-surface elevated inline cards, vertical scroll edge fade masks, living `76px` Bhai greeting empty state, floating translucent composer dock (`rounded-[22px]`), and traveling top shimmer on pending status rows.
-4. **Right Inspector (`ExecutionPane`)**: Large tabular **3:00 AM IST countdown** hero, active goal + `Practicality %` precision meter, hairline-divided **Today's Checklist** with status icons, `Send proof photo` CTA with funded amount, and anchored **Session Vault** proportional bar + streak + quick links.
-5. **7 Inline Cards (`MessageCard`) — One Surface Per Card**:
-   - `practicality`: Hero score badge, slim meter, left-ruled summary, hairline-divided checklist preview, or warm counter-proposal strip.
-   - `verification_result`: Outcome header, stamp seal, reason, proof score meter with **80% threshold marker notch**, expandable 5-step audit list, and `PK-...` ref.
-   - `diagnosis`, `first_step` (with pill `AudioPlayer`), `downscale`, `proof_request`, `recalibrate`: single hairline rules instead of nested boxes.
-6. **Drawers, Camera Modal & Splash**: Tonal drawers with blurred backdrops, hairline-divided lists, focus traps, Escape handlers, and frameless **Opening the Passbook** splash (`96px` waking Bhai + ambient glow).
+- **Hero Deadline & Stake Card (`.mission-hero-surface`):** Dark jewel gradient tile with radial spotlight glow, `148px` SVG `CountdownDial` (`--hero-ring-active` amber, `--hero-ring-urgent` coral `<2h`, `--hero-ring-done` emerald settled), living interactive `Bhai`, giant `₹` stake hero, and primary `Send proof photo` CTA.
+- **Practicality Arc Gauge (`PracticalityGauge`):** Precision SVG semicircular arc meter (`0–100%`).
+- **10-Day Digital Passbook Ticket:** Visual 10-slot stamp strip, dashed perforated divider, tabular balance trio, `Notes` / `Vault` triggers.
+- **Interactive Bhai Mascot (`Bahi.tsx`):** Preserves folded cloth tab silhouette & all 11 states with cloth highlight sheen, inner fold crease shadow, pointer-tracking eyes & tilt (`interactive`), tap squash-bounce & wink, idle blink, animated equalizer bars (`listening` / `speaking`), state halo (`showAura`), and celebration sparkles. Strictly disabled under `focus` mood and `prefers-reduced-motion`.
+- **Single-Surface Cards (`MessageCard.tsx`):** All 7 cards flattened with hairline dividers instead of nested boxes; `verification_result` includes an **80% threshold marker notch** on the proof score bar.
 
-## 5. Interactive Mascot (`Bahi.tsx`)
+## 5. Accessibility & Contracts
 
-- Preserves the iconic folded cloth index tab silhouette across all 11 states (`idle`, `greeting`, `listening`, `thinking`, `speaking`, `encouraging`, `celebrating`, `rejected`, `concerned`, `sleepy`, `waking`).
-- Adds subtle cloth sheen highlight, inner fold crease shadow, ruled face accent line, periodic idle blink, animated equalizer bars (`listening` / `speaking`), minimalist celebration sparkles, ambient state halo (`showAura`), pointer-tracking eyes + tilt (`interactive`), and playful tap squash-bounce with wink (visual only).
-- `data-mood="focus"` and `@media (prefers-reduced-motion: reduce)` strictly disable all decorative animations (`animation: none !important`).
-
-## 6. Accessibility & Localization
-
-- WCAG 2.2 AA contrast (`>= 4.5:1` text, `>= 3:1` control boundaries), `44×44px` minimum primary touch targets, unrestricted pinch-zoom, visible `2px` `:focus-visible` outlines, dialog focus traps with Escape restoration, `aria-live="polite"` stream & status updates.
-- Complete 11-language localization (`POST /api/v1/translate/ui`, canonical source sync, atomic swap overlay, native-name selector, localized error codes) preserved untouched.
+- WCAG 2.2 AA contrast, `44×44px` minimum primary touch targets, unrestricted zoom, `2px` `:focus-visible` outlines, dialog focus traps + Escape restoration, `aria-live="polite"` updates.
+- All E2E semantic landmarks (`<header>`, `<aside>` #1 portfolio rail, `<aside>` #2 mission board with `role="region"` checklist & live countdown, `<main>` coach stream, `<footer>` composer with zero `rounded-full` buttons) preserved intact.
+- Complete 11-language localization (`POST /api/v1/translate/ui`, canonical source sync, atomic switch overlay) untouched.

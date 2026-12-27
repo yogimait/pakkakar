@@ -124,40 +124,40 @@ export function ChatStream({
         onScroll={handleScroll}
         aria-live="polite"
         aria-label="PakkaKar"
-        className="quiet-scroll h-full overflow-y-auto px-4 pt-6 pb-8 sm:px-6 md:px-8"
+        className="quiet-scroll h-full overflow-y-auto px-3.5 pt-5 pb-6 sm:px-5 xl:px-4"
       >
-        <div className="mx-auto flex w-full max-w-[680px] flex-col gap-3.5">
+        <div className="mx-auto flex w-full max-w-[680px] flex-col gap-3">
           {messages.length === 0 && !pendingProgress && !sendingChat ? (
-            <section className="mx-auto flex w-full max-w-[560px] flex-col items-center py-8 text-center sm:py-14">
-              <div className="mb-6">
-                <Bahi state="greeting" size={76} interactive showAura />
+            <section className="mx-auto flex w-full max-w-[520px] flex-col items-center py-6 text-center sm:py-10 xl:py-8">
+              <div className="mb-5">
+                <Bahi state="greeting" size={64} interactive showAura />
               </div>
 
-              <h2 className="font-display max-w-[18ch] text-[30px] font-semibold leading-[1.15] tracking-[-0.02em] text-[var(--ink-primary)] sm:text-[38px]">
+              <h2 className="font-display max-w-[18ch] text-[24px] font-semibold leading-[1.18] tracking-[-0.02em] text-[var(--ink-primary)] sm:text-[28px] xl:text-[22px]">
                 {labels.emptyHeading}
               </h2>
 
-              <p className="mt-3.5 max-w-[46ch] text-[15px] leading-[1.6] text-[var(--ink-secondary)]">
+              <p className="mt-2.5 max-w-[40ch] text-[13.5px] leading-[1.58] text-[var(--ink-secondary)]">
                 {labels.emptyBody}
               </p>
 
-              <div className="mt-7 flex w-full flex-col gap-2 sm:flex-row sm:flex-wrap sm:justify-center">
+              <div className="mt-5 flex w-full flex-col gap-2">
                 {starterExamples.map((example) => (
                   <button
                     key={example}
                     type="button"
                     onClick={() => onPrefillComposer(example)}
-                    className="group flex min-h-[46px] items-center justify-between gap-2.5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-4 py-2.5 text-[14px] font-medium text-[var(--ink-primary)] shadow-[var(--shadow-pill)] transition-transform duration-150 hover:-translate-y-0.5 hover:border-[var(--border-strong)]"
+                    className="group flex min-h-[44px] items-center justify-between gap-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-3.5 py-2 text-left text-[13.5px] font-medium text-[var(--ink-primary)] shadow-[var(--shadow-pill)] transition-transform duration-150 hover:-translate-y-0.5 hover:border-[var(--border-strong)]"
                   >
                     <span>{example}</span>
-                    <ArrowUpRight className="h-4 w-4 text-[var(--accent-primary)] transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                    <ArrowUpRight className="h-4 w-4 shrink-0 text-[var(--accent-primary)] transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
                   </button>
                 ))}
                 {mood !== 'focus' && (
                   <button
                     type="button"
                     onClick={() => onPrefillComposer(labels.askBahiPromptStart)}
-                    className="flex min-h-[46px] items-center justify-center gap-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--accent-soft)] px-4 py-2.5 text-[14px] font-medium text-[var(--accent-primary)] transition-colors hover:bg-[var(--bg-elevated)] lg:hidden"
+                    className="flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--accent-soft)] px-4 py-2 text-[13.5px] font-medium text-[var(--accent-primary)] transition-colors hover:bg-[var(--bg-elevated)] lg:hidden"
                   >
                     <span>{labels.askBahiPromptStart}</span>
                   </button>

@@ -1,6 +1,6 @@
 # Deployment (Render + Vercel + PostgreSQL)
 
-Status: **deployed 2026-12-27; latest code release `1f09c98` (Bhai personality release) live.** Render deploy `dep-dcocn6qvcj2c7383kfo0` (manual API deploy required — auto-deploy from push did not fire); Vercel production deploy built from the same commit. Earlier releases: `f220731` (`dep-dcobjuuk1f9s73b7hafg`), `f99b766` (`dep-dcobei7b9u1s73edbn30`).
+Status: **deployed 2026-12-27; latest code release `34b2674` (Bhai rename, `Pakkaकर` wordmark + mini mascot, coffee Library theme) live.** Render deploy `dep-dcodnqmk1f9s73bdp48g` (manual API deploy required — auto-deploy from push did not fire); Vercel production deploy built from the same commit. Earlier releases: `1f09c98` (`dep-dcocn6qvcj2c7383kfo0`), `f220731` (`dep-dcobjuuk1f9s73b7hafg`), `f99b766` (`dep-dcobei7b9u1s73edbn30`).
 
 | Resource | URL / ID |
 |---|---|

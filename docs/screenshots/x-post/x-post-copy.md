@@ -1,15 +1,14 @@
 # X post copy
 
-## Main post
+## Main post (279 chars)
 
 PakkaKar update:
-- Isolated goal workspaces + Global Wallet (no gym/books context mix)
-- Practicality Gate: unrealistic goal becomes a smaller plan
-- Live 3AM IST countdown + daily checklist
-- 3-stage proof: dHash/Clef/OCR, 1 question, >=80 unlock or held retry
-- Clean EN<->HI switch, no stale Hindi goals
-
-Real-only, 7 Sarvam models. Next: deploy.
+- Isolated goal workspaces + Global Wallet (no gym/books mix)
+- Practicality Gate → smaller plan for unrealistic goals
+- 3AM countdown + checklist
+- 3-stage proof: dHash/Clef/OCR, 1 Q, ≥80 unlock or held retry
+- Clean EN↔HI switch
+Real-only, 7 Sarvam models.
 
 ## Optional reply (tests)
 

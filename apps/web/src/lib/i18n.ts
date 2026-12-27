@@ -82,7 +82,7 @@ export const EN_UI_LABELS = {
   rolledOverToBuffer: 'rolled over to buffer',
   proofScoreUnavailable: 'Proof score unavailable (duplicate photo stopped early)',
   proofScore: 'Proof score',
-  thresholdNote: '85-point verification threshold',
+  thresholdNote: '80-point verification threshold',
   view5Checks: 'View 5 checks',
   statusPassed: 'Passed',
   statusFailed: 'Failed',

@@ -9,19 +9,32 @@ Users set daily goals by text or voice, lock a simulated deposit (₹200), get h
 Repo: `https://github.com/yogimait/pakkakar` (public; project name may change).
 
 <p align="center">
-  <img src="docs/screenshots/mobile-chat.png" width="250" alt="PakkaKar mobile chat with verified receipt" />
-  <img src="docs/screenshots/desktop-chat.png" width="560" alt="PakkaKar desktop Passbook Ledger chat" />
+  <img src="docs/screenshots/desktop-light.png" width="700" alt="PakkaKar Passbook light desktop with Bahi companion rail, open chat, focus rail and suggestions" />
 </p>
 <p align="center">
-  <img src="docs/screenshots/vault-drawer.png" width="250" alt="Vault ledger and goals drawer" />
-  <img src="docs/screenshots/progress-drawer.png" width="250" alt="Searchable verified notes drawer" />
+  <img src="docs/screenshots/mobile-chat.png" width="230" alt="PakkaKar mobile chat with Bahi mascot and suggestion chips" />
+  <img src="docs/screenshots/desktop-dark.png" width="520" alt="PakkaKar dark mode with Bahi and Passbook Ledger theme" />
+</p>
+<p align="center">
+  <img src="docs/screenshots/loader.png" width="200" alt="Opening the Passbook loader with Bahi" />
+  <img src="docs/screenshots/mascot-states.png" width="560" alt="Bahi mascot 11 states" />
 </p>
 
-## Design — Passbook Ledger
+## Design — Passbook Ledger + Bahi
 
-Modern, minimalist, subtle Indian-passbook identity: warm paper surfaces (`#F7F3EA` / `#FFFCF7`), ink indigo accent (`#243D73`), crisp 1px rules, tabular rupee figures, and one restrained verification seal. Self-hosted **Source Serif 4** display + **IBM Plex Sans** UI with per-script Indic fallbacks. Redesigned from Codex design research (`docs/Design-Research.md`) and Stitch MCP concepts (project `3791390151067423629`: Niyam Passbook, Kagaz Studio, Dastavez Modern, Vault Ledger & Goals). Full tokens and component anatomy: `DESIGN.md`.
+Modern, minimalist, subtle Indian-passbook identity: warm paper surfaces, ink indigo accent, crisp 1px rules, tabular rupee figures, and one restrained verification seal. Self-hosted **Source Serif 4** display + **IBM Plex Sans** UI with per-script Indic fallbacks. Built from Codex research (`docs/Design-Research.md`, `docs/Mascot-Research.md`) and Stitch MCP concepts. Full tokens, mascot dictionary, themes and component anatomy: `DESIGN.md`.
 
-Highlights: compact "Simulated vault" strip led by Unlocked, grouped chat with one honest pending row, single-surface receipt cards with expandable 5-layer checks, IST-grouped ledger drawer with receipt hashes, expandable verified notes, 44px controls, restored zoom, reduced-motion support. **No English flash:** assistant messages/cards are generated or translated server-side into the selected language before saving; UI chrome labels and history are localized under a splash/overlay gate when switching languages, then swapped atomically.
+**Bahi (बही)** — an original animated mascot: a folded cloth ledger tab with an indigo body, cream page fold, single stitch, ink eyes and ruled mouth. Bahi lives in the companion rail, greeting/empty state, loader, pending rows and receipts, with **11 server/app-driven states**: idle, greeting, listening, thinking/working, speaking, encouraging, celebrating verified, neutral rejected, concerned/overload, sleepy/offline and waking. Interactive: hover/focus tilt, "Ask Bahi" goal-aware prompt panel (fills composer for review), reacts to mic recording, audio playback, pending API work, verified/rejected/downscale results and errors. Reduced-motion poses and `aria-hidden` decoration keep it accessible.
+
+**Agentic layout:** on desktop ≥1200px a full-width canvas with soft gutter fades holds a left **Bahi companion rail**, a fluid open chat column (no boxed shell borders) and a right **focus rail** (today's goal, funded amount / no stake, next action, streak, verified notes). Medium screens fold to one companion rail; mobile stays a clean open chat column with a small Bahi. Header keeps wordmark, language, **Appearance**, Vault and Notes.
+
+**Modes & themes:** Appearance panel with mood **Passbook / Focus / Library** × brightness **System / Light / Dark** (6 contrast-checked palettes, applied before paint, persisted, no theme flash). Focus quiets secondary motion/tips.
+
+**Opening the Passbook loader:** animated ledger + Bahi index tab, fold opening and ruled line sweep; bundled Hindi/English boot strings, slow-connection message after ~8s (Render free cold start), sleepy Bahi + Retry on failure. No fake percentages.
+
+**Interactivity & localization:** `ChatMessage.suggestions` renders quick-reply chips in the message language (tap to send) next to personalized replies; **no English flash** — assistant text/cards are generated or translated server-side into the selected language, UI chrome labels come from `POST /api/v1/translate/ui` (one 105B call + cache), and switching language translates history + labels under an overlay before swapping atomically. API error codes map to localized friendly errors with Retry — raw English errors never appear in Hindi UI.
+
+Highlights: compact "Simulated vault" strip led by Unlocked, grouped chat with one honest pending row, single-surface receipt cards with expandable 5-layer checks, IST-grouped ledger drawer with receipt hashes, expandable verified notes, 44px controls, restored zoom, reduced-motion support.
 
 ## What works (implemented)
 
@@ -48,7 +61,7 @@ evals/          Eval Suites A/B/C + reports
 
 Sarvam models (verified in `docs/Sarvam-API.md`): `sarvam-105b-conversations` (chat), `sarvam-prism` (Decisions text), `clef` (Decisions vision, inline base64 JPEG), `sarvam-vision-v1` via Document AI Parse (async job), `saaras:v4` (STT), `bulbul:v4-flash` (TTS), `mayura:v1` (translation).
 
-See `docs/Architecture.md` for the component map, `docs/API.md` for the contract and envelope, `docs/Ledger.md` and `docs/Proof-Pipeline.md` for the rules, `docs/Sarvam-API.md` for verified Sarvam contracts, `docs/Design-Research.md` + `DESIGN.md` for the UI system, `docs/Deployment.md` for Render/Vercel release steps, and `docs/Demo-Script.md` for the judge demo walkthrough.
+See `docs/Architecture.md` for the component map, `docs/API.md` for the contract and envelope, `docs/Ledger.md` and `docs/Proof-Pipeline.md` for the rules, `docs/Sarvam-API.md` for verified Sarvam contracts, `docs/Design-Research.md` + `docs/Mascot-Research.md` + `DESIGN.md` for the UI/mascot system, `docs/Deployment.md` for Render/Vercel release steps, and `docs/Demo-Script.md` for the judge demo walkthrough.
 
 ## Local setup
 
@@ -89,7 +102,7 @@ npm run smoke                     # run against mock mode to avoid spending Sarv
 node evals/run-evals.mjs          # 31 eval cases; add --live only when credits allow
 ```
 
-Current verification (2026-12-27, live Sarvam): API Jest 23/23, web Vitest 11/11, typecheck/lint/build pass, Impeccable detector exit 0, smoke 16/16 (mock test mode), mock evals 31/31 with 0 false unlocks, **live evals 31/31 with 0 false unlocks** (Suite A 9/9 overload vs avoidance, Suite B 10/10 languages through Mayura + Bulbul + Saaras, Suite C 12/12 anti-cheat invariants), plus live Hindi/gibberish/no-flash browser E2E and all 7 Sarvam products verified. Full details in `docs/Testing.md`.
+Current verification (2026-12-27, live Sarvam): API Jest **28/28** (ledger, dHash, mock chat guards, 105B JSON robustness incl. trailing-prose phone bug), web Vitest **14/14**, typecheck/lint/build pass, Impeccable detector exit 0, smoke 16/16 (mock test mode), mock evals 31/31 with 0 false unlocks, **live evals 31/31 with 0 false unlocks** (Suite A 9/9 overload vs avoidance, Suite B 10/10 languages through Mayura + Bulbul + Saaras, Suite C 12/12 anti-cheat invariants), live Hindi/gibberish/no-flash browser E2E with suggestion chips, 6-theme pre-paint switching, Bahi 11 states, loader slow/retry states, localized error mapping, and all 7 Sarvam products verified. Full details in `docs/Testing.md`.
 
 ## Team and docs
 

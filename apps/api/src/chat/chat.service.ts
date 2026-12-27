@@ -39,6 +39,7 @@ export class ChatService {
       audioUrl?: string | null;
       cardType?: string | null;
       cardPayload?: Record<string, unknown> | null;
+      suggestions?: string[];
     },
   ) {
     const message = await this.prisma.message.create({
@@ -50,6 +51,7 @@ export class ChatService {
         audioUrl: data.audioUrl ?? null,
         cardType: data.cardType ?? null,
         cardPayloadJson: data.cardPayload ? (data.cardPayload as never) : undefined,
+        suggestionsJson: data.suggestions?.length ? (data.suggestions as never) : undefined,
       },
     });
     return toChatMessageDto(message);
@@ -67,6 +69,7 @@ export class ChatService {
       audioUrl?: string | null;
       cardType?: string | null;
       cardPayload?: Record<string, unknown> | null;
+      suggestions?: string[];
     },
     options?: { language?: string; localized?: boolean; skipKeys?: string[] },
   ) {
@@ -84,6 +87,7 @@ export class ChatService {
       audioUrl: data.audioUrl ?? null,
       cardType: data.cardType ?? null,
       cardPayload,
+      suggestions: data.suggestions,
     });
   }
 
@@ -156,7 +160,13 @@ export class ChatService {
       const turnNumber = session.onboardingTurns + 1;
       const analysis = await this.sarvam.analyzeOnboarding(turns, language, turnNumber);
       if (!analysis.meaningful) {
-        replies.push(await this.addAssistantMessage(sessionId, { text: analysis.reply }, { language, localized: true }));
+        replies.push(
+          await this.addAssistantMessage(
+            sessionId,
+            { text: analysis.reply, suggestions: analysis.suggestions },
+            { language, localized: true },
+          ),
+        );
         session = await this.requireSession(sessionId);
         return { userMessage, replies, session: toSessionDto(session) };
       }
@@ -168,7 +178,13 @@ export class ChatService {
         if (claimed.count !== 1) {
           throw new AppException('INVALID_STATE', 'Another onboarding message is being processed. Try again.');
         }
-        replies.push(await this.addAssistantMessage(sessionId, { text: analysis.reply }, { language, localized: true }));
+        replies.push(
+          await this.addAssistantMessage(
+            sessionId,
+            { text: analysis.reply, suggestions: analysis.suggestions },
+            { language, localized: true },
+          ),
+        );
         session = await this.requireSession(sessionId);
         return { userMessage, replies, session: toSessionDto(session) };
       }
@@ -210,6 +226,7 @@ export class ChatService {
               dailyBehavior: analysis.diagnosis.dailyBehavior,
               confidence: analysis.diagnosis.confidence,
             },
+            suggestions: analysis.suggestions,
           },
           { language, localized: true },
         ),
@@ -234,10 +251,19 @@ export class ChatService {
       goalTitle: goal?.title ?? null,
       diagnosisType: session.procrastinationType,
       language,
+      streak: session.currentStreak,
+      unlockedInr: session.vaultUnlockedInr,
+      lockedInr: session.vaultLockedInr,
     });
 
     if (!analysis.meaningful || analysis.intent === 'gibberish' || analysis.intent === 'off_topic') {
-      replies.push(await this.addAssistantMessage(sessionId, { text: analysis.reply }, { language, localized: true }));
+      replies.push(
+        await this.addAssistantMessage(
+          sessionId,
+          { text: analysis.reply, suggestions: analysis.suggestions },
+          { language, localized: true },
+        ),
+      );
       session = await this.requireSession(sessionId);
       return { userMessage, replies, session: toSessionDto(session) };
     }
@@ -248,7 +274,13 @@ export class ChatService {
         category: analysis.newGoal.category,
         proofRule: analysis.newGoal.proofRule,
       });
-      replies.push(await this.addAssistantMessage(sessionId, { text: analysis.reply }, { language, localized: true }));
+      replies.push(
+        await this.addAssistantMessage(
+          sessionId,
+          { text: analysis.reply, suggestions: analysis.suggestions },
+          { language, localized: true },
+        ),
+      );
       session = await this.requireSession(sessionId);
       return { userMessage, replies, session: toSessionDto(session) };
     }
@@ -280,6 +312,7 @@ export class ChatService {
                   rolloverInr,
                   accepted: false,
                 },
+                suggestions: analysis.suggestions,
               },
               { language, localized: true },
             ),
@@ -288,7 +321,13 @@ export class ChatService {
           return { userMessage, replies, session: toSessionDto(session) };
         }
       }
-      replies.push(await this.addAssistantMessage(sessionId, { text: analysis.reply }, { language, localized: true }));
+      replies.push(
+        await this.addAssistantMessage(
+          sessionId,
+          { text: analysis.reply, suggestions: analysis.suggestions },
+          { language, localized: true },
+        ),
+      );
       session = await this.requireSession(sessionId);
       return { userMessage, replies, session: toSessionDto(session) };
     }
@@ -309,6 +348,7 @@ export class ChatService {
               audioUrl: null,
               durationSeconds: 0,
             },
+            suggestions: analysis.suggestions,
           },
           { language, localized: true },
         ),
@@ -317,7 +357,13 @@ export class ChatService {
       return { userMessage, replies, session: toSessionDto(session) };
     }
 
-    replies.push(await this.addAssistantMessage(sessionId, { text: analysis.reply }, { language, localized: true }));
+    replies.push(
+      await this.addAssistantMessage(
+        sessionId,
+        { text: analysis.reply, suggestions: analysis.suggestions },
+        { language, localized: true },
+      ),
+    );
     session = await this.requireSession(sessionId);
     return { userMessage, replies, session: toSessionDto(session) };
   }

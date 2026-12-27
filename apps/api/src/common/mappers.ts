@@ -68,6 +68,11 @@ export function toLedgerDto(entry: VaultLedgerEntry) {
   };
 }
 
+function toSuggestions(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter((item): item is string => typeof item === 'string');
+}
+
 export function toChatMessageDto(message: Message) {
   return {
     id: message.id,
@@ -78,6 +83,7 @@ export function toChatMessageDto(message: Message) {
     audioUrl: message.audioUrl,
     cardType: message.cardType,
     cardPayload: message.cardPayloadJson ?? null,
+    suggestions: toSuggestions(message.suggestionsJson),
     createdAt: message.createdAt.toISOString(),
   };
 }

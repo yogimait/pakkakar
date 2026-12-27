@@ -37,6 +37,7 @@ export function mockAnalyzeOnboarding(turns: string[], turnNumber: number): Onbo
     return {
       meaningful: false,
       reply: "I didn't understand that. Tell me one goal you want to finish today, in any language you like.",
+      suggestions: ['Read 10 pages', 'Clear my desk'],
       goal: null,
       diagnosis: null,
     };
@@ -47,6 +48,7 @@ export function mockAnalyzeOnboarding(turns: string[], turnNumber: number): Onbo
       reply: turnNumber === 1
         ? 'Namaste! I am PakkaKar. Tell me one goal you want to finish today, and by when.'
         : 'Got it. What usually stops you when you sit down to start: blank mind, too much pressure, phone distraction, or wanting it perfect?',
+      suggestions: turnNumber === 1 ? ['Read 10 pages', 'Clear my desk'] : ['Phone distraction', 'Too much pressure'],
       goal: mockExtractGoal(turns),
       diagnosis: null,
     };
@@ -54,6 +56,7 @@ export function mockAnalyzeOnboarding(turns: string[], turnNumber: number): Onbo
   return {
     meaningful: true,
     reply: '',
+    suggestions: ['How do I send proof?'],
     goal: mockExtractGoal(turns),
     diagnosis: mockDiagnose(turns),
   };
@@ -66,6 +69,7 @@ export function mockAnalyzeMessage(input: MessageAnalysisInput): MessageAnalysis
       intent: 'gibberish',
       meaningful: false,
       reply: "I didn't understand that. Tell me your goal, or say if the task feels too heavy today.",
+      suggestions: ['How do I send proof?', 'I feel stuck'],
     };
   }
   const lower = text.toLowerCase();
@@ -75,6 +79,7 @@ export function mockAnalyzeMessage(input: MessageAnalysisInput): MessageAnalysis
       intent: 'stuck',
       meaningful: true,
       reply: 'Here is a tiny first step. Do just step one now.',
+      suggestions: ['I finished it', 'Kal exam hai'],
       newGoal: null,
     };
   }
@@ -90,6 +95,7 @@ export function mockAnalyzeMessage(input: MessageAnalysisInput): MessageAnalysis
       intent: 'excuse',
       meaningful: true,
       reply: overload.reason,
+      suggestions: ['How do I send proof?', 'I feel stuck'],
       reason: overload.reason,
       miniGoal: overload.miniGoal,
       newGoal: null,
@@ -100,6 +106,7 @@ export function mockAnalyzeMessage(input: MessageAnalysisInput): MessageAnalysis
       intent: 'goal_change',
       meaningful: true,
       reply: 'Goal updated. Send a fresh proof photo when you finish.',
+      suggestions: ['How do I send proof?'],
       newGoal: mockExtractGoal([text]),
     };
   }
@@ -107,6 +114,7 @@ export function mockAnalyzeMessage(input: MessageAnalysisInput): MessageAnalysis
     intent: 'general',
     meaningful: true,
     reply: mockChatReply(text, Boolean(input.goalTitle)),
+    suggestions: ['How do I send proof?', 'I feel stuck'],
     newGoal: null,
   };
 }

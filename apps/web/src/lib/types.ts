@@ -191,6 +191,7 @@ export interface ChatMessage {
   audioUrl: string | null;
   cardType: CardType | null;
   cardPayload: CardPayload | null;
+  suggestions?: string[];
   createdAt: string;
 }
 

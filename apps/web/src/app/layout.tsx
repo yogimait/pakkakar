@@ -3,6 +3,7 @@ import '@fontsource/source-serif-4/latin-600.css';
 import '@fontsource/ibm-plex-sans/latin-400.css';
 import '@fontsource/ibm-plex-sans/latin-500.css';
 import '@fontsource/ibm-plex-sans/latin-600.css';
+import { THEME_PREPAINT_SCRIPT } from '@/lib/themes';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -32,8 +33,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
-      <body className="min-h-dvh antialiased selection:bg-[#243d73] selection:text-white">
+    <html lang="en" data-mood="passbook" data-brightness="light" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_PREPAINT_SCRIPT }} />
+      </head>
+      <body className="min-h-dvh antialiased selection:bg-[var(--accent-primary)] selection:text-[var(--on-accent)]">
         {children}
       </body>
     </html>

@@ -17,6 +17,7 @@ export interface DiagnosisResult {
 export interface OnboardingTurnResult {
   meaningful: boolean;
   reply: string;
+  suggestions: string[];
   goal: GoalExtraction | null;
   diagnosis: DiagnosisResult | null;
 }
@@ -27,6 +28,7 @@ export interface MessageAnalysis {
   intent: ChatIntent;
   meaningful: boolean;
   reply: string;
+  suggestions: string[];
   reason?: string | null;
   miniGoal?: string | null;
   newGoal?: GoalExtraction | null;
@@ -38,6 +40,9 @@ export interface MessageAnalysisInput {
   goalTitle: string | null;
   diagnosisType: string | null;
   language: string;
+  streak?: number;
+  unlockedInr?: number;
+  lockedInr?: number;
 }
 
 export interface GoalExtraction {

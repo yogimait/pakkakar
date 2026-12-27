@@ -63,7 +63,7 @@ export function ProgressDrawer({
   };
 
   return (
-    <div className="fixed inset-0 z-40 flex justify-end bg-black/35">
+    <div className="fixed inset-0 z-40 flex justify-end bg-[var(--backdrop)]">
       <button
         type="button"
         aria-label={labels.cancel}

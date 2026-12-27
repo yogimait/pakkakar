@@ -100,7 +100,7 @@ export function CameraCaptureModal({
       role="dialog"
       aria-modal="true"
       aria-label={labels.liveProofPhoto}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--backdrop)] p-4"
     >
       <input
         ref={fallbackInputRef}
@@ -131,7 +131,7 @@ export function CameraCaptureModal({
               <button
                 type="button"
                 onClick={() => fallbackInputRef.current?.click()}
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-[var(--accent-primary)] px-4 py-2 text-[13px] font-semibold text-white hover:bg-[var(--accent-primary-hover)]"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-[var(--accent-primary)] px-4 py-2 text-[13px] font-semibold text-[var(--on-accent)] hover:bg-[var(--accent-primary-hover)]"
               >
                 <Upload className="h-4 w-4" />
                 <span>{labels.choosePhotoFile}</span>
@@ -139,7 +139,7 @@ export function CameraCaptureModal({
             </div>
           ) : (
             <div className="space-y-3">
-              <div className="overflow-hidden rounded-xl bg-black">
+              <div className="overflow-hidden rounded-xl bg-[var(--bg-desktop)]">
                 <video
                   ref={videoRef}
                   autoPlay
@@ -160,7 +160,7 @@ export function CameraCaptureModal({
                   type="button"
                   disabled={!ready}
                   onClick={handleCapture}
-                  className="flex min-h-[44px] items-center gap-1.5 rounded-lg bg-[var(--accent-primary)] px-4 py-2 text-[13px] font-semibold text-white transition-colors hover:bg-[var(--accent-primary-hover)] disabled:opacity-50"
+                  className="flex min-h-[44px] items-center gap-1.5 rounded-lg bg-[var(--accent-primary)] px-4 py-2 text-[13px] font-semibold text-[var(--on-accent)] transition-colors hover:bg-[var(--accent-primary-hover)] disabled:opacity-50"
                 >
                   <Camera className="h-4 w-4" />
                   <span>{labels.captureProof}</span>

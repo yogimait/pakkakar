@@ -11,7 +11,7 @@ export const EN_UI_LABELS = {
   forfeited: 'Forfeited',
   simulatedVault: 'Simulated vault',
   dayStreak: 'day streak',
-  translating: 'Translating…',
+  translating: 'Opening your passbook…',
 
   // Empty state & chat stream
   emptyHeading: "What's one thing you want to finish today?",
@@ -23,7 +23,7 @@ export const EN_UI_LABELS = {
   loadingAudio: 'Loading…',
   playReply: 'Play reply',
   newMessage: 'New message',
-  thinking: 'Thinking…',
+  thinking: 'Your reply is being prepared…',
   stillWorking: 'Still working…',
   pendingProof: 'Checking your proof…',
   pendingRetake: 'Checking fresh photo…',
@@ -62,7 +62,7 @@ export const EN_UI_LABELS = {
   stopBtn: 'Stop',
   replyBtn: 'Reply',
   checking: 'Checking…',
-  recordingPrompt: 'Recording… tap Stop to submit.',
+  recordingPrompt: 'Recording. Tap Stop when ready.',
   responseSubmitted: 'Response submitted',
   dailyRetakeUsed: 'Daily retake limit (1 per goal per day) already used.',
   takePhoto: 'Take photo',
@@ -72,7 +72,7 @@ export const EN_UI_LABELS = {
   errVoiceUnsupported: 'Voice recording is unavailable in this browser. Type your reply instead.',
   errMicDenied: 'Microphone permission denied. Type your answer below.',
   errVoiceReply: 'Request failed. Please try again.',
-  errChooseImage: 'Please choose an image file (JPG, PNG, WebP).',
+  errChooseImage: 'Please select a JPG, PNG, or WebP proof photo.',
 
   unlockedPast: 'unlocked',
   anotherCheckNeeded: 'Another check needed',
@@ -108,7 +108,7 @@ export const EN_UI_LABELS = {
   setGoalFirstHint: 'Set an active daily goal first to submit proof.',
   composerPlaceholder: 'Goal, excuse, or help…',
   cameraBtn: 'Camera',
-  proofPhotoBtn: 'Proof photo',
+  proofPhotoBtn: 'Upload photo',
   pdfStarterBtn: 'PDF starter',
   recordingLabel: 'Recording',
   transcribing: 'Transcribing…',
@@ -181,12 +181,19 @@ export const EN_UI_LABELS = {
   liveProofPhoto: 'Live Proof Photo',
   cameraUnavailable: 'Live camera is unavailable here. Choose a photo file instead.',
   cameraDenied: 'Camera permission denied or no camera found. Upload a photo file instead.',
-  choosePhotoFile: 'Choose photo file',
-  chooseFile: 'Choose file',
+  choosePhotoFile: 'Upload photo',
+  chooseFile: 'Upload photo',
   captureProof: 'Capture proof',
 
   // Generic errors (shared fallback string keeps UI translation lean; API errors use server message)
-  errConnectApi: 'Unable to connect to PakkaKar API.',
+  errConnectApi: "Couldn't connect. Try again.",
+  errValidation: 'Please check what you wrote and try again.',
+  errNotFound: 'This session or item could not be found.',
+  errInvalidState: 'That action is not available right now.',
+  errDuplicate: 'This proof photo matches an earlier submission.',
+  errRateLimited: 'Too many requests right now. Wait a moment and retry.',
+  errAiUnavailable: 'AI helper is busy right now. Please try again.',
+  errInternal: 'Request failed. Please try again.',
   errProofSubmit: 'Request failed. Please try again.',
   errPdfProcess: 'Request failed. Please try again.',
   errDownscale: 'Request failed. Please try again.',
@@ -196,13 +203,118 @@ export const EN_UI_LABELS = {
   errVoiceSpeak: 'Voice playback unavailable.',
   errProgressLoad: 'Request failed. Please try again.',
   errVaultRefresh: 'Request failed. Please try again.',
+
+  // Bahi mascot, loader, themes, rails & suggestions
+  wakingPassbook: 'Opening your passbook…',
+  wakingSlow: 'Still connecting. The server may be waking up.',
+  bahiReconnect: "Couldn't connect. Try again.",
+  appearanceBtn: 'Theme',
+  appearanceMood: 'Mood',
+  appearanceBrightness: 'Brightness',
+  moodPassbook: 'Passbook',
+  moodFocus: 'Focus',
+  moodLibrary: 'Library',
+  brightnessSystem: 'System',
+  brightnessLight: 'Light',
+  brightnessDark: 'Dark',
+  bahiName: 'Bahi',
+  bahiNudge: 'One small step. What can you do in five minutes?',
+  bahiOverload: "Want to make today's goal smaller?",
+  bahiListening: 'Recording. Tap Stop when ready.',
+  bahiWaiting: 'Your reply is being prepared…',
+  bahiVerifiedShort: 'Proof verified.',
+  bahiRejectedShort: "Proof wasn't accepted. See why.",
+  bahiReady: 'Keeping your place for today.',
+  bahiSpeaking: 'Reading reply aloud…',
+  askBahiBtn: 'Ask Bahi',
+  askBahiPromptStart: 'Help me start in 5 minutes',
+  askBahiPromptShrink: "Make today's goal smaller",
+  askBahiPromptProof: 'How do I send proof today?',
+  askBahiPromptGoal: 'Help me pick one clear goal today',
+  contextTodayTitle: "Today's ledger",
+  contextFundedLabel: 'Funded today',
+  contextNextAction: 'Next step',
+  contextSubmitProof: 'Send proof photo',
+  contextStartChat: 'Set one daily goal',
+  contextAllSettled: 'Settled for today',
+  suggestionsAria: 'Suggested quick replies',
 } as const;
 
 export type UiLabelKey = keyof typeof EN_UI_LABELS;
 export type UiLabels = Record<UiLabelKey, string>;
 
+export interface BootCriticalStrings {
+  wakingPassbook: string;
+  wakingSlow: string;
+  bahiReconnect: string;
+  retry: string;
+  appearanceBtn: string;
+  moodPassbook: string;
+  moodFocus: string;
+  moodLibrary: string;
+  brightnessSystem: string;
+  brightnessLight: string;
+  brightnessDark: string;
+}
+
+const BUNDLED_BOOT_STRINGS: Partial<Record<LanguageCode, BootCriticalStrings>> = {
+  'en-IN': {
+    wakingPassbook: EN_UI_LABELS.wakingPassbook,
+    wakingSlow: EN_UI_LABELS.wakingSlow,
+    bahiReconnect: EN_UI_LABELS.bahiReconnect,
+    retry: EN_UI_LABELS.retry,
+    appearanceBtn: EN_UI_LABELS.appearanceBtn,
+    moodPassbook: EN_UI_LABELS.moodPassbook,
+    moodFocus: EN_UI_LABELS.moodFocus,
+    moodLibrary: EN_UI_LABELS.moodLibrary,
+    brightnessSystem: EN_UI_LABELS.brightnessSystem,
+    brightnessLight: EN_UI_LABELS.brightnessLight,
+    brightnessDark: EN_UI_LABELS.brightnessDark,
+  },
+  'hi-IN': {
+    wakingPassbook: 'आपकी बही खुल रही है…',
+    wakingSlow: 'अभी भी कनेक्ट हो रहा है। सर्वर शुरू हो रहा होगा।',
+    bahiReconnect: 'कनेक्शन नहीं हो पाया। फिर कोशिश करें।',
+    retry: 'फिर कोशिश करें',
+    appearanceBtn: 'अंदाज़',
+    moodPassbook: 'पासबुक',
+    moodFocus: 'फ़ोकस',
+    moodLibrary: 'लाइब्रेरी',
+    brightnessSystem: 'सिस्टम',
+    brightnessLight: 'हल्का',
+    brightnessDark: 'गहरा',
+  },
+};
+
+export function getBootCriticalStrings(lang: LanguageCode | null): BootCriticalStrings | null {
+  if (!lang) return BUNDLED_BOOT_STRINGS['hi-IN'] ?? null;
+  const bundled = BUNDLED_BOOT_STRINGS[lang];
+  if (bundled) return bundled;
+  const cached = getCachedUiLabels(lang);
+  if (cached) {
+    return {
+      wakingPassbook: cached.wakingPassbook,
+      wakingSlow: cached.wakingSlow,
+      bahiReconnect: cached.bahiReconnect,
+      retry: cached.retry,
+      appearanceBtn: cached.appearanceBtn,
+      moodPassbook: cached.moodPassbook,
+      moodFocus: cached.moodFocus,
+      moodLibrary: cached.moodLibrary,
+      brightnessSystem: cached.brightnessSystem,
+      brightnessLight: cached.brightnessLight,
+      brightnessDark: cached.brightnessDark,
+    };
+  }
+  return BUNDLED_BOOT_STRINGS[lang] ?? null;
+}
+
+export function getUniqueLabelCount(): number {
+  return new Set(LABEL_KEYS.map((k) => EN_UI_LABELS[k].trim()).filter(Boolean)).size;
+}
+
 const LABEL_KEYS = Object.keys(EN_UI_LABELS) as UiLabelKey[];
-const CACHE_PREFIX = 'pakkakar_ui_labels_v1_';
+const CACHE_PREFIX = 'pakkakar_ui_labels_v2_';
 const memoryLabelCache = new Map<LanguageCode, UiLabels>([['en-IN', { ...EN_UI_LABELS }]]);
 const inFlightLabelLoads = new Map<LanguageCode, Promise<UiLabels>>();
 

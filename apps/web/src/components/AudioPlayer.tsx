@@ -9,6 +9,7 @@ interface AudioPlayerProps {
   label: string;
   unavailableLabel: string;
   durationHintSeconds?: number;
+  onPlayingChange?: (playing: boolean) => void;
 }
 
 function formatSeconds(sec: number): string {
@@ -24,6 +25,7 @@ export function AudioPlayer({
   label,
   unavailableLabel,
   durationHintSeconds,
+  onPlayingChange,
 }: AudioPlayerProps) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [playing, setPlaying] = useState(false);
@@ -39,6 +41,13 @@ export function AudioPlayer({
     setDuration(durationHintSeconds ?? 0);
     setError(false);
   }, [src, durationHintSeconds]);
+
+  useEffect(() => {
+    onPlayingChange?.(playing);
+    return () => {
+      onPlayingChange?.(false);
+    };
+  }, [playing, onPlayingChange]);
 
   if (!src) return null;
 
@@ -82,6 +91,7 @@ export function AudioPlayer({
           const d = e.currentTarget.duration;
           if (Number.isFinite(d) && d > 0) setDuration(d);
         }}
+        onPlaying={() => setPlaying(true)}
         onEnded={() => {
           setPlaying(false);
           setCurrentTime(0);
@@ -96,7 +106,7 @@ export function AudioPlayer({
         type="button"
         onClick={togglePlay}
         aria-label={label}
-        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--accent-primary)] text-white transition-colors hover:bg-[var(--accent-primary-hover)]"
+        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--accent-primary)] text-[var(--on-accent)] transition-colors hover:bg-[var(--accent-primary-hover)]"
       >
         {playing ? <Pause className="h-4 w-4" /> : <Play className="ml-0.5 h-4 w-4" />}
       </button>

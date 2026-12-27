@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowRight, CheckCheck, Volume2 } from 'lucide-react';
 import { AudioPlayer } from '@/components/AudioPlayer';
+import { Bahi } from '@/components/Bahi';
 import { MessageCard, type CardActionHandlers } from '@/components/cards/MessageCard';
 import {
   formatTimeIst,
@@ -10,6 +11,7 @@ import {
   type ColdStartKind,
 } from '@/lib/helpers';
 import type { UiLabels } from '@/lib/i18n';
+import type { ThemeMood } from '@/lib/themes';
 import type { ChatMessage, EnvelopeDto, LanguageCode } from '@/lib/types';
 
 export interface PendingProgressState {
@@ -20,6 +22,7 @@ export interface PendingProgressState {
 interface ChatStreamProps {
   messages: ChatMessage[];
   language: LanguageCode;
+  mood: ThemeMood;
   labels: UiLabels;
   sendingChat: boolean;
   pendingProgress: PendingProgressState | null;
@@ -31,13 +34,16 @@ interface ChatStreamProps {
   speakingMessageId: string | null;
   spokenAudioUrls: ReadonlyMap<string, string>;
   onSpeakMessage: (message: ChatMessage) => void;
+  onAudioPlayingChange: (playing: boolean) => void;
   onPrefillComposer: (text: string) => void;
+  onSendSuggestion: (text: string) => void;
   cardActions: CardActionHandlers;
 }
 
 export function ChatStream({
   messages,
   language,
+  mood,
   labels,
   sendingChat,
   pendingProgress,
@@ -49,7 +55,9 @@ export function ChatStream({
   speakingMessageId,
   spokenAudioUrls,
   onSpeakMessage,
+  onAudioPlayingChange,
   onPrefillComposer,
+  onSendSuggestion,
   cardActions,
 }: ChatStreamProps) {
   const scrollContainerRef = useRef<HTMLElement | null>(null);
@@ -82,11 +90,15 @@ export function ChatStream({
   };
 
   let latestVerificationMsgId: string | null = null;
+  let latestAssistantMsgId: string | null = null;
   for (let i = messages.length - 1; i >= 0; i--) {
-    if (messages[i].cardType === 'verification_result') {
+    if (!latestVerificationMsgId && messages[i].cardType === 'verification_result') {
       latestVerificationMsgId = messages[i].id;
-      break;
     }
+    if (!latestAssistantMsgId && messages[i].role === 'assistant') {
+      latestAssistantMsgId = messages[i].id;
+    }
+    if (latestVerificationMsgId && latestAssistantMsgId) break;
   }
 
   const msgLangAttr = language === 'od-IN' ? 'or-IN' : language;
@@ -95,7 +107,7 @@ export function ChatStream({
     ? pendingProgress.slow
       ? labels.stillWorking
       : labels[getPendingLabelKey(pendingProgress.kind)]
-    : labels.thinking;
+    : labels.bahiWaiting;
 
   const starterExamples = [labels.exampleRead, labels.exampleClean];
 
@@ -106,16 +118,23 @@ export function ChatStream({
         onScroll={handleScroll}
         aria-live="polite"
         aria-label="PakkaKar"
-        className="h-full space-y-3 overflow-y-auto px-4 py-4 md:px-7"
+        className="h-full space-y-3 overflow-y-auto px-4 py-4 md:px-6"
       >
         {messages.length === 0 && !pendingProgress && !sendingChat ? (
           <section className="mx-auto max-w-[64ch] rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5">
-            <h2 className="font-display text-[28px] font-semibold leading-[1.2] text-[var(--ink-primary)] md:text-[32px]">
-              {labels.emptyHeading}
-            </h2>
-            <p className="mt-2.5 text-[15px] leading-relaxed text-[var(--ink-secondary)]">
-              {labels.emptyBody}
-            </p>
+            <div className="flex items-start gap-3.5">
+              <div className="lg:hidden">
+                <Bahi state="greeting" size={48} />
+              </div>
+              <div className="min-w-0 flex-1">
+                <h2 className="font-display text-[26px] font-semibold leading-[1.2] text-[var(--ink-primary)] md:text-[32px]">
+                  {labels.emptyHeading}
+                </h2>
+                <p className="mt-2.5 text-[15px] leading-relaxed text-[var(--ink-secondary)]">
+                  {labels.emptyBody}
+                </p>
+              </div>
+            </div>
             <div className="mt-4 flex flex-wrap gap-2">
               {starterExamples.map((example) => (
                 <button
@@ -128,6 +147,15 @@ export function ChatStream({
                   <ArrowRight className="h-4 w-4 text-[var(--accent-primary)]" />
                 </button>
               ))}
+              {mood !== 'focus' && (
+                <button
+                  type="button"
+                  onClick={() => onPrefillComposer(labels.askBahiPromptStart)}
+                  className="flex min-h-[44px] items-center gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-2 text-[14px] font-medium text-[var(--accent-primary)] transition-colors hover:border-[var(--accent-primary)] hover:bg-[var(--accent-soft)] lg:hidden"
+                >
+                  <span>{labels.askBahiPromptStart}</span>
+                </button>
+              )}
             </div>
           </section>
         ) : null}
@@ -139,6 +167,14 @@ export function ChatStream({
           const isFirstInGroup = prevRole !== msg.role;
           const isLastInGroup = nextRole !== msg.role;
           const effectiveAudioUrl = msg.audioUrl ?? spokenAudioUrls.get(msg.id) ?? null;
+          const suggestions = Array.isArray(msg.suggestions) ? msg.suggestions : [];
+          const showSuggestions =
+            !isUser &&
+            msg.id === latestAssistantMsgId &&
+            index === messages.length - 1 &&
+            suggestions.length > 0 &&
+            !sendingChat &&
+            !pendingProgress;
 
           return (
             <div
@@ -172,6 +208,7 @@ export function ChatStream({
                     audioUrl={effectiveAudioUrl}
                     label={labels.playReply}
                     unavailableLabel={labels.audioUnavailable}
+                    onPlayingChange={onAudioPlayingChange}
                   />
                 )}
 
@@ -205,6 +242,26 @@ export function ChatStream({
                 )}
               </div>
 
+              {showSuggestions && (
+                <div
+                  role="group"
+                  aria-label={labels.suggestionsAria}
+                  className="mt-2 flex max-w-[92%] flex-wrap gap-2 md:max-w-[64ch]"
+                >
+                  {suggestions.map((suggestion) => (
+                    <button
+                      key={suggestion}
+                      type="button"
+                      disabled={sendingChat || pendingProgress !== null}
+                      onClick={() => onSendSuggestion(suggestion)}
+                      className="flex min-h-[44px] items-center rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3.5 py-2 text-[13px] font-medium text-[var(--ink-primary)] transition-colors hover:border-[var(--accent-primary)] hover:bg-[var(--accent-soft)] disabled:opacity-50"
+                    >
+                      {suggestion}
+                    </button>
+                  ))}
+                </div>
+              )}
+
               {isLastInGroup && (
                 <div className="mt-1 flex items-center gap-1 px-1 text-[11.5px] text-[var(--ink-muted)]">
                   <time dateTime={msg.createdAt} className="tabular-nums">
@@ -223,7 +280,8 @@ export function ChatStream({
             aria-busy="true"
             className="animate-msg-enter flex justify-start"
           >
-            <div className="rounded-[14px] rounded-tl-sm border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-3 text-[14px] text-[var(--ink-secondary)]">
+            <div className="flex items-center gap-2.5 rounded-[14px] rounded-tl-sm border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-3 text-[14px] text-[var(--ink-secondary)]">
+              <Bahi state="thinking" size={22} />
               <span className="animate-pulse-soft font-medium">{pendingLabel}</span>
             </div>
           </div>
@@ -236,7 +294,7 @@ export function ChatStream({
         <button
           type="button"
           onClick={jumpToBottom}
-          className="absolute bottom-3 left-1/2 flex min-h-[40px] -translate-x-1/2 items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3.5 py-1.5 text-[12.5px] font-semibold text-[var(--accent-primary)] shadow-[var(--shadow-overlay)]"
+          className="absolute bottom-3 left-1/2 flex min-h-[44px] -translate-x-1/2 items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3.5 py-1.5 text-[12.5px] font-semibold text-[var(--accent-primary)] shadow-[var(--shadow-overlay)]"
         >
           <ArrowDown className="h-3.5 w-3.5" />
           <span>{labels.newMessage}</span>

@@ -8,9 +8,10 @@ import {
   formatProcrastinationType,
   formatTimeIst,
   istDateKey,
+  localizeAppError,
 } from '@/lib/helpers';
 import type { UiLabels } from '@/lib/i18n';
-import type { EnvelopeStatus, GoalCategory, LedgerEntryDto, VaultDto } from '@/lib/types';
+import type { EnvelopeStatus, GoalCategory, LanguageCode, LedgerEntryDto, VaultDto } from '@/lib/types';
 
 interface VaultDrawerProps {
   open: boolean;
@@ -141,14 +142,14 @@ export function VaultDrawer({
       setProofRule('');
       setShowGoalForm(false);
     } catch (err) {
-      setGoalFormError(err instanceof Error ? err.message : labels.errConnectApi);
+      setGoalFormError(localizeAppError(err, locale as LanguageCode, labels));
     } finally {
       setSavingGoal(false);
     }
   };
 
   return (
-    <div className="fixed inset-0 z-40 flex justify-end bg-black/35">
+    <div className="fixed inset-0 z-40 flex justify-end bg-[var(--backdrop)]">
       <button
         type="button"
         aria-label={labels.cancel}
@@ -342,7 +343,7 @@ export function VaultDrawer({
                       <button
                         type="submit"
                         disabled={savingGoal}
-                        className="min-h-[44px] rounded-lg bg-[var(--accent-primary)] px-4 text-[13px] font-semibold text-white hover:bg-[var(--accent-primary-hover)] disabled:opacity-60"
+                        className="min-h-[44px] rounded-lg bg-[var(--accent-primary)] px-4 text-[13px] font-semibold text-[var(--on-accent)] hover:bg-[var(--accent-primary-hover)] disabled:opacity-60"
                       >
                         {savingGoal ? labels.saving : labels.saveGoal}
                       </button>

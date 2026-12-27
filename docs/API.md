@@ -60,7 +60,9 @@ interface ProgressCardDto {
 ```ts
 interface ChatMessage {
   id: string; sessionId: string; role: 'user' | 'assistant'; language: LanguageCode; text: string;
-  audioUrl: string | null; cardType: CardType | null; cardPayload: CardPayload | null; createdAt: string;
+  audioUrl: string | null; cardType: CardType | null; cardPayload: CardPayload | null;
+  suggestions: string[]; // 0-3 short quick-reply chips in the message language (tap to send)
+  createdAt: string;
 }
 
 type CardPayload =

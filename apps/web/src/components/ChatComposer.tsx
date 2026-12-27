@@ -2,41 +2,48 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Camera, FileText, Image as ImageIcon, Mic, Paperclip, Send, Square, X } from 'lucide-react';
-import { blobToBase64, formatInr, validateUploadFile, type FundedGoalOption } from '@/lib/helpers';
+import { blobToBase64, formatInr, localizeAppError, validateUploadFile, type FundedGoalOption } from '@/lib/helpers';
 import type { UiLabels } from '@/lib/i18n';
+import type { LanguageCode } from '@/lib/types';
 
 interface ChatComposerProps {
   disabled: boolean;
   busy: boolean;
+  language: LanguageCode;
   labels: UiLabels;
   fundedGoals: FundedGoalOption[];
   hasActiveGoals: boolean;
   proofBlockedHint: string | null;
   selectedGoalId: string | null;
   prefillRequest: { text: string; seq: number } | null;
+  proofTriggerSeq?: number;
   onSelectGoal: (goalId: string) => void;
   onSendText: (text: string) => Promise<void>;
   onTranscribeAudio: (payload: { audioBase64: string; mimeType: string }) => Promise<string>;
   onSubmitProofImage: (goalId: string, payload: { imageBase64: string; mimeType: string }) => Promise<void>;
   onSubmitPdfFirstStep: (payload: { pdfBase64: string; mimeType: string; goalTitle?: string }) => Promise<void>;
   onOpenCamera: () => void;
+  onRecordingChange?: (recording: boolean) => void;
 }
 
 export function ChatComposer({
   disabled,
   busy,
+  language,
   labels,
   fundedGoals,
   hasActiveGoals,
   proofBlockedHint,
   selectedGoalId,
   prefillRequest,
+  proofTriggerSeq,
   onSelectGoal,
   onSendText,
   onTranscribeAudio,
   onSubmitProofImage,
   onSubmitPdfFirstStep,
   onOpenCamera,
+  onRecordingChange,
 }: ChatComposerProps) {
   const [text, setText] = useState('');
   const [attachOpen, setAttachOpen] = useState(false);
@@ -68,6 +75,18 @@ export function ChatComposer({
   }, [prefillRequest]);
 
   useEffect(() => {
+    if (!proofTriggerSeq) return;
+    imageInputRef.current?.click();
+  }, [proofTriggerSeq]);
+
+  useEffect(() => {
+    onRecordingChange?.(recording);
+    return () => {
+      onRecordingChange?.(false);
+    };
+  }, [recording, onRecordingChange]);
+
+  useEffect(() => {
     if (!recording) {
       setRecordSeconds(0);
       return;
@@ -88,7 +107,7 @@ export function ChatComposer({
       await onSendText(trimmed);
     } catch (err) {
       setText(trimmed);
-      setNotice(err instanceof Error ? err.message : labels.errMsgFailed);
+      setNotice(localizeAppError(err, language, labels));
     }
   };
 
@@ -148,7 +167,7 @@ export function ChatComposer({
             }, 0);
           }
         } catch (err) {
-          setNotice(err instanceof Error ? err.message : labels.errVoiceTranscribe);
+          setNotice(localizeAppError(err, language, labels));
         } finally {
           setTranscribing(false);
         }
@@ -407,7 +426,7 @@ export function ChatComposer({
           disabled={disabled || busy || !text.trim()}
           onClick={() => void handleSend()}
           aria-label={labels.replyBtn}
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-primary)] text-white transition-colors hover:bg-[var(--accent-primary-hover)] disabled:opacity-45"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-primary)] text-[var(--on-accent)] transition-colors hover:bg-[var(--accent-primary-hover)] disabled:opacity-45"
         >
           <Send className="h-4 w-4" />
         </button>

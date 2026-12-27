@@ -1,10 +1,13 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Loader2, RefreshCw, WifiOff, X } from 'lucide-react';
+import { RefreshCw, WifiOff, X } from 'lucide-react';
+import { Bahi, type BahiState } from '@/components/Bahi';
+import { BahiRail } from '@/components/BahiRail';
 import { CameraCaptureModal } from '@/components/CameraCaptureModal';
 import { ChatComposer } from '@/components/ChatComposer';
 import { ChatStream, type PendingProgressState } from '@/components/ChatStream';
+import { ContextRail } from '@/components/ContextRail';
 import { ProgressDrawer } from '@/components/ProgressDrawer';
 import { VaultDrawer } from '@/components/VaultDrawer';
 import { VaultHeader } from '@/components/VaultHeader';
@@ -12,7 +15,10 @@ import { api, ApiError } from '@/lib/api';
 import {
   applyMessageTranslations,
   collectTranslatableStringsBySource,
+  formatInr,
   getFundedGoals,
+  getPendingLabelKey,
+  localizeAppError,
   translationCacheKey,
   withTransientRetry,
   type ColdStartKind,
@@ -20,7 +26,7 @@ import {
 import {
   EN_UI_LABELS,
   ensureUiLabels,
-  getCachedUiLabels,
+  getBootCriticalStrings,
   type UiLabels,
 } from '@/lib/i18n';
 import {
@@ -28,6 +34,13 @@ import {
   getLanguageOption,
   isSupportedLanguage,
 } from '@/lib/languages';
+import {
+  applyThemeToDocument,
+  persistThemePreferences,
+  readStoredThemePreferences,
+  type ThemeBrightness,
+  type ThemeMood,
+} from '@/lib/themes';
 import type {
   ChatMessage,
   EnvelopeDto,
@@ -49,6 +62,12 @@ type CameraTarget =
   | { mode: 'new_proof'; goalId: string }
   | { mode: 'retake'; submissionId: string }
   | null;
+
+type BahiOutcomeBanner = {
+  id: string;
+  state: 'celebrating' | 'rejected' | 'concerned';
+  copy: string;
+} | null;
 
 async function translateMessagesBatch(
   messages: readonly ChatMessage[],
@@ -100,7 +119,11 @@ export function PakkaKarApp() {
   const [labels, setLabels] = useState<UiLabels | null>(null);
   const [bootLang, setBootLang] = useState<LanguageCode | null>(null);
   const [bootLoading, setBootLoading] = useState(true);
-  const [bootError, setBootError] = useState<string | null>(null);
+  const [bootSlow, setBootSlow] = useState(false);
+  const [bootError, setBootError] = useState(false);
+
+  const [mood, setMood] = useState<ThemeMood>('passbook');
+  const [brightness, setBrightness] = useState<ThemeBrightness>('system');
 
   const [switchingToLang, setSwitchingToLang] = useState<LanguageCode | null>(null);
   const [switchError, setSwitchError] = useState(false);
@@ -112,6 +135,11 @@ export function PakkaKarApp() {
   const [sendingChat, setSendingChat] = useState(false);
   const [pendingProgress, setPendingProgress] = useState<PendingProgressState | null>(null);
   const [busyActionId, setBusyActionId] = useState<string | null>(null);
+  const [composerRecording, setComposerRecording] = useState(false);
+  const [cardRecording, setCardRecording] = useState(false);
+  const [audioPlaying, setAudioPlaying] = useState(false);
+  const [bahiOutcome, setBahiOutcome] = useState<BahiOutcomeBanner>(null);
+  const handledOutcomeIdsRef = useRef<Set<string>>(new Set());
 
   const [vaultOpen, setVaultOpen] = useState(false);
   const [vaultLoading, setVaultLoading] = useState(false);
@@ -125,6 +153,7 @@ export function PakkaKarApp() {
   const [selectedGoalId, setSelectedGoalId] = useState<string | null>(null);
   const [cameraTarget, setCameraTarget] = useState<CameraTarget>(null);
   const [prefillRequest, setPrefillRequest] = useState<{ text: string; seq: number } | null>(null);
+  const [proofTriggerSeq, setProofTriggerSeq] = useState(0);
   const drawerOpenerRef = useRef<HTMLButtonElement | null>(null);
 
   const [decidedEnvelopes, setDecidedEnvelopes] = useState<Map<string, boolean>>(new Map());
@@ -132,10 +161,60 @@ export function PakkaKarApp() {
   const [speakingMessageId, setSpeakingMessageId] = useState<string | null>(null);
   const [spokenAudioUrls, setSpokenAudioUrls] = useState<Map<string, string>>(new Map());
 
-  const activeGoals = useMemo(
-    () => goals.filter((g) => g.status === 'active'),
-    [goals]
-  );
+  // Sync theme mood + brightness from storage and listen to system preference
+  useEffect(() => {
+    const stored = readStoredThemePreferences();
+    setMood(stored.mood);
+    setBrightness(stored.brightness);
+    applyThemeToDocument(stored.mood, stored.brightness);
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    const handleChange = () => {
+      if (brightness === 'system') {
+        applyThemeToDocument(mood, 'system');
+      }
+    };
+    mq.addEventListener('change', handleChange);
+    return () => mq.removeEventListener('change', handleChange);
+  }, [mood, brightness]);
+
+  const handleChangeMood = (nextMood: ThemeMood) => {
+    setMood(nextMood);
+    applyThemeToDocument(nextMood, brightness);
+    persistThemePreferences(nextMood, brightness);
+  };
+
+  const handleChangeBrightness = (nextBrightness: ThemeBrightness) => {
+    setBrightness(nextBrightness);
+    applyThemeToDocument(mood, nextBrightness);
+    persistThemePreferences(mood, nextBrightness);
+  };
+
+  // Switch splash copy once after ~8s without fake stages
+  useEffect(() => {
+    if (!(bootLoading || switchingToLang !== null) || bootError || switchError) {
+      setBootSlow(false);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setBootSlow(true);
+    }, 8000);
+    return () => window.clearTimeout(timer);
+  }, [bootLoading, switchingToLang, bootError, switchError]);
+
+  // Clear one-shot outcome banner gently after display
+  useEffect(() => {
+    if (!bahiOutcome) return;
+    const timer = window.setTimeout(() => {
+      setBahiOutcome(null);
+    }, 4500);
+    return () => window.clearTimeout(timer);
+  }, [bahiOutcome]);
+
+  const activeGoals = useMemo(() => goals.filter((g) => g.status === 'active'), [goals]);
 
   const fundedGoals = useMemo(
     () => getFundedGoals(goals, vault?.envelopes ?? []),
@@ -200,6 +279,12 @@ export function PakkaKarApp() {
     }
   };
 
+  const formatErr = useCallback(
+    (err: unknown) =>
+      localizeAppError(err, language, labels ?? EN_UI_LABELS),
+    [language, labels]
+  );
+
   const refreshVault = useCallback(
     async (sessionId: string) => {
       setVaultLoading(true);
@@ -210,17 +295,58 @@ export function PakkaKarApp() {
         setSession(nextVault.session);
         setGoals(nextVault.goals);
       } catch (err) {
-        setVaultError(err instanceof Error ? err.message : (labels?.errVaultRefresh ?? 'Error'));
+        setVaultError(formatErr(err));
       } finally {
         setVaultLoading(false);
       }
     },
-    [labels?.errVaultRefresh]
+    [formatErr]
+  );
+
+  const triggerOutcomeFromReplies = useCallback(
+    (replies: ChatMessage[], currentLabels: UiLabels | null) => {
+      const l = currentLabels ?? EN_UI_LABELS;
+      for (let i = replies.length - 1; i >= 0; i--) {
+        const msg = replies[i];
+        if (msg.cardType === 'verification_result' && msg.cardPayload) {
+          const payload = msg.cardPayload as VerificationResultCardPayload;
+          const outcomeKey = `verify:${payload.submissionId}:${payload.verdict}`;
+          if (handledOutcomeIdsRef.current.has(outcomeKey)) return;
+          handledOutcomeIdsRef.current.add(outcomeKey);
+          if (payload.verdict === 'verified') {
+            setBahiOutcome({
+              id: outcomeKey,
+              state: 'celebrating',
+              copy: `${l.bahiVerifiedShort}${payload.unlockedInr > 0 ? ` ${formatInr(payload.unlockedInr)}` : ''}`,
+            });
+          } else {
+            setBahiOutcome({
+              id: outcomeKey,
+              state: 'rejected',
+              copy: l.bahiRejectedShort,
+            });
+          }
+          return;
+        }
+        if (msg.cardType === 'downscale') {
+          const outcomeKey = `downscale:${msg.id}`;
+          if (handledOutcomeIdsRef.current.has(outcomeKey)) return;
+          handledOutcomeIdsRef.current.add(outcomeKey);
+          setBahiOutcome({
+            id: outcomeKey,
+            state: 'concerned',
+            copy: l.bahiOverload,
+          });
+          return;
+        }
+      }
+    },
+    []
   );
 
   const bootstrapSession = useCallback(async () => {
     setBootLoading(true);
-    setBootError(null);
+    setBootError(false);
     setApiError(null);
 
     const savedLangRaw = window.localStorage.getItem(LANG_STORAGE_KEY);
@@ -249,6 +375,15 @@ export function PakkaKarApp() {
             ensureUiLabels(sessionLang, api.translateUi),
             translateMessagesBatch(state.messages, sessionLang, msgCacheRef.current),
           ]);
+
+          for (const msg of localizedMsgs) {
+            if (msg.cardType === 'verification_result' && msg.cardPayload) {
+              const p = msg.cardPayload as VerificationResultCardPayload;
+              handledOutcomeIdsRef.current.add(`verify:${p.submissionId}:${p.verdict}`);
+            } else if (msg.cardType === 'downscale') {
+              handledOutcomeIdsRef.current.add(`downscale:${msg.id}`);
+            }
+          }
 
           setLanguage(sessionLang);
           setLabels(resolvedLabels);
@@ -290,8 +425,8 @@ export function PakkaKarApp() {
       setGoals(state.goals);
       setMessages(state.messages);
       setVault(nextVault);
-    } catch (err) {
-      setBootError(err instanceof Error ? err.message : 'Connection failed');
+    } catch {
+      setBootError(true);
     } finally {
       setBootLoading(false);
     }
@@ -319,6 +454,7 @@ export function PakkaKarApp() {
       window.localStorage.setItem(LANG_STORAGE_KEY, nextLang);
       syncDocumentLang(nextLang);
       setSwitchingToLang(null);
+      setActionError(null);
     } catch {
       // Keep previous language UI intact underneath until user retries or cancels
       setSwitchError(true);
@@ -348,13 +484,13 @@ export function PakkaKarApp() {
   );
 
   const handleMutationError = useCallback(
-    (err: unknown, fallback: string) => {
-      setActionError(err instanceof Error ? err.message : fallback);
+    (err: unknown) => {
+      setActionError(formatErr(err));
       if (err instanceof ApiError && err.statusCode === 409 && session) {
         void refreshVault(session.id);
       }
     },
-    [refreshVault, session]
+    [formatErr, refreshVault, session]
   );
 
   const handleSearchProgress = useCallback(
@@ -366,28 +502,33 @@ export function PakkaKarApp() {
         const res = await api.getProgress(session.id, query);
         setProgressCards(res.cards);
       } catch (err) {
-        setProgressError(
-          err instanceof Error ? err.message : (labels?.errProgressLoad ?? 'Error')
-        );
+        setProgressError(formatErr(err));
       } finally {
         setProgressLoading(false);
       }
     },
-    [labels?.errProgressLoad, session]
+    [formatErr, session]
   );
+
+  useEffect(() => {
+    if (progressOpen && session) {
+      void handleSearchProgress('');
+    }
+  }, [progressOpen, session, handleSearchProgress]);
 
   const handleSendText = async (text: string) => {
     if (!session) return;
     setActionError(null);
+    setBahiOutcome(null);
     setSendingChat(true);
     try {
       const res = await api.sendChat(session.id, text);
       setMessages((prev) => [...prev, res.userMessage, ...res.replies]);
       setSession(res.session);
+      triggerOutcomeFromReplies(res.replies, labels);
       await refreshVault(session.id);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : (labels?.errMsgFailed ?? 'Error');
-      setActionError(msg);
+      setActionError(formatErr(err));
       throw err;
     } finally {
       setSendingChat(false);
@@ -419,16 +560,18 @@ export function PakkaKarApp() {
       return;
     }
     setActionError(null);
+    setBahiOutcome(null);
     try {
       const res = await withColdStart('proof', () => api.submitProof(goalId, payload));
       setMessages((prev) => [...prev, ...res.messages]);
       setSession(res.session);
+      triggerOutcomeFromReplies(res.messages, labels);
       await refreshVault(session.id);
       if (res.messages.some((m) => m.cardType === 'verification_result')) {
         void handleSearchProgress('');
       }
     } catch (err) {
-      handleMutationError(err, labels?.errProofSubmit ?? 'Error');
+      handleMutationError(err);
     }
   };
 
@@ -439,6 +582,7 @@ export function PakkaKarApp() {
   }) => {
     if (!session) return;
     setActionError(null);
+    setBahiOutcome(null);
     try {
       const res = await withColdStart('first_step', () =>
         api.requestFirstStep(session.id, {
@@ -452,13 +596,14 @@ export function PakkaKarApp() {
       setSession(res.session);
       await refreshVault(session.id);
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : (labels?.errPdfProcess ?? 'Error'));
+      setActionError(formatErr(err));
     }
   };
 
   const handleRespondDownscale = async (envelopeId: string, accept: boolean) => {
     if (!session) return;
     setActionError(null);
+    setBahiOutcome(null);
     setBusyActionId(`downscale:${envelopeId}`);
     try {
       const res = await api.respondDownscale(session.id, { envelopeId, accept });
@@ -471,7 +616,7 @@ export function PakkaKarApp() {
       setSession(res.session);
       await refreshVault(session.id);
     } catch (err) {
-      handleMutationError(err, labels?.errDownscale ?? 'Error');
+      handleMutationError(err);
     } finally {
       setBusyActionId(null);
     }
@@ -483,6 +628,7 @@ export function PakkaKarApp() {
   ) => {
     if (!session) return;
     setActionError(null);
+    setBahiOutcome(null);
     setBusyActionId(`proof:${submissionId}`);
     try {
       const res = await withColdStart('followup', () =>
@@ -490,12 +636,13 @@ export function PakkaKarApp() {
       );
       setMessages((prev) => [...prev, ...res.messages]);
       setSession(res.session);
+      triggerOutcomeFromReplies(res.messages, labels);
       await refreshVault(session.id);
       if (res.messages.some((m) => m.cardType === 'verification_result')) {
         void handleSearchProgress('');
       }
     } catch (err) {
-      handleMutationError(err, labels?.errFollowup ?? 'Error');
+      handleMutationError(err);
     } finally {
       setBusyActionId(null);
     }
@@ -507,6 +654,7 @@ export function PakkaKarApp() {
   ) => {
     if (!session) return;
     setActionError(null);
+    setBahiOutcome(null);
     setBusyActionId(`proof:${submissionId}`);
     try {
       const res = await withColdStart('retake', () =>
@@ -514,12 +662,13 @@ export function PakkaKarApp() {
       );
       setMessages((prev) => [...prev, ...res.messages]);
       setSession(res.session);
+      triggerOutcomeFromReplies(res.messages, labels);
       await refreshVault(session.id);
       if (res.messages.some((m) => m.cardType === 'verification_result')) {
         void handleSearchProgress('');
       }
     } catch (err) {
-      handleMutationError(err, labels?.errRetake ?? 'Error');
+      handleMutationError(err);
     } finally {
       setBusyActionId(null);
     }
@@ -548,7 +697,7 @@ export function PakkaKarApp() {
       setSession(res.session);
       await refreshVault(session.id);
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : (labels?.errRecalibrate ?? 'Error'));
+      setActionError(formatErr(err));
     } finally {
       setBusyActionId(null);
     }
@@ -565,7 +714,7 @@ export function PakkaKarApp() {
         return next;
       });
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : (labels?.errVoiceSpeak ?? 'Error'));
+      setActionError(formatErr(err));
     } finally {
       setSpeakingMessageId(null);
     }
@@ -604,177 +753,334 @@ export function PakkaKarApp() {
     }
   };
 
-  // Splash gate: never render half-English UI when non-English is selected
+  const fillComposer = (text: string) => {
+    setPrefillRequest((prev) => ({ text, seq: (prev?.seq ?? 0) + 1 }));
+  };
+
+  // Derive single deterministic Bahi state + status copy
+  const activeRecording = composerRecording || cardRecording;
+  const activeLabels = labels ?? EN_UI_LABELS;
+
+  let bahiState: BahiState = 'idle';
+  let bahiStatusLine = activeLabels.bahiReady;
+
+  if (bootLoading || switchingToLang !== null) {
+    bahiState = bootError || switchError ? 'sleepy' : 'waking';
+    bahiStatusLine =
+      bootError || switchError
+        ? activeLabels.bahiReconnect
+        : bootSlow
+          ? activeLabels.wakingSlow
+          : activeLabels.wakingPassbook;
+  } else if (bootError || apiError || actionError) {
+    bahiState = 'sleepy';
+    bahiStatusLine = actionError ?? apiError ?? activeLabels.bahiReconnect;
+  } else if (activeRecording) {
+    bahiState = 'listening';
+    bahiStatusLine = activeLabels.bahiListening;
+  } else if (audioPlaying) {
+    bahiState = 'speaking';
+    bahiStatusLine = activeLabels.bahiSpeaking;
+  } else if (sendingChat || pendingProgress !== null) {
+    bahiState = 'thinking';
+    bahiStatusLine = pendingProgress
+      ? pendingProgress.slow
+        ? activeLabels.stillWorking
+        : activeLabels[getPendingLabelKey(pendingProgress.kind)]
+      : activeLabels.bahiWaiting;
+  } else if (bahiOutcome) {
+    bahiState = bahiOutcome.state;
+    bahiStatusLine = bahiOutcome.copy;
+  } else if (messages[messages.length - 1]?.cardType === 'first_step') {
+    bahiState = 'encouraging';
+    bahiStatusLine = activeLabels.bahiNudge;
+  } else if (messages.length === 0) {
+    bahiState = 'greeting';
+    bahiStatusLine = activeLabels.emptyHeading;
+  }
+
+  // "Opening the Passbook" Splash gate — never renders half-English UI
   if (bootLoading || !labels) {
-    const splashNative = bootLang ? getLanguageOption(bootLang).nativeName : 'PakkaKar';
+    const targetBootLang = bootLang ?? language;
+    const splashNative = getLanguageOption(targetBootLang).nativeName;
+    const bootStrings = getBootCriticalStrings(targetBootLang);
+    const statusCopy = bootError
+      ? bootStrings?.bahiReconnect
+      : bootSlow
+        ? bootStrings?.wakingSlow
+        : bootStrings?.wakingPassbook;
+
     return (
-      <div className="flex min-h-dvh w-full justify-center bg-[var(--bg-desktop)]">
-        <div className="flex h-dvh w-full flex-col items-center justify-center gap-4 bg-[var(--bg-canvas)] px-6 md:max-w-[760px] md:border-x md:border-[var(--border-hairline)]">
-          <span className="font-display text-[26px] font-semibold text-[var(--accent-primary)]">
+      <div className="flex min-h-dvh w-full items-center justify-center bg-[var(--bg-canvas)] px-5 py-8">
+        <div
+          role="status"
+          aria-live="polite"
+          aria-busy={!bootError}
+          className="flex w-full max-w-[360px] flex-col items-center rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-6 py-8 text-center shadow-[var(--shadow-overlay)]"
+        >
+          <span className="rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-1 text-[12px] font-medium text-[var(--ink-secondary)]">
             {splashNative}
           </span>
-          {bootError ? (
+
+          <div className="mt-5">
+            <Bahi state={bootError ? 'sleepy' : 'waking'} size={88} />
+          </div>
+
+          <h1 className="font-display mt-4 text-[22px] font-semibold text-[var(--accent-primary)]">
+            PakkaKar
+          </h1>
+
+          {statusCopy && (
+            <p className="mt-2 max-w-[28ch] text-[14.5px] leading-relaxed text-[var(--ink-secondary)]">
+              {statusCopy}
+            </p>
+          )}
+
+          {bootError && (
             <button
               type="button"
               onClick={() => void bootstrapSession()}
-              aria-label={splashNative}
-              className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-4 text-[var(--accent-primary)] transition-colors hover:bg-[var(--bg-subtle)]"
+              className="mt-5 inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[var(--accent-primary)] px-5 py-2.5 text-[14px] font-semibold text-[var(--on-accent)] transition-colors hover:bg-[var(--accent-primary-hover)]"
             >
-              <RefreshCw className="h-5 w-5" />
+              <RefreshCw className="h-4 w-4" />
+              <span>{bootStrings?.retry ?? splashNative}</span>
             </button>
-          ) : (
-            <Loader2
-              aria-label={splashNative}
-              className="h-6 w-6 animate-spin text-[var(--accent-primary)]"
-            />
           )}
         </div>
       </div>
     );
   }
 
-  const activeLabels = labels ?? getCachedUiLabels('en-IN') ?? EN_UI_LABELS;
+  const switchStrings = switchingToLang ? getBootCriticalStrings(switchingToLang) : null;
+  const compactPrimaryGoal = fundedGoals[0]?.goal ?? activeGoals[0] ?? null;
+  const compactPrimaryEnv = fundedGoals[0]?.envelope ?? null;
 
   return (
-    <div className="flex min-h-dvh w-full justify-center bg-[var(--bg-desktop)]">
-      <div className="relative flex h-dvh w-full flex-col bg-[var(--bg-canvas)] md:max-w-[760px] md:border-x md:border-[var(--border-hairline)]">
-        <VaultHeader
-          session={session}
-          bootLoading={bootLoading}
-          language={language}
+    <div className="relative flex h-dvh w-full flex-col bg-[var(--bg-canvas)]">
+      {/* Soft desktop gutter fades — no boxed borders */}
+      <div
+        aria-hidden="true"
+        className="agentic-gutter-fade-left pointer-events-none fixed inset-y-0 left-0 hidden w-[72px] xl:block"
+      />
+      <div
+        aria-hidden="true"
+        className="agentic-gutter-fade-right pointer-events-none fixed inset-y-0 right-0 hidden w-[72px] xl:block"
+      />
+
+      <VaultHeader
+        session={session}
+        bootLoading={bootLoading}
+        language={language}
+        labels={activeLabels}
+        mood={mood}
+        brightness={brightness}
+        onChangeMood={handleChangeMood}
+        onChangeBrightness={handleChangeBrightness}
+        onChangeLanguage={handleLanguageChange}
+        switchingLanguage={switchingToLang !== null}
+        onOpenVault={(trigger) => {
+          drawerOpenerRef.current = trigger;
+          setVaultOpen(true);
+          if (session) void refreshVault(session.id);
+        }}
+        onOpenProgress={(trigger) => {
+          drawerOpenerRef.current = trigger;
+          setProgressOpen(true);
+        }}
+      />
+
+      <div className="relative mx-auto flex min-h-0 w-full max-w-[1280px] flex-1 gap-6 px-0 sm:px-3 md:px-6 xl:gap-8">
+        <BahiRail
+          bahiState={bahiState}
+          statusLine={bahiStatusLine}
+          hasActiveGoal={activeGoals.length > 0}
+          hasFundedGoal={fundedGoals.length > 0}
+          mood={mood}
           labels={activeLabels}
-          onChangeLanguage={handleLanguageChange}
-          switchingLanguage={switchingToLang !== null}
+          onFillPrompt={fillComposer}
+        />
+
+        {/* Center seamless chat reading column */}
+        <div className="relative mx-auto flex min-h-0 w-full max-w-[704px] flex-1 flex-col">
+          {/* Tablet / medium desktop (900-1199px) folded goal bar */}
+          {compactPrimaryGoal && (
+            <div className="hidden items-center justify-between gap-3 border-b border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-2 text-[12.5px] lg:flex xl:hidden">
+              <span className="truncate font-medium text-[var(--ink-primary)]">
+                {compactPrimaryGoal.title}
+              </span>
+              <div className="flex shrink-0 items-center gap-2">
+                {compactPrimaryEnv ? (
+                  <button
+                    type="button"
+                    onClick={() => setProofTriggerSeq((s) => s + 1)}
+                    className="tabular-nums min-h-[36px] rounded-lg bg-[var(--accent-primary)] px-3 text-[12px] font-semibold text-[var(--on-accent)] hover:bg-[var(--accent-primary-hover)]"
+                  >
+                    {activeLabels.contextSubmitProof} · {formatInr(compactPrimaryEnv.amountInr)}
+                  </button>
+                ) : (
+                  <span className="text-[var(--ink-muted)]">{activeLabels.noStakeToday}</span>
+                )}
+              </div>
+            </div>
+          )}
+
+          {apiError && (
+            <div
+              role="alert"
+              className="mx-2 mt-2 flex items-center justify-between gap-2 rounded-xl border border-[var(--state-danger)]/30 bg-[var(--state-danger-bg)] px-4 py-2.5 text-[13px] text-[var(--state-danger)]"
+            >
+              <span className="flex items-center gap-2">
+                <Bahi state="sleepy" size={24} />
+                <WifiOff className="h-4 w-4 shrink-0" />
+                <span>{apiError}</span>
+              </span>
+              <button
+                type="button"
+                onClick={() => void bootstrapSession()}
+                className="inline-flex min-h-[36px] shrink-0 items-center gap-1 rounded-lg bg-[var(--bg-surface)] px-3 py-1 text-[12px] font-semibold text-[var(--state-danger)]"
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+                <span>{activeLabels.retry}</span>
+              </button>
+            </div>
+          )}
+
+          {actionError && !apiError && (
+            <div
+              role="alert"
+              className="mx-2 mt-2 flex items-center justify-between gap-2 rounded-xl border border-[var(--state-warn)]/30 bg-[var(--state-warn-bg)] px-4 py-2.5 text-[13px] text-[var(--state-warn)]"
+            >
+              <span className="flex items-center gap-2">
+                <Bahi state="sleepy" size={22} />
+                <span>{actionError}</span>
+              </span>
+              <button
+                type="button"
+                onClick={() => setActionError(null)}
+                aria-label={activeLabels.cancel}
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          )}
+
+          <ChatStream
+            messages={messages}
+            language={language}
+            mood={mood}
+            labels={activeLabels}
+            sendingChat={sendingChat}
+            pendingProgress={pendingProgress}
+            resolvedProofMessageIds={resolvedProofMessageIds}
+            decidedEnvelopes={decidedEnvelopes}
+            envelopesById={envelopesById}
+            recalibratedMessageIds={recalibratedMessageIds}
+            busyActionId={busyActionId}
+            speakingMessageId={speakingMessageId}
+            spokenAudioUrls={spokenAudioUrls}
+            onSpeakMessage={handleSpeakMessage}
+            onAudioPlayingChange={setAudioPlaying}
+            onPrefillComposer={fillComposer}
+            onSendSuggestion={(text) => {
+              void handleSendText(text).catch(() => {});
+            }}
+            cardActions={{
+              onRespondDownscale: handleRespondDownscale,
+              onSubmitFollowup: handleSubmitFollowup,
+              onSubmitRetake: handleSubmitRetake,
+              onRecalibrate: handleRecalibrate,
+              onOpenRetakeCamera: (submissionId) =>
+                setCameraTarget({ mode: 'retake', submissionId }),
+              onRecordingChange: setCardRecording,
+              onAudioPlayingChange: setAudioPlaying,
+            }}
+          />
+
+          <ChatComposer
+            disabled={!session || bootLoading || switchingToLang !== null}
+            busy={sendingChat || pendingProgress !== null}
+            language={language}
+            labels={activeLabels}
+            fundedGoals={fundedGoals}
+            hasActiveGoals={activeGoals.length > 0}
+            proofBlockedHint={proofBlockedHint}
+            selectedGoalId={selectedGoalId}
+            prefillRequest={prefillRequest}
+            proofTriggerSeq={proofTriggerSeq}
+            onSelectGoal={setSelectedGoalId}
+            onSendText={handleSendText}
+            onTranscribeAudio={handleTranscribeAudio}
+            onSubmitProofImage={handleSubmitProofImage}
+            onSubmitPdfFirstStep={handleSubmitPdfFirstStep}
+            onOpenCamera={handleOpenComposerCamera}
+            onRecordingChange={setComposerRecording}
+          />
+
+          {/* Atomic language-switch overlay: holds old language intact underneath */}
+          {switchingToLang !== null && (
+            <div
+              role="status"
+              aria-busy={!switchError}
+              aria-live="polite"
+              className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-3 bg-[var(--bg-canvas)]/92 px-6 text-center backdrop-blur-[2px]"
+            >
+              <Bahi state={switchError ? 'sleepy' : 'waking'} size={76} />
+              <span className="font-display text-[22px] font-semibold text-[var(--accent-primary)]">
+                {getLanguageOption(switchingToLang).nativeName}
+              </span>
+              <p className="max-w-[28ch] text-[13.5px] text-[var(--ink-secondary)]">
+                {switchError
+                  ? switchStrings?.bahiReconnect ?? activeLabels.bahiReconnect
+                  : bootSlow
+                    ? switchStrings?.wakingSlow ?? activeLabels.wakingSlow
+                    : switchStrings?.wakingPassbook ?? activeLabels.wakingPassbook}
+              </p>
+              {switchError && (
+                <div className="mt-1 flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void executeLanguageSwitch(switchingToLang)}
+                    aria-label={activeLabels.retry}
+                    className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-[var(--accent-primary)] px-4 text-[13.5px] font-semibold text-[var(--on-accent)] transition-colors hover:bg-[var(--accent-primary-hover)]"
+                  >
+                    <RefreshCw className="h-4 w-4" />
+                    <span>{switchStrings?.retry ?? activeLabels.retry}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSwitchingToLang(null);
+                      setSwitchError(false);
+                    }}
+                    aria-label={activeLabels.cancel}
+                    className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-4 text-[var(--ink-primary)] transition-colors hover:bg-[var(--bg-subtle)]"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        <ContextRail
+          session={session}
+          activeGoals={activeGoals}
+          fundedGoals={fundedGoals}
+          labels={activeLabels}
+          onTriggerProof={() => setProofTriggerSeq((s) => s + 1)}
+          onTriggerStartChat={() => fillComposer(activeLabels.askBahiPromptGoal)}
           onOpenVault={(trigger) => {
             drawerOpenerRef.current = trigger;
             setVaultOpen(true);
             if (session) void refreshVault(session.id);
           }}
-          onOpenProgress={(trigger) => {
+          onOpenNotes={(trigger) => {
             drawerOpenerRef.current = trigger;
             setProgressOpen(true);
           }}
         />
-
-        {apiError && (
-          <div
-            role="alert"
-            className="flex items-center justify-between gap-2 border-b border-[var(--state-danger)]/25 bg-[var(--state-danger-bg)] px-4 py-2 text-[12.5px] text-[var(--state-danger)]"
-          >
-            <span className="flex items-center gap-1.5">
-              <WifiOff className="h-4 w-4 shrink-0" />
-              <span>{apiError}</span>
-            </span>
-            <button
-              type="button"
-              onClick={() => void bootstrapSession()}
-              className="inline-flex min-h-[36px] shrink-0 items-center gap-1 rounded-md bg-white px-2.5 py-1 text-[12px] font-semibold text-[var(--state-danger)]"
-            >
-              <RefreshCw className="h-3.5 w-3.5" />
-              <span>{activeLabels.retry}</span>
-            </button>
-          </div>
-        )}
-
-        {actionError && !apiError && (
-          <div
-            role="alert"
-            className="flex items-center justify-between gap-2 border-b border-[var(--state-warn)]/25 bg-[var(--state-warn-bg)] px-4 py-2 text-[12.5px] text-[var(--state-warn)]"
-          >
-            <span>{actionError}</span>
-            <button
-              type="button"
-              onClick={() => setActionError(null)}
-              aria-label={activeLabels.cancel}
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-        )}
-
-        <ChatStream
-          messages={messages}
-          language={language}
-          labels={activeLabels}
-          sendingChat={sendingChat}
-          pendingProgress={pendingProgress}
-          resolvedProofMessageIds={resolvedProofMessageIds}
-          decidedEnvelopes={decidedEnvelopes}
-          envelopesById={envelopesById}
-          recalibratedMessageIds={recalibratedMessageIds}
-          busyActionId={busyActionId}
-          speakingMessageId={speakingMessageId}
-          spokenAudioUrls={spokenAudioUrls}
-          onSpeakMessage={(msg) => void handleSpeakMessage(msg)}
-          onPrefillComposer={(text) =>
-            setPrefillRequest((prev) => ({ text, seq: (prev?.seq ?? 0) + 1 }))
-          }
-          cardActions={{
-            onRespondDownscale: handleRespondDownscale,
-            onSubmitFollowup: handleSubmitFollowup,
-            onSubmitRetake: handleSubmitRetake,
-            onRecalibrate: handleRecalibrate,
-            onOpenRetakeCamera: (submissionId) =>
-              setCameraTarget({ mode: 'retake', submissionId }),
-          }}
-        />
-
-        <ChatComposer
-          disabled={!session || bootLoading || switchingToLang !== null}
-          busy={sendingChat || pendingProgress !== null}
-          labels={activeLabels}
-          fundedGoals={fundedGoals}
-          hasActiveGoals={activeGoals.length > 0}
-          proofBlockedHint={proofBlockedHint}
-          selectedGoalId={selectedGoalId}
-          prefillRequest={prefillRequest}
-          onSelectGoal={setSelectedGoalId}
-          onSendText={handleSendText}
-          onTranscribeAudio={handleTranscribeAudio}
-          onSubmitProofImage={handleSubmitProofImage}
-          onSubmitPdfFirstStep={handleSubmitPdfFirstStep}
-          onOpenCamera={handleOpenComposerCamera}
-        />
-
-        {/* Atomic language-switch overlay: holds old language intact underneath until target is ready */}
-        {switchingToLang !== null && (
-          <div
-            role="status"
-            aria-busy={!switchError}
-            aria-live="polite"
-            className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-4 bg-[var(--bg-canvas)]/90 px-6 backdrop-blur-[2px]"
-          >
-            <span className="font-display text-[24px] font-semibold text-[var(--accent-primary)]">
-              {getLanguageOption(switchingToLang).nativeName}
-            </span>
-            {switchError ? (
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => void executeLanguageSwitch(switchingToLang)}
-                  aria-label={activeLabels.retry}
-                  className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl bg-[var(--accent-primary)] px-4 text-white transition-colors hover:bg-[var(--accent-primary-hover)]"
-                >
-                  <RefreshCw className="h-4 w-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSwitchingToLang(null);
-                    setSwitchError(false);
-                  }}
-                  aria-label={activeLabels.cancel}
-                  className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-4 text-[var(--ink-primary)] transition-colors hover:bg-[var(--bg-subtle)]"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-            ) : (
-              <Loader2 className="h-6 w-6 animate-spin text-[var(--accent-primary)]" />
-            )}
-          </div>
-        )}
       </div>
 
       <VaultDrawer

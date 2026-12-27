@@ -1,3 +1,4 @@
+import { ApiError } from './api';
 import type { UiLabelKey, UiLabels } from './i18n';
 import type {
   CardPayload,
@@ -308,6 +309,14 @@ export function collectTranslatableStringsBySource(
     if (message.cardPayload) {
       collectPayloadStrings(message.cardPayload, null, set);
     }
+    if (Array.isArray(message.suggestions)) {
+      for (const s of message.suggestions) {
+        if (isTranslatableCardString(s)) {
+          const trimmed = s.trim();
+          if (trimmed.length <= 1000) set.add(trimmed);
+        }
+      }
+    }
   }
 
   const out = new Map<string, string[]>();
@@ -340,12 +349,69 @@ export function applyMessageTranslations(
       ) as CardPayload)
     : null;
 
+  const translatedSuggestions = Array.isArray(message.suggestions)
+    ? message.suggestions.map((s) =>
+        isTranslatableCardString(s)
+          ? cache.get(translationCacheKey(sourceLang, targetLang, s.trim())) ?? s
+          : s
+      )
+    : undefined;
+
   return {
     ...message,
     language: targetLang,
     text: translatedText,
     cardPayload: translatedPayload,
+    ...(translatedSuggestions ? { suggestions: translatedSuggestions } : {}),
   };
+}
+
+export function localizeAppError(
+  err: unknown,
+  language: LanguageCode,
+  labels: Pick<
+    UiLabels,
+    | 'errConnectApi'
+    | 'errValidation'
+    | 'errNotFound'
+    | 'errInvalidState'
+    | 'errDuplicate'
+    | 'errRateLimited'
+    | 'errAiUnavailable'
+    | 'errInternal'
+  >
+): string {
+  if (err instanceof ApiError) {
+    const cleanEnglishMsg =
+      language === 'en-IN' &&
+      err.message &&
+      !/unreadable|unexpected server response|failed to fetch/i.test(err.message);
+
+    switch (err.code) {
+      case 'VALIDATION_FAILED':
+        return cleanEnglishMsg ? err.message : labels.errValidation;
+      case 'NOT_FOUND':
+      case 'SESSION_NOT_FOUND':
+      case 'GOAL_NOT_FOUND':
+      case 'PROOF_NOT_FOUND':
+      case 'ENVELOPE_NOT_FOUND':
+        return labels.errNotFound;
+      case 'INVALID_STATE':
+        return cleanEnglishMsg ? err.message : labels.errInvalidState;
+      case 'DUPLICATE_RESOURCE':
+        return labels.errDuplicate;
+      case 'RATE_LIMITED':
+        return labels.errRateLimited;
+      case 'SARVAM_UNAVAILABLE':
+      case 'PROVIDER_UNAVAILABLE':
+        return labels.errAiUnavailable;
+      case 'NETWORK_UNAVAILABLE':
+        return labels.errConnectApi;
+      default:
+        return labels.errInternal;
+    }
+  }
+  return labels.errConnectApi;
 }
 
 export async function withTransientRetry<T>(

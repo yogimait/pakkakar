@@ -6,11 +6,13 @@ import {
   extractBase64FromDataUrl,
   getFundedGoals,
   istDateKey,
+  localizeAppError,
   translationCacheKey,
   validateUploadFile,
 } from '../helpers';
-import { ensureUiLabels } from '../i18n';
+import { EN_UI_LABELS, ensureUiLabels, getBootCriticalStrings, getUniqueLabelCount } from '../i18n';
 import { detectBrowserLanguage } from '../languages';
+import { isThemeBrightness, isThemeMood, resolveBrightness } from '../themes';
 import type { ChatMessage, EnvelopeDto, GoalDto } from '../types';
 
 describe('API envelope and media helpers', () => {
@@ -87,6 +89,27 @@ describe('Language detection and UI label localization', () => {
     expect(failedOnce).toBe(true);
     expect(labels.vaultBtn).toBe('[ta] Vault');
   });
+  it('keeps UI label batch under 200 unique strings and bundles critical boot copy', () => {
+    expect(getUniqueLabelCount()).toBeLessThanOrEqual(200);
+    expect(getBootCriticalStrings('hi-IN')?.wakingPassbook).toContain('बही');
+    expect(getBootCriticalStrings('en-IN')?.wakingPassbook).toBe('Opening your passbook…');
+  });
+
+  it('localizes error codes and hides raw English parser text in non-English UI', () => {
+    const rawErr = new ApiError('SARVAM_UNAVAILABLE', 'The AI returned an unreadable response.', 503);
+    expect(localizeAppError(rawErr, 'hi-IN', EN_UI_LABELS)).toBe(EN_UI_LABELS.errAiUnavailable);
+    expect(localizeAppError(rawErr, 'en-IN', EN_UI_LABELS)).toBe(EN_UI_LABELS.errAiUnavailable);
+    expect(localizeAppError(new Error('Failed to fetch'), 'hi-IN', EN_UI_LABELS)).toBe(EN_UI_LABELS.errConnectApi);
+  });
+
+  it('resolves theme mood and system/light/dark brightness safely', () => {
+    expect(isThemeMood('focus')).toBe(true);
+    expect(isThemeMood('other')).toBe(false);
+    expect(isThemeBrightness('dark')).toBe(true);
+    expect(resolveBrightness('system', true)).toBe('dark');
+    expect(resolveBrightness('system', false)).toBe('light');
+    expect(resolveBrightness('light', true)).toBe('light');
+  });
 });
 
 describe('File validation and message translation helpers', () => {
@@ -138,6 +161,7 @@ describe('File validation and message translation helpers', () => {
           },
         ],
       },
+      suggestions: ['Start 2 pages'],
       createdAt: '2026-01-01T00:00:00.000Z',
     };
 
@@ -145,6 +169,7 @@ describe('File validation and message translation helpers', () => {
     const strings = grouped.get('en-IN') ?? [];
     expect(strings).toContain('Hello there');
     expect(strings).toContain('Image uniqueness');
+    expect(strings).toContain('Start 2 pages');
     expect(strings).not.toContain('verified');
     expect(strings).not.toContain('dhash');
     expect(strings).not.toContain('/api/v1/media/audio/abc.wav');
@@ -152,10 +177,12 @@ describe('File validation and message translation helpers', () => {
     const cache = new Map<string, string>([
       [translationCacheKey('en-IN', 'hi-IN', 'Hello there'), 'नमस्ते'],
       [translationCacheKey('en-IN', 'hi-IN', 'Image uniqueness'), 'छवि विशिष्टता'],
+      [translationCacheKey('en-IN', 'hi-IN', 'Start 2 pages'), '2 पन्ने शुरू करें'],
     ]);
     const translated = applyMessageTranslations(msg, 'hi-IN', cache);
     expect(translated.language).toBe('hi-IN');
     expect(translated.text).toBe('नमस्ते');
+    expect(translated.suggestions).toEqual(['2 पन्ने शुरू करें']);
     const payload = translated.cardPayload as {
       verdict: string;
       steps: { key: string; label: string; status: string }[];

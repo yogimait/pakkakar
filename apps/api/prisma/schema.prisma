@@ -133,6 +133,7 @@ model Message {
   audioUrl        String?
   cardType        String?
   cardPayloadJson Json?
+  suggestionsJson Json?
   createdAt       DateTime    @default(now())
 
   session Session @relation(fields: [sessionId], references: [id], onDelete: Cascade)

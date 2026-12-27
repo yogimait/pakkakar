@@ -39,6 +39,7 @@ Health: live API returns `sarvamProvider: "live"`, mock test API returns `sarvam
 | Vault rules | `apps/api/src/vault/ledger.logic.spec.ts` | Budget split, escrow invariant, over-unlock/forfeit rejection, hash chain, verdict thresholds, retake finality, dHash distance |
 | dHash pipeline | `apps/api/src/proof/dhash.spec.ts` | Stable hash, JPEG re-encode closeness, distinct image rejection, JPEG data URI, non-image rejection |
 | Mock chat guards | `apps/api/src/sarvam/sarvam.mock.spec.ts` | Gibberish is not meaningful in onboarding, 3 meaningful turns diagnose, post-onboarding intent routing (gibberish/excuse/stuck), overload heuristics, Prism heuristic zero false unlock on unrelated answer, short answer borderline |
+| 105B JSON robustness | `apps/api/src/sarvam/json.spec.ts` | First valid object from model output; ignores trailing prose (the phone `unreadable response` production bug), two objects, code fences, braces inside strings; rejects invalid output |
 | API E2E smoke | `tools/smoke-test.mjs` | **16 checks**: health/envelope, onboarding + gibberish guard + intent routing, goal + envelope, proof happy path + progress, downscale accept + rollover, duplicate reject, retake verify/reject/cap, unfunded goal 409, language persistence endpoint, invalid language 400s, first-step WAV, voice, ledger chain/invariant |
 | Eval Suite A | `evals/run-evals.mjs` | 9 overload vs avoidance cases: genuine overload produces `downscale`, avoidance does not |
 | Eval Suite B | `evals/run-evals.mjs` | 10 Indian languages (`hi-IN, mr-IN, ta-IN, te-IN, bn-IN, gu-IN, kn-IN, ml-IN, pa-IN, od-IN`): Mayura translate + Bulbul TTS + Saaras STT round-trip |
@@ -48,8 +49,17 @@ Health: live API returns `sarvamProvider: "live"`, mock test API returns `sarvam
 ## Verification log (2026-12-27)
 
 **Unit/static**
-- API Jest: 3 suites, **23/23 tests passed**; API typecheck + Nest build passed.
-- Web: typecheck passed, ESLint passed, Vitest **11/11**, production build passed, Impeccable detector exit 0 (`[]`).
+- API Jest: 4 suites, **28/28 tests passed** (ledger logic, dHash, mock chat guards, 105B JSON robustness); API typecheck + Nest build passed.
+- Web: typecheck passed, ESLint passed, Vitest **14/14**, production build passed, Impeccable detector exit 0 (`[]`).
+
+**Personality release — Bahi mascot, themes, loader, suggestions (T08, later 2026-12-27)**
+- Bahi (बही) animated original SVG mascot with 11 states (idle, greeting, listening, thinking, speaking, encouraging, verified, rejected, overload, sleepy, waking) driven by real mic/pending/audio/proof/downscale/error state; interactive hover/focus tilt + "Ask Bahi" goal-aware prompt panel that fills the composer; favicon updated; reduced-motion static poses; `aria-hidden` decorative.
+- "Opening the Passbook" splash: ledger + Bahi tab, fold opening + ruled line sweep; bundled hi-IN/en-IN boot strings; slow-connection copy after 8 s for Render cold start; sleepy Bahi + Retry on failure.
+- Fluid desktop layout: left Bahi companion rail + right focus/context rail (today's goal, funded amount / no stake, next action, streak, verified notes) around an open chat column with soft gutter fades (no boxed shell borders); tablet folds to companion rail; mobile clean chat column with small Bahi.
+- 6 themes: Passbook / Focus / Library × System / Light / Dark with pre-paint init script, persisted, no theme flash; dark mode tokens verified; Focus quiets secondary motion/tips.
+- `ChatMessage.suggestions` quick-reply chips rendered under assistant messages (tap sends in-message language); `localizeAppError` maps API error codes to localized friendly errors with Retry (no raw English errors in Hindi UI).
+- Checks: web typecheck, ESLint, Vitest **14/14**, next build, Impeccable exit 0 (`[]`); mock Edge E2E passed (loader 8 s slow copy + sleepy retry, all 6 themes pre-paint, rails, suggestion chips, drawers, proof, PDF, voice); live hi-IN check on existing session passed: `/translate/ui` clean, Hindi reply + suggestions `["शुरू कर दिया","मदद चाहिए"]`, 0 English flash, forced 503 `SARVAM_UNAVAILABLE` showed localized Hindi alert.
+- Screenshots: `docs/screenshots/{desktop-light,desktop-dark,mobile-chat,mobile-dark,loader,mascot-states}.png` (+ vault/progress drawers).
 
 **Mock test mode (explicit, port 4010)**
 - Smoke **16/16 passed** (includes gibberish-onboarding guard, language endpoint, intent routing).
@@ -60,6 +70,10 @@ Health: live API returns `sarvamProvider: "live"`, mock test API returns `sarvam
 - Suite A: **9/9** overload vs avoidance cases correct with real 105B intent + Prism (`Exam tomorrow`, Hinglish exam pressure, fever, travel, family emergency -> downscale; bored, postponing, reels, reluctant -> no downscale).
 - Suite B: **10/10** languages passed real Mayura translate + Bulbul v4 Flash TTS (WAV duration checked) + Saaras v4 STT round-trip.
 - Suite C: **12/12** anti-cheat invariants passed. Honest outcomes on a synthetic illustrated study-notes image: follow-up question grounded in real OCR (`Which gas is released as a by-product during photosynthesis?`); first verdict `clarify` 84% (no unlock); fresh retake rejected 14% / 18%; duplicate retake deterministic reject; unrelated answer rejected 19%; duplicate image rejected confidence 0 dHash failed; empty/whitespace/early-retake/replay all 400/409; unreadable image 400; balances invariant always held. No live verified unlock occurred on the synthetic image because Clef rated its authenticity low — that is the anti-cheat working, not a product failure.
+
+**Phone production bug fix + personality backend (2026-12-27 later)**
+- Root cause of phone error `The AI returned an unreadable response. Please try again.` (Render logs): 105B emitted extra non-whitespace text after the JSON object (`SyntaxError: Unexpected non-whitespace character after JSON at position 345`). Fixed: `parseJsonObject` now scans for the first valid balanced object (tolerant of trailing prose/second object/code fences, 5 unit tests); `chatJson` retries parse once; `analyzeOnboarding`/`analyzeMessage` fall back to a real plain-text 105B reply (localized clarifying/general response, no fake diagnosis/state) instead of surfacing an error. Backend keeps max_tokens 850–900.
+- Personalization/interactivity: `ChatMessage.suggestions: string[]` (0–3 quick-reply chips in message language from LLM, persisted in `Message.suggestionsJson`); `analyzeMessage` now gets authoritative active goal, procrastination pattern, streak and vault balances and is instructed to answer "my goals/progress" from context, never ask "which goal?" when a goal exists. Live tested: hi-IN "मेरे लक्ष्य क्या हैं..." -> hi-IN reply + Hindi suggestions `["मेरा लक्ष्य है","मैं फंसा हूँ"]`.
 
 **Live backend localization/intent check (lead)**
 - `POST /sessions { preferredLanguage: 'hi-IN' }`; gibberish `asdkjh qweqwe zxcv` -> Hindi clarifying reply (68 Devanagari chars, 0 Latin words), no card, onboarding turn not consumed; 3 meaningful Hindi turns -> Devanagari replies each turn, diagnosis card in Hindi (`blank_page_freeze`), goal title in Hindi (`आज 10 पन्ने पढ़ना`), envelope ₹20; post-onboarding gibberish -> Hindi clarifying reply; `POST /sessions/:id/recalibrate keep_going` -> deterministic message translated by Mayura into Hindi; `POST /sessions/:id/language` -> 201 + updated session; invalid language -> 400 `VALIDATION_FAILED`.

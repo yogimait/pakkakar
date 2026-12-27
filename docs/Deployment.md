@@ -1,6 +1,6 @@
 # Deployment (Render + Vercel + PostgreSQL)
 
-Status: **deployed 2026-12-27; latest code release `34b2674` (Bhai rename, `Pakkaकर` wordmark + mini mascot, coffee Library theme) live.** Render deploy `dep-dcodnqmk1f9s73bdp48g` (manual API deploy required — auto-deploy from push did not fire); Vercel production deploy built from the same commit. Earlier releases: `1f09c98` (`dep-dcocn6qvcj2c7383kfo0`), `f220731` (`dep-dcobjuuk1f9s73b7hafg`), `f99b766` (`dep-dcobei7b9u1s73edbn30`).
+Status: **deployed 2026-12-27; latest code release `2dc3cdb` (cross-layer E2E suites + multilingual/validation/UI fixes) live.** Render deploy `dep-dcoedmvb9u1s73elv5t0` (manual API deploy required — auto-deploy from push did not fire); Vercel production deploy built from the same commit. Previous release `34b2674` (`dep-dcodnqmk1f9s73bdp48g`); earlier releases: `1f09c98` (`dep-dcocn6qvcj2c7383kfo0`), `f220731` (`dep-dcobjuuk1f9s73b7hafg`), `f99b766` (`dep-dcobei7b9u1s73edbn30`).
 
 | Resource | URL / ID |
 |---|---|
@@ -71,6 +71,7 @@ flowchart LR
 - [x] Deployed Vercel bundle (latest `f220731`): contains `translate/ui` localization path and Render API URL; contains no "Try Live Demo"/demo-bar text; HTTP 200.
 - [x] Deployed `POST /api/v1/translate/ui` (one 105B call for all UI labels + cache): 6 Hindi labels first call 1.6 s cold, cached call 0.3 s: `["वॉल्ट","नोट्स","अनलॉक्ड","सिमुलेटेड वॉल्ट","लॉक्ड","जब्त"]`. Fixes the Mayura per-label 429 rate-limit storm found while localizing UI chrome.
 - [x] Deployed personality release `1f09c98`: `/health` live; `/api/v1/demo/presets` 404; deployed hi-IN gibberish message -> HTTP 201 `language: hi-IN`, Hindi reply `नमस्ते! आज आपका कौन सा एक काम या लक्ष्य पूरा करना है?` with Hindi `suggestions: ["पढ़ाई शुरू करनी है","काम का लक्ष्य बताएं"]`, 0 Latin words; Vercel HTTP 200 bundle contains `passbook` loader, `Bhai`, `suggestions`, and `Appearance`/theme markers.
+- [x] Deployed `2dc3cdb` (E2E release, Render `dep-dcoedmvb9u1s73elv5t0` + Vercel): `/health` 200 `sarvamProvider: "live"` (386 ms warm); `/api/v1/demo/presets` 404 `NOT_FOUND`; CORS preflight `https://pakkakar.vercel.app` 204 with matching `Access-Control-Allow-Origin`, unrelated origin gets no allow-origin; `POST /sessions {pa-IN}` 201 deposit ₹200; invalid proof MIME (`application/pdf` with PNG bytes) 400 `VALIDATION_FAILED` before any provider call; corrupt first-step PDF 400 `VALIDATION_FAILED`; malformed JSON 400 envelope; Vercel web 200 title `PakkaKar — Passbook Ledger Accountability`, bundle markers for coffee hexes (`#F3E9DD/#6F4E37/#1B1410/#D9A066`), `translate/ui`, Render API URL, `Ask Bhai`, `पासबुक` present, no demo/preset strings, no old mascot name.
 - [ ] Real verified proof with a fresh real photo on desktop/mobile HTTPS (synthetic eval note honestly got clarify 84%, no unlock; local live pipeline verified all 7 products).
 - [ ] Language switch visual check on deployed URL (frontend local live E2E passed no-flash Hindi onboarding + hi->en atomic switch; mock full flows passed; deployed bundle verified).
 - [ ] Real mobile camera/mic over HTTPS (camera/mic components verified locally via Edge E2E).

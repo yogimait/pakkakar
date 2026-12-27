@@ -6,34 +6,49 @@ PakkaKar is a decoupled monorepo: a mobile-first Next.js chat/PWA client talks t
 
 ```mermaid
 flowchart LR
-  subgraph Web["apps/web — Next.js 15 PWA (port 3100)"]
-    UI[Chat stream + cards]
-    VaultStrip[Vault strip + drawers]
-    DemoBar[4-scenario demo bar]
-    Client[lib/api.ts envelope client]
+  subgraph Web["apps/web - Next.js 15 PWA (port 3100)"]
+    UI["Chat UI + cards + suggestion chips"]
+    VaultStrip["Vault + Progress drawers"]
+    Theme["6 themes + localized UI labels"]
+    Client["lib/api.ts envelope client"]
   end
-  subgraph API["apps/api — NestJS 11 (port 4000)"]
-    Ctrl[Controllers + ValidationPipe]
-    Chat[ChatService LLM onboarding + intents]
-    Vault[VaultService + hash-chained ledger]
-    Proof[ProofService 5-layer gate]
-    First[FirstStepService]
-    Loc[LocalizationService Mayura]
-    Voice[Voice/Translate/Media]
-    Sarvam[SarvamService live | explicit mock test mode]
+  subgraph API["apps/api - NestJS 11 (port 4000)"]
+    Ctrl["Controllers + ValidationPipe"]
+    Chat["ChatService (onboarding + intents)"]
+    Vault["VaultService + hash-chained ledger"]
+    Proof["ProofService (5-layer gate)"]
+    First["FirstStepService"]
+    Loc["LocalizationService"]
+    Voice["Voice / Translate / Media"]
+    SarvamSvc["SarvamService (live or explicit mock test mode)"]
   end
-  PG[(PostgreSQL via Prisma)]
+  PG[(PostgreSQL 18 via Prisma)]
   FS[(storage/audio WAV cache)]
-  SarvamAI[Sarvam AI APIs]
+  SarvamAI["Sarvam AI APIs"]
 
-  Web -->|JSON envelope| Ctrl
-  Ctrl --> Chat & Vault & Proof & First & Voice
-  Chat & Vault & Proof & First --> PG
-  Chat & Vault & Proof & First --> Loc
-  Loc --> Sarvam
+  UI --> Client
+  VaultStrip --> Client
+  Theme --> Client
+  Client -->|JSON envelope| Ctrl
+  Ctrl --> Chat
+  Ctrl --> Vault
+  Ctrl --> Proof
+  Ctrl --> First
+  Ctrl --> Voice
+  Chat --> PG
+  Vault --> PG
+  Proof --> PG
+  First --> PG
+  Chat --> Loc
+  Vault --> Loc
+  Chat --> SarvamSvc
+  Proof --> SarvamSvc
+  First --> SarvamSvc
+  Voice --> SarvamSvc
+  Loc --> SarvamSvc
   Voice --> FS
-  Sarvam --> FS
-  Sarvam -. live .-> SarvamAI
+  SarvamSvc --> FS
+  SarvamSvc -.->|live API calls| SarvamAI
 ```
 
 - **Web (`apps/web`)**: single-page chat shell (`PakkaKarApp`), sticky vault strip, composer (text, mic via MediaRecorder, camera/file upload), six inline cards (`MessageCard`), Vault Ledger drawer, Progress Vault drawer, demo bar, 10-language switcher, cold-start progress lines, PWA manifest. `lib/api.ts` is the only network layer and unwraps the `{status, statusCode, data}` envelope.
@@ -60,17 +75,21 @@ Pure deterministic logic lives outside Nest so it is unit-tested without a datab
 ```mermaid
 stateDiagram-v2
   [*] --> Onboarding: new session
-  Onboarding --> Onboarding: gibberish/off-topic -> clarify reply, turn NOT counted
-  Onboarding --> Onboarding: meaningful msg 1-2 -> LLM next question
-  Onboarding --> Diagnosed: meaningful msg 3 -> diagnosis card + goal + today envelope
-  Diagnosed --> ClarifyReply: gibberish/off-topic detected by LLM intent
-  Diagnosed --> DownscaleOffer: excuse intent + Prism says genuine overload
+  Onboarding --> Onboarding: gibberish or off-topic, clarify reply, turn not counted
+  Onboarding --> Onboarding: meaningful msg 1-2, LLM next question
+  Onboarding --> Diagnosed: meaningful msg 3, diagnosis card + goal + today envelope
+  Diagnosed --> ClarifyReply: gibberish or off-topic
+  ClarifyReply --> Diagnosed: next user message
+  Diagnosed --> DownscaleOffer: excuse intent + genuine overload signal
   DownscaleOffer --> MiniGoalAccepted: user accepts
-  DownscaleOffer --> Diagnosed: decline or avoidance
-  Diagnosed --> FirstStepCard: stuck intent -> 105B micro-steps
-  Diagnosed --> GoalChanged: goal_change intent
-  Diagnosed --> GeneralReply: general/proof_help intent
+  DownscaleOffer --> Diagnosed: user declines or avoidance
   MiniGoalAccepted --> Verified: proof + follow-up clear gate
+  Diagnosed --> FirstStepCard: stuck intent
+  FirstStepCard --> Diagnosed: next user message
+  Diagnosed --> GoalChanged: goal_change intent
+  GoalChanged --> Diagnosed: new goal created
+  Diagnosed --> GeneralReply: general or proof_help intent
+  GeneralReply --> Diagnosed: next user message
   Diagnosed --> Verified: proof + follow-up clear gate
   Verified --> Diagnosed: next day envelope
 ```

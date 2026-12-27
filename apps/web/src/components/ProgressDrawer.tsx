@@ -68,7 +68,7 @@ export function ProgressDrawer({
   };
 
   return (
-    <div className="fixed inset-0 z-40 flex justify-end bg-[var(--backdrop)]">
+    <div className="fixed inset-0 z-40 flex justify-end bg-[var(--backdrop)] backdrop-blur-[2px]">
       <button
         type="button"
         tabIndex={-1}
@@ -81,43 +81,43 @@ export function ProgressDrawer({
         role="dialog"
         aria-modal="true"
         aria-label={labels.progressTitle}
-        className="animate-drawer-in flex h-dvh w-full flex-col border-l border-[var(--border-hairline)] bg-[var(--bg-canvas)] shadow-[var(--shadow-overlay)] md:max-w-[420px]"
+        className="animate-drawer-in flex h-dvh w-full flex-col border-l border-[var(--border-hairline)] bg-[var(--bg-rail)] shadow-[var(--shadow-overlay)] md:max-w-[432px]"
       >
-        <div className="flex items-center justify-between border-b border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-3">
+        <div className="flex shrink-0 items-center justify-between border-b border-[var(--border-hairline)] px-5 py-4">
           <div>
-            <h2 className="font-display text-[19px] font-semibold text-[var(--ink-primary)]">
+            <h2 className="font-display text-[21px] font-semibold tracking-[-0.015em] text-[var(--ink-primary)]">
               {labels.progressTitle}
             </h2>
-            <p className="text-[12px] text-[var(--ink-muted)]">{labels.progressSubtitle}</p>
+            <p className="mt-0.5 text-[12px] text-[var(--ink-muted)]">{labels.progressSubtitle}</p>
           </div>
           <button
             ref={closeButtonRef}
             type="button"
             onClick={onClose}
             aria-label={labels.cancel}
-            className="flex h-11 w-11 items-center justify-center rounded-lg border border-[var(--border-hairline)] text-[var(--ink-secondary)] transition-colors hover:bg-[var(--bg-subtle)]"
+            className="flex h-11 w-11 items-center justify-center rounded-xl text-[var(--ink-secondary)] transition-colors hover:bg-[var(--bg-hover)]"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="border-b border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-2.5">
+        <div className="shrink-0 border-b border-[var(--border-subtle)] px-5 py-3">
           <div className="relative flex items-center">
-            <Search className="pointer-events-none absolute left-3 h-4 w-4 text-[var(--ink-muted)]" />
+            <Search className="pointer-events-none absolute left-3.5 h-4 w-4 text-[var(--ink-muted)]" />
             <input
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={labels.searchNotesPlaceholder}
               aria-label={labels.searchNotesPlaceholder}
-              className="min-h-[44px] w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] py-2 pl-9 pr-3 text-[14px] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)]"
+              className="min-h-[44px] w-full rounded-xl bg-[var(--bg-surface)] py-2 pl-10 pr-3.5 text-[14px] text-[var(--ink-primary)] shadow-[var(--shadow-pill)] placeholder:text-[var(--ink-muted)]"
             />
           </div>
         </div>
 
-        <div className="flex-1 space-y-3 overflow-y-auto p-4">
+        <div className="quiet-scroll flex-1 space-y-3 overflow-y-auto px-5 py-4">
           {error && (
-            <div className="flex items-center justify-between gap-2 rounded-xl border border-[var(--state-danger)]/30 bg-[var(--state-danger-bg)] px-3 py-2 text-[12.5px] text-[var(--state-danger)]">
+            <div className="flex items-center justify-between gap-2 rounded-xl bg-[var(--state-danger-bg)] px-3.5 py-2.5 text-[12.5px] text-[var(--state-danger)]">
               <span>{error}</span>
               <button
                 type="button"
@@ -132,9 +132,9 @@ export function ProgressDrawer({
           {loading ? (
             <p className="text-[13.5px] text-[var(--ink-muted)]">{labels.searchingNotes}</p>
           ) : cards.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 text-center">
-              <BookOpen className="mx-auto mb-2 h-6 w-6 text-[var(--ink-muted)]" />
-              <p className="font-display text-[16px] font-semibold text-[var(--ink-primary)]">
+            <div className="rounded-2xl bg-[var(--bg-surface)] px-5 py-8 text-center shadow-[var(--shadow-pill)]">
+              <BookOpen className="mx-auto mb-2.5 h-6 w-6 text-[var(--ink-muted)]" />
+              <p className="font-display text-[17px] font-semibold text-[var(--ink-primary)]">
                 {query.trim() ? labels.noMatchingNotes : labels.noNotesYet}
               </p>
               <p className="mt-1 text-[13px] text-[var(--ink-muted)]">{labels.notesEmptyCopy}</p>
@@ -148,13 +148,13 @@ export function ProgressDrawer({
                 return (
                   <li
                     key={card.id}
-                    className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3.5"
+                    className="rounded-2xl bg-[var(--bg-surface)] p-4 shadow-[var(--shadow-pill)]"
                   >
-                    <div className="flex items-start justify-between gap-2 border-b border-[var(--border-hairline)] pb-2">
-                      <h3 className="font-display text-[15.5px] font-semibold text-[var(--ink-primary)]">
+                    <div className="flex items-start justify-between gap-2 border-b border-[var(--border-subtle)] pb-2.5">
+                      <h3 className="font-display text-[16px] font-semibold text-[var(--ink-primary)]">
                         {card.title}
                       </h3>
-                      <span className="shrink-0 rounded border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2 py-0.5 text-[11.5px] font-medium text-[var(--ink-secondary)]">
+                      <span className="shrink-0 rounded-full bg-[var(--bg-canvas)] px-2 py-0.5 text-[11px] font-medium text-[var(--ink-secondary)]">
                         {card.language}
                       </span>
                     </div>
@@ -166,7 +166,7 @@ export function ProgressDrawer({
                     >
                       {card.extractedText}
                     </p>
-                    <div className="mt-2.5 flex items-center justify-between gap-2 text-[12px] text-[var(--ink-muted)]">
+                    <div className="mt-2.5 flex items-center justify-between gap-2 text-[11.5px] text-[var(--ink-muted)]">
                       <span className="tabular-nums">
                         {formatDateIst(card.createdAt, locale)} {formatTimeIst(card.createdAt, locale)}
                       </span>

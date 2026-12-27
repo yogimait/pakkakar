@@ -100,7 +100,7 @@ export function CameraCaptureModal({
       role="dialog"
       aria-modal="true"
       aria-label={labels.liveProofPhoto}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--backdrop)] p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--backdrop)] p-4 backdrop-blur-[3px]"
     >
       <input
         ref={fallbackInputRef}
@@ -109,37 +109,37 @@ export function CameraCaptureModal({
         onChange={(e) => void handleFallbackFile(e)}
         className="hidden"
       />
-      <div className="w-full max-w-[420px] overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] shadow-2xl">
-        <div className="flex items-center justify-between border-b border-[var(--border-hairline)] px-4 py-3">
-          <h2 className="font-display text-[17px] font-semibold text-[var(--ink-primary)]">
+      <div className="animate-msg-enter w-full max-w-[440px] overflow-hidden rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] shadow-[var(--shadow-overlay)]">
+        <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-5 py-4">
+          <h2 className="font-display text-[18px] font-semibold text-[var(--ink-primary)]">
             {labels.liveProofPhoto}
           </h2>
           <button
             type="button"
             onClick={onClose}
             aria-label={labels.cancel}
-            className="flex h-10 w-10 items-center justify-center rounded-lg border border-[var(--border-hairline)] text-[var(--ink-secondary)] transition-colors hover:bg-[var(--bg-subtle)]"
+            className="flex h-11 w-11 items-center justify-center rounded-xl text-[var(--ink-secondary)] transition-colors hover:bg-[var(--bg-hover)]"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="p-4">
+        <div className="p-5">
           {error ? (
-            <div className="space-y-3 rounded-xl bg-[var(--bg-canvas)] p-4 text-center">
-              <p className="text-[13px] text-[var(--ink-secondary)]">{error}</p>
+            <div className="space-y-4 rounded-2xl bg-[var(--bg-canvas)] p-6 text-center">
+              <p className="text-[13.5px] leading-relaxed text-[var(--ink-secondary)]">{error}</p>
               <button
                 type="button"
                 onClick={() => fallbackInputRef.current?.click()}
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-[var(--accent-primary)] px-4 py-2 text-[13px] font-semibold text-[var(--on-accent)] hover:bg-[var(--accent-primary-hover)]"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[var(--accent-primary)] px-4 py-2 text-[13px] font-semibold text-[var(--on-accent)] shadow-[var(--shadow-pill)] hover:bg-[var(--accent-primary-hover)]"
               >
                 <Upload className="h-4 w-4" />
                 <span>{labels.choosePhotoFile}</span>
               </button>
             </div>
           ) : (
-            <div className="space-y-3">
-              <div className="overflow-hidden rounded-xl bg-[var(--bg-desktop)]">
+            <div className="space-y-4">
+              <div className="overflow-hidden rounded-2xl bg-[var(--bg-desktop)]">
                 <video
                   ref={videoRef}
                   autoPlay
@@ -152,7 +152,7 @@ export function CameraCaptureModal({
                 <button
                   type="button"
                   onClick={() => fallbackInputRef.current?.click()}
-                  className="min-h-[44px] rounded-lg border border-[var(--border-hairline)] px-3.5 py-2 text-[13px] font-medium text-[var(--ink-secondary)] transition-colors hover:bg-[var(--bg-subtle)]"
+                  className="min-h-[44px] rounded-xl bg-[var(--bg-canvas)] px-4 py-2 text-[13px] font-medium text-[var(--ink-primary)] transition-colors hover:bg-[var(--bg-subtle)]"
                 >
                   {labels.chooseFile}
                 </button>
@@ -160,7 +160,7 @@ export function CameraCaptureModal({
                   type="button"
                   disabled={!ready}
                   onClick={handleCapture}
-                  className="flex min-h-[44px] items-center gap-1.5 rounded-lg bg-[var(--accent-primary)] px-4 py-2 text-[13px] font-semibold text-[var(--on-accent)] transition-colors hover:bg-[var(--accent-primary-hover)] disabled:opacity-50"
+                  className="flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[var(--accent-primary)] px-4 py-2 text-[13px] font-semibold text-[var(--on-accent)] shadow-[var(--shadow-pill)] transition-colors hover:bg-[var(--accent-primary-hover)] disabled:opacity-50"
                 >
                   <Camera className="h-4 w-4" />
                   <span>{labels.captureProof}</span>

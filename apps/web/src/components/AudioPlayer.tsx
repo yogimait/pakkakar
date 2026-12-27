@@ -81,7 +81,7 @@ export function AudioPlayer({
   const maxDuration = duration > 0 ? duration : 1;
 
   return (
-    <div className="mt-2.5 flex items-center gap-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2.5">
+    <div className="mt-3 flex items-center gap-3 rounded-2xl bg-[var(--bg-canvas)] px-3 py-2.5">
       <audio
         ref={audioRef}
         src={src}
@@ -106,7 +106,7 @@ export function AudioPlayer({
         type="button"
         onClick={togglePlay}
         aria-label={label}
-        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--accent-primary)] text-[var(--on-accent)] transition-colors hover:bg-[var(--accent-primary-hover)]"
+        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--accent-primary)] text-[var(--on-accent)] shadow-[var(--shadow-pill)] transition-colors hover:bg-[var(--accent-primary-hover)]"
       >
         {playing ? <Pause className="h-4 w-4" /> : <Play className="ml-0.5 h-4 w-4" />}
       </button>
@@ -116,7 +116,7 @@ export function AudioPlayer({
             <Volume2 className="h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)]" />
             <span className="truncate">{error ? unavailableLabel : label}</span>
           </span>
-          <span className="tabular-nums shrink-0 text-[12px] text-[var(--ink-muted)]">
+          <span className="tabular-nums shrink-0 text-[11.5px] text-[var(--ink-muted)]">
             {formatSeconds(currentTime)} / {formatSeconds(duration)}
           </span>
         </div>
@@ -129,7 +129,7 @@ export function AudioPlayer({
           onChange={handleSeek}
           aria-label={label}
           disabled={error}
-          className="h-2 w-full cursor-pointer accent-[var(--accent-primary)]"
+          className="h-1.5 w-full cursor-pointer accent-[var(--accent-primary)]"
         />
       </div>
     </div>

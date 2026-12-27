@@ -58,23 +58,23 @@ export function VaultDrawer({
   const ENVELOPE_BADGE: Record<EnvelopeStatus, { label: string; className: string }> = {
     locked: {
       label: labels.locked,
-      className: 'border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-[var(--ink-secondary)]',
+      className: 'bg-[var(--bg-subtle)] text-[var(--ink-secondary)]',
     },
     unlocked: {
       label: labels.unlocked,
-      className: 'border-[var(--state-verified)]/40 bg-[var(--state-verified-bg)] text-[var(--state-verified)]',
+      className: 'bg-[var(--state-verified-bg)] text-[var(--state-verified)]',
     },
     partial_downscale: {
       label: '₹10',
-      className: 'border-[var(--state-warn)]/40 bg-[var(--state-warn-bg)] text-[var(--state-warn)]',
+      className: 'bg-[var(--state-warn-bg)] text-[var(--state-warn)]',
     },
     forfeited: {
       label: labels.forfeited,
-      className: 'border-[var(--state-danger)]/40 bg-[var(--state-danger-bg)] text-[var(--state-danger)]',
+      className: 'bg-[var(--state-danger-bg)] text-[var(--state-danger)]',
     },
     rolled_over: {
       label: labels.envRolledOver,
-      className: 'border-[var(--accent-primary)]/40 bg-[var(--accent-soft)] text-[var(--accent-primary)]',
+      className: 'bg-[var(--accent-soft)] text-[var(--accent-primary)]',
     },
   };
 
@@ -123,7 +123,7 @@ export function VaultDrawer({
   }
 
   return (
-    <div className="fixed inset-0 z-40 flex justify-end bg-[var(--backdrop)]">
+    <div className="fixed inset-0 z-40 flex justify-end bg-[var(--backdrop)] backdrop-blur-[2px]">
       <button
         type="button"
         tabIndex={-1}
@@ -136,14 +136,14 @@ export function VaultDrawer({
         role="dialog"
         aria-modal="true"
         aria-label={labels.vaultTitle}
-        className="animate-drawer-in flex h-dvh w-full flex-col border-l border-[var(--border-hairline)] bg-[var(--bg-canvas)] shadow-[var(--shadow-overlay)] md:max-w-[420px]"
+        className="animate-drawer-in flex h-dvh w-full flex-col border-l border-[var(--border-hairline)] bg-[var(--bg-rail)] shadow-[var(--shadow-overlay)] md:max-w-[432px]"
       >
-        <div className="flex items-center justify-between border-b border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-3">
+        <div className="flex shrink-0 items-center justify-between border-b border-[var(--border-hairline)] px-5 py-4">
           <div>
-            <h2 className="font-display text-[19px] font-semibold text-[var(--ink-primary)]">
+            <h2 className="font-display text-[21px] font-semibold tracking-[-0.015em] text-[var(--ink-primary)]">
               {labels.vaultTitle}
             </h2>
-            <p className="text-[12px] text-[var(--ink-muted)]">
+            <p className="mt-0.5 text-[12px] text-[var(--ink-muted)]">
               {labels.vaultSubtitle} = {formatInr(session?.depositInr ?? 200)}
             </p>
           </div>
@@ -152,15 +152,15 @@ export function VaultDrawer({
             type="button"
             onClick={onClose}
             aria-label={labels.cancel}
-            className="flex h-11 w-11 items-center justify-center rounded-lg border border-[var(--border-hairline)] text-[var(--ink-secondary)] transition-colors hover:bg-[var(--bg-subtle)]"
+            className="flex h-11 w-11 items-center justify-center rounded-xl text-[var(--ink-secondary)] transition-colors hover:bg-[var(--bg-hover)]"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="flex-1 space-y-5 overflow-y-auto p-4">
+        <div className="quiet-scroll flex-1 space-y-6 overflow-y-auto px-5 py-5">
           {error && (
-            <div className="flex items-center justify-between gap-2 rounded-xl border border-[var(--state-danger)]/30 bg-[var(--state-danger-bg)] px-3 py-2 text-[12.5px] text-[var(--state-danger)]">
+            <div className="flex items-center justify-between gap-2 rounded-xl bg-[var(--state-danger-bg)] px-3.5 py-2.5 text-[12.5px] text-[var(--state-danger)]">
               <span>{error}</span>
               <button
                 type="button"
@@ -177,23 +177,23 @@ export function VaultDrawer({
           ) : (
             <>
               {session && (
-                <section className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4">
-                  <div className="flex items-center justify-between gap-2 border-b border-[var(--border-hairline)] pb-2.5">
+                <section className="rounded-2xl bg-[var(--bg-surface)] p-4 shadow-[var(--shadow-pill)]">
+                  <div className="flex items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-3">
                     <h3 className="font-display text-[17px] font-semibold text-[var(--ink-primary)]">
                       {session.durationDays} {labels.dayPlanSuffix} ({formatInr(session.depositInr)})
                     </h3>
-                    <span className="tabular-nums shrink-0 rounded border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2 py-0.5 text-[12px] font-semibold text-[var(--ink-secondary)]">
+                    <span className="tabular-nums shrink-0 rounded-full bg-[var(--bg-canvas)] px-2.5 py-0.5 text-[12px] font-semibold text-[var(--ink-secondary)]">
                       {formatInr(session.dailyBudgetInr)}
                       {labels.perDay}
                     </span>
                   </div>
 
-                  <div className="grid grid-cols-3 divide-x divide-[var(--border-hairline)] py-3">
+                  <div className="grid grid-cols-3 divide-x divide-[var(--border-subtle)] py-3.5">
                     <div className="pr-2">
                       <div className="text-[11px] font-medium text-[var(--ink-muted)]">
                         {labels.unlocked}
                       </div>
-                      <div className="tabular-nums mt-0.5 text-[17px] font-semibold text-[var(--state-verified)]">
+                      <div className="tabular-nums mt-0.5 text-[18px] font-semibold text-[var(--state-verified)]">
                         {formatInr(session.vaultUnlockedInr)}
                       </div>
                     </div>
@@ -201,7 +201,7 @@ export function VaultDrawer({
                       <div className="text-[11px] font-medium text-[var(--ink-muted)]">
                         {labels.locked}
                       </div>
-                      <div className="tabular-nums mt-0.5 text-[17px] font-semibold text-[var(--ink-primary)]">
+                      <div className="tabular-nums mt-0.5 text-[18px] font-semibold text-[var(--ink-primary)]">
                         {formatInr(session.vaultLockedInr)}
                       </div>
                     </div>
@@ -210,7 +210,7 @@ export function VaultDrawer({
                         {labels.forfeited}
                       </div>
                       <div
-                        className={`tabular-nums mt-0.5 text-[17px] font-semibold ${
+                        className={`tabular-nums mt-0.5 text-[18px] font-semibold ${
                           session.vaultForfeitedInr > 0
                             ? 'text-[var(--state-danger)]'
                             : 'text-[var(--ink-secondary)]'
@@ -234,7 +234,7 @@ export function VaultDrawer({
                     ))}
                   </div>
 
-                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-hairline)] pt-2.5 text-[12px] text-[var(--ink-secondary)]">
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-2.5 text-[12px] text-[var(--ink-secondary)]">
                     <span>{formatProcrastinationType(session.procrastinationType, labels)}</span>
                     <span className="tabular-nums font-semibold text-[var(--state-verified)]">
                       {settledDaysCount} {labels.ofWord} {totalDays} {labels.daysUnlocked}
@@ -245,7 +245,7 @@ export function VaultDrawer({
 
               <section>
                 <div className="mb-2 flex items-center justify-between gap-2">
-                  <h3 className="font-display text-[16px] font-semibold text-[var(--ink-primary)]">
+                  <h3 className="text-[11px] font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
                     {labels.goalsTitle} ({goals.length})
                   </h3>
                   {onNewWorkspace && (
@@ -255,20 +255,20 @@ export function VaultDrawer({
                         onClose();
                         onNewWorkspace();
                       }}
-                      className="flex min-h-[44px] items-center gap-1 rounded-lg px-2.5 text-[13px] font-semibold text-[var(--accent-primary)] transition-colors hover:bg-[var(--accent-soft)]"
+                      className="flex min-h-[40px] items-center gap-1 rounded-xl px-2.5 text-[12.5px] font-semibold text-[var(--accent-primary)] transition-colors hover:bg-[var(--accent-soft)]"
                     >
-                      <Plus className="h-4 w-4" />
+                      <Plus className="h-3.5 w-3.5" />
                       <span>{labels.newGoalSession}</span>
                     </button>
                   )}
                 </div>
 
                 {goals.length === 0 ? (
-                  <p className="rounded-xl border border-dashed border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3.5 text-[13px] text-[var(--ink-muted)]">
+                  <p className="rounded-xl bg-[var(--bg-surface)] p-3.5 text-[13px] text-[var(--ink-muted)]">
                     {labels.noGoalsYet}
                   </p>
                 ) : (
-                  <ul className="space-y-2">
+                  <ul className="divide-y divide-[var(--border-subtle)] rounded-2xl bg-[var(--bg-surface)] px-4 shadow-[var(--shadow-pill)]">
                     {goals.map((goal) => {
                       const todayEnv = envelopes.find(
                         (env) =>
@@ -280,38 +280,35 @@ export function VaultDrawer({
                         !todayEnv || todayEnv.amountInr <= 0
                           ? {
                               label: labels.noStakeToday,
-                              tone: 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--ink-muted)]',
+                              tone: 'bg-[var(--bg-canvas)] text-[var(--ink-muted)]',
                             }
                           : todayEnv.status === 'unlocked'
                             ? {
                                 label: `${formatInr(todayEnv.amountInr)} ${labels.unlockedPast}`,
-                                tone: 'border-[var(--state-verified)]/30 bg-[var(--state-verified-bg)] text-[var(--state-verified)]',
+                                tone: 'bg-[var(--state-verified-bg)] text-[var(--state-verified)]',
                               }
                             : todayEnv.status === 'partial_downscale'
                               ? {
                                   label: `${formatInr(Math.min(10, todayEnv.amountInr))} ${labels.unlockedPast}`,
-                                  tone: 'border-[var(--state-warn)]/30 bg-[var(--state-warn-bg)] text-[var(--state-warn)]',
+                                  tone: 'bg-[var(--state-warn-bg)] text-[var(--state-warn)]',
                                 }
                               : todayEnv.status === 'forfeited'
                                 ? {
                                     label: labels.forfeitedToday,
-                                    tone: 'border-[var(--state-danger)]/30 bg-[var(--state-danger-bg)] text-[var(--state-danger)]',
+                                    tone: 'bg-[var(--state-danger-bg)] text-[var(--state-danger)]',
                                   }
                                 : {
                                     label: `${formatInr(todayEnv.amountInr)} ${labels.todayWord}`,
-                                    tone: 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--accent-primary)]',
+                                    tone: 'bg-[var(--accent-soft)] text-[var(--accent-primary)]',
                                   };
                       return (
-                        <li
-                          key={goal.id}
-                          className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3"
-                        >
+                        <li key={goal.id} className="py-3">
                           <div className="flex items-start justify-between gap-2">
                             <span className="text-[14px] font-semibold text-[var(--ink-primary)]">
                               {goal.title}
                             </span>
                             <span
-                              className={`tabular-nums shrink-0 rounded border px-2 py-0.5 text-[12px] font-semibold ${stakeBadge.tone}`}
+                              className={`tabular-nums shrink-0 rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold ${stakeBadge.tone}`}
                             >
                               {stakeBadge.label}
                             </span>
@@ -329,7 +326,7 @@ export function VaultDrawer({
 
               <section>
                 <div className="mb-2 flex items-center justify-between">
-                  <h3 className="font-display text-[16px] font-semibold text-[var(--ink-primary)]">
+                  <h3 className="text-[11px] font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
                     {labels.envelopesTitle}
                   </h3>
                   <span className="tabular-nums text-[12px] font-medium text-[var(--ink-muted)]">
@@ -337,22 +334,22 @@ export function VaultDrawer({
                   </span>
                 </div>
                 {envelopes.length === 0 ? (
-                  <p className="rounded-xl border border-dashed border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3.5 text-[13px] text-[var(--ink-muted)]">
+                  <p className="rounded-xl bg-[var(--bg-surface)] p-3.5 text-[13px] text-[var(--ink-muted)]">
                     {labels.noEnvelopes}
                   </p>
                 ) : (
-                  <ul className="divide-y divide-[var(--border-hairline)] overflow-hidden rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]">
+                  <ul className="divide-y divide-[var(--border-subtle)] rounded-2xl bg-[var(--bg-surface)] px-4 shadow-[var(--shadow-pill)]">
                     {envelopes.map((env) => {
                       const badge = ENVELOPE_BADGE[env.status];
                       const goalLabel = goalTitleById.get(env.goalId) ?? labels.dailySlice;
                       return (
-                        <li key={env.id} className="px-3.5 py-2.5">
+                        <li key={env.id} className="py-3">
                           <div className="flex items-center justify-between gap-2">
                             <div className="min-w-0">
-                              <div className="flex items-center gap-2 text-[12px] text-[var(--ink-muted)]">
+                              <div className="flex items-center gap-2 text-[11.5px] text-[var(--ink-muted)]">
                                 <span className="tabular-nums font-medium">{env.dateIst}</span>
                                 {env.kind === 'buffer' && (
-                                  <span className="rounded border border-[var(--state-warn)]/30 bg-[var(--state-warn-bg)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--state-warn)]">
+                                  <span className="rounded-full bg-[var(--state-warn-bg)] px-2 py-0.5 text-[10.5px] font-semibold text-[var(--state-warn)]">
                                     {labels.bufferStillLocked}
                                   </span>
                                 )}
@@ -372,7 +369,7 @@ export function VaultDrawer({
                                 {formatInr(env.amountInr)}
                               </span>
                               <span
-                                className={`rounded border px-2 py-0.5 text-[11px] font-semibold ${badge.className}`}
+                                className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${badge.className}`}
                               >
                                 {badge.label}
                               </span>
@@ -386,26 +383,26 @@ export function VaultDrawer({
               </section>
 
               <section>
-                <h3 className="font-display mb-2 text-[16px] font-semibold text-[var(--ink-primary)]">
+                <h3 className="mb-2 text-[11px] font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
                   {labels.ledgerStatement}
                 </h3>
                 {ledger.length === 0 ? (
-                  <p className="rounded-xl border border-dashed border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3.5 text-[13px] text-[var(--ink-muted)]">
+                  <p className="rounded-xl bg-[var(--bg-surface)] p-3.5 text-[13px] text-[var(--ink-muted)]">
                     {labels.noLedger}
                   </p>
                 ) : (
-                  <div className="space-y-3">
+                  <div className="space-y-4">
                     {Array.from(ledgerByDate.entries()).map(([dateGroup, entries]) => (
                       <div key={dateGroup}>
-                        <div className="mb-1 text-[12px] font-semibold text-[var(--ink-muted)]">
+                        <div className="mb-1.5 text-[11.5px] font-semibold text-[var(--ink-muted)]">
                           {dateGroup}
                         </div>
-                        <ul className="divide-y divide-[var(--border-hairline)] overflow-hidden rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]">
+                        <ul className="divide-y divide-[var(--border-subtle)] rounded-2xl bg-[var(--bg-surface)] px-4 shadow-[var(--shadow-pill)]">
                           {entries.map((entry) => {
                             const isPositive =
                               entry.type === 'unlock' || entry.type === 'downscale_unlock';
                             return (
-                              <li key={entry.id} className="px-3.5 py-2.5">
+                              <li key={entry.id} className="py-3">
                                 <div className="flex items-center justify-between gap-2">
                                   <span className="text-[13.5px] font-medium text-[var(--ink-primary)]">
                                     {formatInr(entry.amountInr)} · {LEDGER_LABELS[entry.type]}
@@ -421,7 +418,7 @@ export function VaultDrawer({
                                     {formatInr(entry.amountInr)}
                                   </span>
                                 </div>
-                                <div className="mt-1 flex items-center justify-between text-[12px] text-[var(--ink-muted)]">
+                                <div className="mt-1 flex items-center justify-between text-[11.5px] text-[var(--ink-muted)]">
                                   <span className="tabular-nums">
                                     {labels.locked} {formatInr(entry.lockedAfterInr)} / {labels.unlocked}{' '}
                                     {formatInr(entry.unlockedAfterInr)}
@@ -432,7 +429,7 @@ export function VaultDrawer({
                                   <summary className="cursor-pointer font-medium hover:text-[var(--accent-primary)]">
                                     {labels.receiptHash}
                                   </summary>
-                                  <p className="font-mono-tabular mt-1 break-all rounded bg-[var(--bg-canvas)] px-2 py-1 text-[11px]">
+                                  <p className="font-mono-tabular mt-1 break-all rounded-lg bg-[var(--bg-canvas)] px-2.5 py-1.5 text-[11px]">
                                     #{entry.entryHash.slice(0, 12)} ← #{entry.prevHash.slice(0, 8)}
                                   </p>
                                 </details>

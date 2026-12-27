@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { ArrowDown, ArrowRight, CheckCheck, Volume2 } from 'lucide-react';
+import { ArrowDown, ArrowUpRight, CheckCheck, Volume2 } from 'lucide-react';
 import { AudioPlayer } from '@/components/AudioPlayer';
 import { Bahi } from '@/components/Bahi';
 import { MessageCard, type CardActionHandlers } from '@/components/cards/MessageCard';
@@ -112,192 +112,220 @@ export function ChatStream({
   const starterExamples = [labels.exampleRead, labels.exampleClean];
 
   return (
-    <div className="relative flex-1 overflow-hidden">
+    <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+      {/* Subtle top edge scroll fade */}
+      <div
+        aria-hidden="true"
+        className="stream-fade-top pointer-events-none absolute inset-x-0 top-0 z-10 h-6"
+      />
+
       <main
         ref={scrollContainerRef}
         onScroll={handleScroll}
         aria-live="polite"
         aria-label="PakkaKar"
-        className="h-full space-y-3 overflow-y-auto px-4 py-4 md:px-6"
+        className="quiet-scroll h-full overflow-y-auto px-4 pt-6 pb-8 sm:px-6 md:px-8"
       >
-        {messages.length === 0 && !pendingProgress && !sendingChat ? (
-          <section className="mx-auto max-w-[64ch] rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5">
-            <div className="flex items-start gap-3.5">
-              <div className="lg:hidden">
-                <Bahi state="greeting" size={48} />
+        <div className="mx-auto flex w-full max-w-[680px] flex-col gap-3.5">
+          {messages.length === 0 && !pendingProgress && !sendingChat ? (
+            <section className="mx-auto flex w-full max-w-[560px] flex-col items-center py-8 text-center sm:py-14">
+              <div className="mb-6">
+                <Bahi state="greeting" size={76} interactive showAura />
               </div>
-              <div className="min-w-0 flex-1">
-                <h2 className="font-display text-[26px] font-semibold leading-[1.2] text-[var(--ink-primary)] md:text-[32px]">
-                  {labels.emptyHeading}
-                </h2>
-                <p className="mt-2.5 text-[15px] leading-relaxed text-[var(--ink-secondary)]">
-                  {labels.emptyBody}
-                </p>
+
+              <h2 className="font-display max-w-[18ch] text-[30px] font-semibold leading-[1.15] tracking-[-0.02em] text-[var(--ink-primary)] sm:text-[38px]">
+                {labels.emptyHeading}
+              </h2>
+
+              <p className="mt-3.5 max-w-[46ch] text-[15px] leading-[1.6] text-[var(--ink-secondary)]">
+                {labels.emptyBody}
+              </p>
+
+              <div className="mt-7 flex w-full flex-col gap-2 sm:flex-row sm:flex-wrap sm:justify-center">
+                {starterExamples.map((example) => (
+                  <button
+                    key={example}
+                    type="button"
+                    onClick={() => onPrefillComposer(example)}
+                    className="group flex min-h-[46px] items-center justify-between gap-2.5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-4 py-2.5 text-[14px] font-medium text-[var(--ink-primary)] shadow-[var(--shadow-pill)] transition-transform duration-150 hover:-translate-y-0.5 hover:border-[var(--border-strong)]"
+                  >
+                    <span>{example}</span>
+                    <ArrowUpRight className="h-4 w-4 text-[var(--accent-primary)] transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                  </button>
+                ))}
+                {mood !== 'focus' && (
+                  <button
+                    type="button"
+                    onClick={() => onPrefillComposer(labels.askBahiPromptStart)}
+                    className="flex min-h-[46px] items-center justify-center gap-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--accent-soft)] px-4 py-2.5 text-[14px] font-medium text-[var(--accent-primary)] transition-colors hover:bg-[var(--bg-elevated)] lg:hidden"
+                  >
+                    <span>{labels.askBahiPromptStart}</span>
+                  </button>
+                )}
               </div>
-            </div>
-            <div className="mt-4 flex flex-wrap gap-2">
-              {starterExamples.map((example) => (
-                <button
-                  key={example}
-                  type="button"
-                  onClick={() => onPrefillComposer(example)}
-                  className="flex min-h-[44px] items-center gap-2 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] px-4 py-2 text-[14px] font-medium text-[var(--ink-primary)] transition-colors hover:border-[var(--accent-primary)] hover:bg-[var(--accent-soft)]"
-                >
-                  <span>{example}</span>
-                  <ArrowRight className="h-4 w-4 text-[var(--accent-primary)]" />
-                </button>
-              ))}
-              {mood !== 'focus' && (
-                <button
-                  type="button"
-                  onClick={() => onPrefillComposer(labels.askBahiPromptStart)}
-                  className="flex min-h-[44px] items-center gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-2 text-[14px] font-medium text-[var(--accent-primary)] transition-colors hover:border-[var(--accent-primary)] hover:bg-[var(--accent-soft)] lg:hidden"
-                >
-                  <span>{labels.askBahiPromptStart}</span>
-                </button>
-              )}
-            </div>
-          </section>
-        ) : null}
+            </section>
+          ) : null}
 
-        {messages.map((msg, index) => {
-          const isUser = msg.role === 'user';
-          const prevRole = index > 0 ? messages[index - 1].role : null;
-          const nextRole = index < messages.length - 1 ? messages[index + 1].role : null;
-          const isFirstInGroup = prevRole !== msg.role;
-          const isLastInGroup = nextRole !== msg.role;
-          const effectiveAudioUrl = msg.audioUrl ?? spokenAudioUrls.get(msg.id) ?? null;
-          const suggestions = Array.isArray(msg.suggestions) ? msg.suggestions : [];
-          const showSuggestions =
-            !isUser &&
-            msg.id === latestAssistantMsgId &&
-            index === messages.length - 1 &&
-            suggestions.length > 0 &&
-            !sendingChat &&
-            !pendingProgress;
+          {messages.map((msg, index) => {
+            const isUser = msg.role === 'user';
+            const prevRole = index > 0 ? messages[index - 1].role : null;
+            const nextRole = index < messages.length - 1 ? messages[index + 1].role : null;
+            const isFirstInGroup = prevRole !== msg.role;
+            const isLastInGroup = nextRole !== msg.role;
+            const hasCard = Boolean(msg.cardType && msg.cardPayload);
+            const effectiveAudioUrl = msg.audioUrl ?? spokenAudioUrls.get(msg.id) ?? null;
+            const suggestions = Array.isArray(msg.suggestions) ? msg.suggestions : [];
+            const showSuggestions =
+              !isUser &&
+              msg.id === latestAssistantMsgId &&
+              index === messages.length - 1 &&
+              suggestions.length > 0 &&
+              !sendingChat &&
+              !pendingProgress;
 
-          return (
-            <div
-              key={msg.id}
-              className={`animate-msg-enter flex flex-col ${isUser ? 'items-end' : 'items-start'} ${
-                isFirstInGroup && index > 0 ? 'pt-1.5' : ''
-              }`}
-            >
+            return (
               <div
-                lang={!isUser ? msgLangAttr : undefined}
-                className={`max-w-[92%] md:max-w-[64ch] rounded-[14px] px-4 py-3 ${
-                  isUser
-                    ? 'rounded-tr-sm border border-[var(--border-user-bubble)] bg-[var(--bg-user-bubble)] text-[var(--ink-primary)]'
-                    : 'rounded-tl-sm border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-primary)]'
+                key={msg.id}
+                className={`animate-msg-enter flex flex-col ${isUser ? 'items-end' : 'items-start'} ${
+                  isFirstInGroup && index > 0 ? 'pt-2.5' : ''
                 }`}
               >
                 {!isUser && isFirstInGroup && (
                   <span
                     aria-label="PakkaKar"
-                    className="mb-1 block text-[12px] font-semibold text-[var(--accent-primary)]"
+                    className="mb-1.5 flex items-center gap-1.5 px-0.5 text-[12px] font-semibold tracking-tight text-[var(--ink-secondary)]"
                   >
-                    Pakka<span lang="hi">कर</span>
+                    <Bahi state="idle" size={16} />
+                    <span>
+                      Pakka<span lang="hi" className="text-[var(--accent-primary)]">कर</span>
+                    </span>
                   </span>
                 )}
 
-                {msg.text && (
-                  <p className="whitespace-pre-wrap text-[15px] leading-[1.58] text-[var(--ink-primary)]">
-                    {msg.text}
-                  </p>
-                )}
-
-                {!isUser && effectiveAudioUrl && msg.cardType !== 'first_step' && (
-                  <AudioPlayer
-                    audioUrl={effectiveAudioUrl}
-                    label={labels.playReply}
-                    unavailableLabel={labels.audioUnavailable}
-                    onPlayingChange={onAudioPlayingChange}
-                  />
-                )}
-
-                {!isUser && (
-                  <MessageCard
-                    message={msg}
-                    labels={labels}
-                    isLatestVerification={msg.id === latestVerificationMsgId}
-                    resolvedProofMessageIds={resolvedProofMessageIds}
-                    decidedEnvelopes={decidedEnvelopes}
-                    envelopesById={envelopesById}
-                    recalibratedMessageIds={recalibratedMessageIds}
-                    busyActionId={busyActionId}
-                    actions={cardActions}
-                  />
-                )}
-
-                {!isUser && msg.text && !effectiveAudioUrl && (
-                  <div className="mt-2">
-                    <button
-                      type="button"
-                      disabled={speakingMessageId === msg.id}
-                      onClick={() => onSpeakMessage(msg)}
-                      aria-label={labels.listen}
-                      className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-2 text-[12px] font-medium text-[var(--ink-secondary)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--accent-primary)] disabled:opacity-60"
+                <div
+                  lang={!isUser ? msgLangAttr : undefined}
+                  className={
+                    isUser
+                      ? 'max-w-[88%] rounded-[20px] rounded-br-[6px] border border-[var(--border-user-bubble)] bg-[var(--bg-user-bubble)] px-4 py-2.5 text-[var(--ink-primary)] md:max-w-[54ch]'
+                      : hasCard
+                        ? 'w-full rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] p-5 text-[var(--ink-primary)] shadow-[var(--shadow-card)]'
+                        : 'max-w-[94%] px-0.5 py-0.5 text-[var(--ink-primary)] md:max-w-[64ch]'
+                  }
+                >
+                  {msg.text && (
+                    <p
+                      className={`whitespace-pre-wrap text-[15px] leading-[1.64] text-[var(--ink-primary)] ${
+                        hasCard ? 'text-[var(--ink-secondary)]' : ''
+                      }`}
                     >
-                      <Volume2 className="h-3.5 w-3.5" />
-                      <span>{speakingMessageId === msg.id ? labels.loadingAudio : labels.listen}</span>
-                    </button>
+                      {msg.text}
+                    </p>
+                  )}
+
+                  {!isUser && effectiveAudioUrl && msg.cardType !== 'first_step' && (
+                    <AudioPlayer
+                      audioUrl={effectiveAudioUrl}
+                      label={labels.playReply}
+                      unavailableLabel={labels.audioUnavailable}
+                      onPlayingChange={onAudioPlayingChange}
+                    />
+                  )}
+
+                  {!isUser && (
+                    <MessageCard
+                      message={msg}
+                      labels={labels}
+                      isLatestVerification={msg.id === latestVerificationMsgId}
+                      resolvedProofMessageIds={resolvedProofMessageIds}
+                      decidedEnvelopes={decidedEnvelopes}
+                      envelopesById={envelopesById}
+                      recalibratedMessageIds={recalibratedMessageIds}
+                      busyActionId={busyActionId}
+                      actions={cardActions}
+                    />
+                  )}
+
+                  {!isUser && msg.text && !effectiveAudioUrl && (
+                    <div className={hasCard ? 'mt-3 pt-2 border-t border-[var(--border-subtle)]' : 'mt-1.5'}>
+                      <button
+                        type="button"
+                        disabled={speakingMessageId === msg.id}
+                        onClick={() => onSpeakMessage(msg)}
+                        aria-label={labels.listen}
+                        className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-2 text-[12px] font-medium text-[var(--ink-muted)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--accent-primary)] disabled:opacity-60"
+                      >
+                        <Volume2 className="h-3.5 w-3.5" />
+                        <span>{speakingMessageId === msg.id ? labels.loadingAudio : labels.listen}</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {showSuggestions && (
+                  <div
+                    role="group"
+                    aria-label={labels.suggestionsAria}
+                    className="mt-2.5 flex max-w-[94%] flex-wrap gap-2 md:max-w-[64ch]"
+                  >
+                    {suggestions.map((suggestion) => (
+                      <button
+                        key={suggestion}
+                        type="button"
+                        disabled={sendingChat || pendingProgress !== null}
+                        onClick={() => onSendSuggestion(suggestion)}
+                        className="flex min-h-[44px] items-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-4 py-2 text-[13px] font-medium text-[var(--ink-primary)] shadow-[var(--shadow-pill)] transition-colors hover:border-[var(--accent-primary)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent-primary)] disabled:opacity-50"
+                      >
+                        {suggestion}
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                {isLastInGroup && (
+                  <div className="mt-1 flex items-center gap-1 px-1 text-[11px] text-[var(--ink-muted)]">
+                    <time dateTime={msg.createdAt} className="tabular-nums">
+                      {formatTimeIst(msg.createdAt, language)}
+                    </time>
+                    {isUser && <CheckCheck className="h-3.5 w-3.5 text-[var(--state-verified)]" />}
                   </div>
                 )}
               </div>
+            );
+          })}
 
-              {showSuggestions && (
-                <div
-                  role="group"
-                  aria-label={labels.suggestionsAria}
-                  className="mt-2 flex max-w-[92%] flex-wrap gap-2 md:max-w-[64ch]"
-                >
-                  {suggestions.map((suggestion) => (
-                    <button
-                      key={suggestion}
-                      type="button"
-                      disabled={sendingChat || pendingProgress !== null}
-                      onClick={() => onSendSuggestion(suggestion)}
-                      className="flex min-h-[44px] items-center rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3.5 py-2 text-[13px] font-medium text-[var(--ink-primary)] transition-colors hover:border-[var(--accent-primary)] hover:bg-[var(--accent-soft)] disabled:opacity-50"
-                    >
-                      {suggestion}
-                    </button>
-                  ))}
-                </div>
-              )}
-
-              {isLastInGroup && (
-                <div className="mt-1 flex items-center gap-1 px-1 text-[11.5px] text-[var(--ink-muted)]">
-                  <time dateTime={msg.createdAt} className="tabular-nums">
-                    {formatTimeIst(msg.createdAt, language)}
-                  </time>
-                  {isUser && <CheckCheck className="h-3.5 w-3.5 text-[var(--state-verified)]" />}
-                </div>
-              )}
+          {(sendingChat || pendingProgress) && (
+            <div
+              aria-live="polite"
+              aria-busy="true"
+              className="animate-msg-enter flex justify-start pt-1"
+            >
+              <div className="relative flex items-center gap-2.5 overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-4 py-3 text-[13.5px] text-[var(--ink-secondary)] shadow-[var(--shadow-pill)]">
+                {/* Subtle traveling agentic shimmer beam */}
+                <span
+                  aria-hidden="true"
+                  className="animate-shimmer pointer-events-none absolute inset-x-0 top-0 h-[2px] w-1/2 bg-gradient-to-r from-transparent via-[var(--accent-primary)] to-transparent opacity-70"
+                />
+                <Bahi state="thinking" size={24} />
+                <span className="animate-pulse-soft font-medium">{pendingLabel}</span>
+              </div>
             </div>
-          );
-        })}
+          )}
 
-        {(sendingChat || pendingProgress) && (
-          <div
-            aria-live="polite"
-            aria-busy="true"
-            className="animate-msg-enter flex justify-start"
-          >
-            <div className="flex items-center gap-2.5 rounded-[14px] rounded-tl-sm border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-3 text-[14px] text-[var(--ink-secondary)]">
-              <Bahi state="thinking" size={22} />
-              <span className="animate-pulse-soft font-medium">{pendingLabel}</span>
-            </div>
-          </div>
-        )}
-
-        <div ref={bottomRef} />
+          <div ref={bottomRef} className="h-2 shrink-0" />
+        </div>
       </main>
+
+      {/* Subtle bottom edge scroll fade above floating composer */}
+      <div
+        aria-hidden="true"
+        className="stream-fade-bottom pointer-events-none absolute inset-x-0 bottom-0 z-10 h-6"
+      />
 
       {hasUnseenBelow && (
         <button
           type="button"
           onClick={jumpToBottom}
-          className="absolute bottom-3 left-1/2 flex min-h-[44px] -translate-x-1/2 items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3.5 py-1.5 text-[12.5px] font-semibold text-[var(--accent-primary)] shadow-[var(--shadow-overlay)]"
+          className="absolute bottom-5 left-1/2 z-20 flex min-h-[44px] -translate-x-1/2 items-center gap-1.5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-4 py-1.5 text-[12.5px] font-semibold text-[var(--accent-primary)] shadow-[var(--shadow-overlay)] transition-transform hover:-translate-y-0.5"
         >
           <ArrowDown className="h-3.5 w-3.5" />
           <span>{labels.newMessage}</span>

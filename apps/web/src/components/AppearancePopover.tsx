@@ -27,6 +27,12 @@ interface AppearancePopoverProps {
   >;
 }
 
+const MOOD_SWATCH: Record<ThemeMood, { paper: string; ink: string }> = {
+  passbook: { paper: '#f8f5ef', ink: '#1f3564' },
+  focus: { paper: '#f3f2ee', ink: '#2f5842' },
+  library: { paper: '#f3e9dd', ink: '#6f4e37' },
+};
+
 export function AppearancePopover({
   open,
   onToggle,
@@ -77,10 +83,10 @@ export function AppearancePopover({
         aria-expanded={open}
         aria-haspopup="dialog"
         aria-label={labels.appearanceBtn}
-        className={`flex min-h-[44px] items-center gap-1.5 rounded-lg border px-2.5 text-[13px] font-medium transition-colors ${
+        className={`flex min-h-[44px] items-center gap-1.5 rounded-xl px-2.5 text-[13px] font-medium transition-colors ${
           open
-            ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)] text-[var(--accent-primary)]'
-            : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-primary)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-subtle)]'
+            ? 'bg-[var(--accent-soft)] text-[var(--accent-primary)]'
+            : 'text-[var(--ink-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--ink-primary)]'
         }`}
       >
         <Palette className="h-4 w-4 text-[var(--accent-primary)]" />
@@ -91,39 +97,47 @@ export function AppearancePopover({
         <div
           role="dialog"
           aria-label={labels.appearanceBtn}
-          className="animate-msg-enter absolute right-0 top-[calc(100%+6px)] z-40 w-[252px] rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-3 shadow-[var(--shadow-overlay)]"
+          className="animate-msg-enter absolute right-0 top-[calc(100%+8px)] z-40 w-[264px] rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] p-3.5 shadow-[var(--shadow-overlay)]"
         >
           <div>
-            <p className="mb-1.5 text-[12px] font-semibold text-[var(--ink-secondary)]">
+            <p className="mb-2 text-[11px] font-semibold tracking-wide text-[var(--ink-muted)] uppercase">
               {labels.appearanceMood}
             </p>
             <div className="grid grid-cols-3 gap-1.5">
               {moods.map((m) => {
                 const active = mood === m.id;
+                const sw = MOOD_SWATCH[m.id];
                 return (
                   <button
                     key={m.id}
                     type="button"
                     aria-pressed={active}
                     onClick={() => onChangeMood(m.id)}
-                    className={`flex min-h-[44px] items-center justify-center rounded-lg border px-2 text-[12.5px] font-medium transition-colors ${
+                    className={`flex min-h-[44px] flex-col items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-[12px] font-medium transition-colors ${
                       active
-                        ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)] text-[var(--accent-primary)]'
-                        : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--ink-primary)] hover:border-[var(--border-strong)]'
+                        ? 'bg-[var(--accent-soft)] text-[var(--accent-primary)] ring-1 ring-[var(--accent-primary)]/40'
+                        : 'bg-[var(--bg-canvas)] text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]'
                     }`}
                   >
-                    {m.label}
+                    <span
+                      aria-hidden="true"
+                      className="flex h-4 w-4 overflow-hidden rounded-full ring-1 ring-[var(--border-strong)]"
+                    >
+                      <span className="h-full w-1/2" style={{ backgroundColor: sw.paper }} />
+                      <span className="h-full w-1/2" style={{ backgroundColor: sw.ink }} />
+                    </span>
+                    <span>{m.label}</span>
                   </button>
                 );
               })}
             </div>
           </div>
 
-          <div className="mt-3 border-t border-[var(--border-hairline)] pt-2.5">
-            <p className="mb-1.5 text-[12px] font-semibold text-[var(--ink-secondary)]">
+          <div className="mt-3.5 border-t border-[var(--border-hairline)] pt-3">
+            <p className="mb-2 text-[11px] font-semibold tracking-wide text-[var(--ink-muted)] uppercase">
               {labels.appearanceBrightness}
             </p>
-            <div className="grid grid-cols-3 gap-1.5">
+            <div className="grid grid-cols-3 gap-1 rounded-xl bg-[var(--bg-canvas)] p-1">
               {brightnessOptions.map((opt) => {
                 const active = brightness === opt.id;
                 const Icon = opt.icon;
@@ -133,10 +147,10 @@ export function AppearancePopover({
                     type="button"
                     aria-pressed={active}
                     onClick={() => onChangeBrightness(opt.id)}
-                    className={`flex min-h-[44px] flex-col items-center justify-center gap-0.5 rounded-lg border px-2 py-1 text-[11.5px] font-medium transition-colors ${
+                    className={`flex min-h-[44px] flex-col items-center justify-center gap-0.5 rounded-lg px-2 py-1 text-[11.5px] font-medium transition-colors ${
                       active
-                        ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)] text-[var(--accent-primary)]'
-                        : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--ink-primary)] hover:border-[var(--border-strong)]'
+                        ? 'bg-[var(--bg-elevated)] text-[var(--accent-primary)] shadow-[var(--shadow-pill)]'
+                        : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
                     }`}
                   >
                     <Icon className="h-3.5 w-3.5" />

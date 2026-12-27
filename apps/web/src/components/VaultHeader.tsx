@@ -23,6 +23,7 @@ interface VaultHeaderProps {
   switchingLanguage: boolean;
   onOpenVault: (trigger: HTMLButtonElement) => void;
   onOpenProgress: (trigger: HTMLButtonElement) => void;
+  activeGoalTitle?: string | null;
 }
 
 export function VaultHeader({
@@ -38,6 +39,7 @@ export function VaultHeader({
   switchingLanguage,
   onOpenVault,
   onOpenProgress,
+  activeGoalTitle,
 }: VaultHeaderProps) {
   const [appearanceOpen, setAppearanceOpen] = useState(false);
 
@@ -51,127 +53,129 @@ export function VaultHeader({
   const forfeitedRatio = ready ? Math.min(1 - unlockedRatio, forfeited / deposit) : 0;
 
   return (
-    <header className="sticky top-0 z-20 border-b border-[var(--border-hairline)] bg-[var(--bg-surface)]">
-      <div className="mx-auto w-full max-w-[1280px]">
-        {/* Row 1: Brand lockup + Language, Theme, Vault, Notes */}
-        <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 sm:px-4 md:px-6">
+    <header className="sticky top-0 z-20 shrink-0 bg-[var(--bg-canvas)]/88 backdrop-blur-md">
+      {/* Row 1: Ultra-clean single toolbar */}
+      <div className="flex items-center justify-between gap-2 px-3 py-1.5 sm:px-4 lg:px-5">
+        <div className="flex min-w-0 items-center gap-3">
           <h1 className="shrink-0 leading-none">
             <BrandWordmark size="header" />
           </h1>
 
-          <div className="flex flex-wrap items-center gap-1.5">
-            <label className="relative flex items-center">
-              <Globe className="pointer-events-none absolute left-2.5 h-4 w-4 text-[var(--ink-secondary)]" />
-              <select
-                aria-label={labels.preferredLanguage}
-                value={language}
-                disabled={switchingLanguage}
-                onChange={(e) => onChangeLanguage(e.target.value as LanguageCode)}
-                className="min-h-[44px] max-w-[114px] cursor-pointer appearance-none rounded-lg border border-[var(--border-strong)] bg-[var(--bg-canvas)] pl-8 pr-6 text-[13px] font-medium text-[var(--ink-primary)] transition-colors hover:border-[var(--accent-primary)] disabled:opacity-60 sm:max-w-[132px]"
-              >
-                {SUPPORTED_LANGUAGES.map((opt) => (
-                  <option key={opt.code} value={opt.code}>
-                    {opt.nativeName}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown className="pointer-events-none absolute right-2 h-3.5 w-3.5 text-[var(--ink-muted)]" />
-            </label>
-
-            <AppearancePopover
-              open={appearanceOpen}
-              onToggle={() => setAppearanceOpen((prev) => !prev)}
-              onClose={() => setAppearanceOpen(false)}
-              mood={mood}
-              brightness={brightness}
-              onChangeMood={onChangeMood}
-              onChangeBrightness={onChangeBrightness}
-              labels={labels}
-            />
-
-            <button
-              type="button"
-              onClick={(e) => onOpenVault(e.currentTarget)}
-              aria-label={labels.vaultTitle}
-              className="flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 text-[13px] font-medium text-[var(--ink-primary)] transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--bg-subtle)] sm:px-3"
-            >
-              <Vault className="h-4 w-4 text-[var(--accent-primary)]" />
-              <span>{labels.vaultBtn}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={(e) => onOpenProgress(e.currentTarget)}
-              aria-label={labels.progressTitle}
-              className="flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 text-[13px] font-medium text-[var(--ink-primary)] transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--bg-subtle)] sm:px-3"
-            >
-              <BookOpen className="h-4 w-4 text-[var(--accent-primary)]" />
-              <span>{labels.notesBtn}</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Row 2: Simulated vault balance strip */}
-        <div className="border-t border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-4 py-2.5 md:px-6">
-          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1.5">
-            <div className="flex items-baseline gap-2.5">
-              <div>
-                <span className="block text-[11px] font-medium text-[var(--ink-muted)]">
-                  {labels.unlocked}
-                </span>
-                <span className="tabular-nums text-[24px] font-semibold leading-tight text-[var(--state-verified)]">
-                  {ready ? formatInr(unlocked) : '—'}
-                </span>
-              </div>
-              <div className="flex flex-col text-[12px] text-[var(--ink-secondary)]">
-                <span>{labels.simulatedVault}</span>
-                {ready && streak > 0 && (
-                  <span className="tabular-nums font-medium text-[var(--state-warn)]">
-                    {streak} {labels.dayStreak}
-                  </span>
-                )}
-              </div>
-            </div>
-
-            <div className="flex items-center gap-4 text-[13px]">
-              <div>
-                <span className="block text-[11px] text-[var(--ink-muted)]">{labels.locked}</span>
-                <span className="tabular-nums font-semibold text-[var(--ink-primary)]">
-                  {ready ? formatInr(locked) : '—'}
-                </span>
-              </div>
-              <div>
-                <span className="block text-[11px] text-[var(--ink-muted)]">{labels.forfeited}</span>
-                <span
-                  className={`tabular-nums font-semibold ${
-                    ready && forfeited > 0
-                      ? 'text-[var(--state-danger)]'
-                      : 'text-[var(--ink-secondary)]'
-                  }`}
-                >
-                  {ready ? formatInr(forfeited) : '—'}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* Thin segmented ledger track */}
-          <div
-            aria-hidden="true"
-            className="relative mt-2 h-[3px] w-full overflow-hidden rounded-full bg-[var(--border-hairline)]"
-          >
-            <div
-              className="absolute inset-y-0 left-0 w-full origin-left bg-[var(--state-verified)] transition-transform duration-200"
-              style={{ transform: `scaleX(${unlockedRatio})` }}
-            />
-            {forfeitedRatio > 0 && (
-              <div
-                className="absolute inset-y-0 right-0 w-full origin-right bg-[var(--state-danger)] transition-transform duration-200"
-                style={{ transform: `scaleX(${forfeitedRatio})` }}
+          {activeGoalTitle && (
+            <>
+              <span
+                aria-hidden="true"
+                className="hidden h-4 w-px shrink-0 bg-[var(--border-hairline)] lg:block"
               />
-            )}
-          </div>
+              <span className="hidden truncate text-[13.5px] font-medium text-[var(--ink-secondary)] lg:block lg:max-w-[340px] xl:max-w-[440px]">
+                {activeGoalTitle}
+              </span>
+            </>
+          )}
         </div>
+
+        <div className="flex shrink-0 items-center gap-0.5 sm:gap-1">
+          <label className="relative flex items-center">
+            <Globe className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-[var(--ink-muted)]" />
+            <select
+              aria-label={labels.preferredLanguage}
+              value={language}
+              disabled={switchingLanguage}
+              onChange={(e) => onChangeLanguage(e.target.value as LanguageCode)}
+              className="min-h-[44px] max-w-[104px] cursor-pointer appearance-none rounded-xl bg-transparent pl-7 pr-6 text-[13px] font-medium text-[var(--ink-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--ink-primary)] disabled:opacity-60 sm:max-w-[126px]"
+            >
+              {SUPPORTED_LANGUAGES.map((opt) => (
+                <option key={opt.code} value={opt.code}>
+                  {opt.nativeName}
+                </option>
+              ))}
+            </select>
+            <ChevronDown className="pointer-events-none absolute right-1.5 h-3.5 w-3.5 text-[var(--ink-muted)]" />
+          </label>
+
+          <AppearancePopover
+            open={appearanceOpen}
+            onToggle={() => setAppearanceOpen((prev) => !prev)}
+            onClose={() => setAppearanceOpen(false)}
+            mood={mood}
+            brightness={brightness}
+            onChangeMood={onChangeMood}
+            onChangeBrightness={onChangeBrightness}
+            labels={labels}
+          />
+
+          <button
+            type="button"
+            onClick={(e) => onOpenVault(e.currentTarget)}
+            aria-label={labels.vaultTitle}
+            className="flex min-h-[44px] items-center gap-1.5 rounded-xl px-2.5 text-[13px] font-medium text-[var(--ink-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--ink-primary)]"
+          >
+            <Vault className="h-4 w-4 text-[var(--accent-primary)]" />
+            <span className="hidden sm:inline">{labels.vaultBtn}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={(e) => onOpenProgress(e.currentTarget)}
+            aria-label={labels.progressTitle}
+            className="flex min-h-[44px] items-center gap-1.5 rounded-xl px-2.5 text-[13px] font-medium text-[var(--ink-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--ink-primary)]"
+          >
+            <BookOpen className="h-4 w-4 text-[var(--accent-primary)]" />
+            <span className="hidden sm:inline">{labels.notesBtn}</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Compact single-line balance strip strictly on viewports where side rails collapse */}
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-[var(--border-subtle)] px-3 py-1.5 text-[12px] sm:px-4 xl:hidden">
+        <div className="flex items-center gap-2">
+          <span className="text-[var(--ink-muted)]">{labels.unlocked}</span>
+          <span className="tabular-nums text-[15px] font-semibold text-[var(--state-verified)]">
+            {ready ? formatInr(unlocked) : '—'}
+          </span>
+          {ready && streak > 0 && (
+            <span className="tabular-nums rounded-full bg-[var(--state-warn-bg)] px-2 py-0.5 text-[11px] font-medium text-[var(--state-warn)]">
+              {streak} {labels.dayStreak}
+            </span>
+          )}
+        </div>
+        <div className="flex items-center gap-3 text-[var(--ink-secondary)]">
+          <span>
+            {labels.locked}{' '}
+            <strong className="tabular-nums font-semibold text-[var(--ink-primary)]">
+              {ready ? formatInr(locked) : '—'}
+            </strong>
+          </span>
+          <span>
+            {labels.forfeited}{' '}
+            <strong
+              className={`tabular-nums font-semibold ${
+                ready && forfeited > 0
+                  ? 'text-[var(--state-danger)]'
+                  : 'text-[var(--ink-secondary)]'
+              }`}
+            >
+              {ready ? formatInr(forfeited) : '—'}
+            </strong>
+          </span>
+        </div>
+      </div>
+
+      {/* Razor-thin integrated ledger progress track along the bottom edge */}
+      <div
+        aria-hidden="true"
+        className="relative h-[2px] w-full overflow-hidden bg-[var(--border-subtle)]"
+      >
+        <div
+          className="absolute inset-y-0 left-0 w-full origin-left bg-[var(--state-verified)] transition-transform duration-300"
+          style={{ transform: `scaleX(${unlockedRatio})` }}
+        />
+        {forfeitedRatio > 0 && (
+          <div
+            className="absolute inset-y-0 right-0 w-full origin-right bg-[var(--state-danger)] transition-transform duration-300"
+            style={{ transform: `scaleX(${forfeitedRatio})` }}
+          />
+        )}
       </div>
     </header>
   );

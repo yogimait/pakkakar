@@ -58,7 +58,7 @@ export function ChatComposer({
   const adjustTextareaHeight = (el: HTMLTextAreaElement | null) => {
     if (!el) return;
     el.style.height = 'auto';
-    el.style.height = `${Math.min(el.scrollHeight, 108)}px`;
+    el.style.height = `${Math.min(el.scrollHeight, 120)}px`;
   };
 
   useEffect(() => {
@@ -224,7 +224,7 @@ export function ChatComposer({
   const canUploadProof = activeTarget !== null;
 
   return (
-    <footer className="relative border-t border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:px-6">
+    <footer className="relative z-10 shrink-0 px-3 pt-1 pb-[max(0.85rem,env(safe-area-inset-bottom))] sm:px-6 md:px-8">
       <input
         ref={imageInputRef}
         type="file"
@@ -240,163 +240,176 @@ export function ChatComposer({
         className="hidden"
       />
 
-      {activeTarget && (
-        <div className="mb-2 flex items-center justify-between gap-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-1.5 text-[12px]">
-          <span className="truncate text-[var(--ink-secondary)]">
-            {labels.proofFor}{' '}
-            <strong className="text-[var(--ink-primary)]">{activeTarget.goal.title}</strong>
-          </span>
-          <span className="tabular-nums shrink-0 font-semibold text-[var(--accent-primary)]">
-            {formatInr(activeTarget.envelope.amountInr)}
-          </span>
-        </div>
-      )}
-
-      {hasActiveGoals && !canUploadProof && proofBlockedHint && (
-        <p className="mb-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-1.5 text-[12px] text-[var(--ink-secondary)]">
-          {proofBlockedHint}
-        </p>
-      )}
-
-      {notice && (
-        <div className="mb-2 flex items-center justify-between gap-2 rounded-xl border border-[var(--state-danger)]/30 bg-[var(--state-danger-bg)] px-3 py-2 text-[12.5px] text-[var(--state-danger)]">
-          <span>{notice}</span>
-          <button
-            type="button"
-            onClick={() => setNotice(null)}
-            aria-label={labels.cancel}
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-      )}
-
-      {recording && (
-        <div className="mb-2 flex items-center justify-between gap-2 rounded-xl border border-[var(--state-danger)]/30 bg-[var(--state-danger-bg)] px-3 py-2 text-[12.5px] text-[var(--state-danger)]">
-          <span className="tabular-nums font-medium">
-            {labels.recordingLabel} ({recordSeconds}s)…
-          </span>
-          <div className="flex items-center gap-3">
+      <div className="mx-auto w-full max-w-[680px]">
+        {notice && (
+          <div className="animate-msg-enter mb-2 flex items-center justify-between gap-2 rounded-xl border border-[var(--state-danger)]/25 bg-[var(--state-danger-bg)] px-3.5 py-2 text-[12.5px] text-[var(--state-danger)]">
+            <span>{notice}</span>
             <button
               type="button"
-              onClick={() => stopRecording(true)}
-              className="min-h-[36px] font-medium text-[var(--ink-secondary)] underline"
+              onClick={() => setNotice(null)}
+              aria-label={labels.cancel}
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg hover:bg-[var(--bg-elevated)]/60"
             >
-              {labels.cancel}
-            </button>
-            <button
-              type="button"
-              onClick={() => stopRecording(false)}
-              className="min-h-[36px] font-semibold underline"
-            >
-              {labels.stopBtn}
+              <X className="h-4 w-4" />
             </button>
           </div>
-        </div>
-      )}
+        )}
 
-      {transcribing && (
-        <p className="mb-2 text-[12.5px] font-medium text-[var(--accent-primary)]">
-          {labels.transcribing}
-        </p>
-      )}
-
-      {attachOpen && (
-        <div className="mb-2 space-y-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2">
-          <div className="grid grid-cols-3 gap-2">
-            <button
-              type="button"
-              disabled={!canUploadProof}
-              title={proofBlockedHint ?? labels.cameraBtn}
-              onClick={() => {
-                setAttachOpen(false);
-                onOpenCamera();
-              }}
-              className="flex min-h-[56px] flex-col items-center justify-center gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2 py-2 text-[12px] font-medium text-[var(--ink-primary)] transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--accent-soft)] disabled:cursor-not-allowed disabled:opacity-45"
-            >
-              <Camera className="h-4 w-4 text-[var(--accent-primary)]" />
-              <span>{labels.cameraBtn}</span>
-            </button>
-            <button
-              type="button"
-              disabled={!canUploadProof}
-              title={proofBlockedHint ?? labels.proofPhotoBtn}
-              onClick={() => imageInputRef.current?.click()}
-              className="flex min-h-[56px] flex-col items-center justify-center gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2 py-2 text-[12px] font-medium text-[var(--ink-primary)] transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--accent-soft)] disabled:cursor-not-allowed disabled:opacity-45"
-            >
-              <ImageIcon className="h-4 w-4 text-[var(--state-verified)]" />
-              <span>{labels.proofPhotoBtn}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => pdfInputRef.current?.click()}
-              className="flex min-h-[56px] flex-col items-center justify-center gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2 py-2 text-[12px] font-medium text-[var(--ink-primary)] transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--accent-soft)]"
-            >
-              <FileText className="h-4 w-4 text-[var(--state-warn)]" />
-              <span>{labels.pdfStarterBtn}</span>
-            </button>
+        {recording && (
+          <div className="animate-msg-enter mb-2 flex items-center justify-between gap-2 rounded-xl border border-[var(--state-danger)]/25 bg-[var(--state-danger-bg)] px-3.5 py-2 text-[12.5px] text-[var(--state-danger)]">
+            <span className="flex items-center gap-2 font-medium">
+              <span
+                aria-hidden="true"
+                className="animate-pulse-soft h-2 w-2 rounded-full bg-[var(--state-danger)]"
+              />
+              <span className="tabular-nums">
+                {labels.recordingLabel} ({recordSeconds}s)…
+              </span>
+            </span>
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => stopRecording(true)}
+                className="min-h-[36px] font-medium text-[var(--ink-secondary)] hover:underline"
+              >
+                {labels.cancel}
+              </button>
+              <button
+                type="button"
+                onClick={() => stopRecording(false)}
+                className="min-h-[36px] font-semibold hover:underline"
+              >
+                {labels.stopBtn}
+              </button>
+            </div>
           </div>
-          {!canUploadProof && proofBlockedHint && (
-            <p className="px-1 text-[11.5px] text-[var(--ink-secondary)]">{proofBlockedHint}</p>
+        )}
+
+        {transcribing && (
+          <p className="mb-2 px-2 text-[12.5px] font-medium text-[var(--accent-primary)]">
+            {labels.transcribing}
+          </p>
+        )}
+
+        {attachOpen && (
+          <div className="animate-msg-enter mb-2 space-y-2 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] p-2 shadow-[var(--shadow-card)]">
+            <div className="grid grid-cols-3 gap-1.5">
+              <button
+                type="button"
+                disabled={!canUploadProof}
+                title={proofBlockedHint ?? labels.cameraBtn}
+                onClick={() => {
+                  setAttachOpen(false);
+                  onOpenCamera();
+                }}
+                className="flex min-h-[56px] flex-col items-center justify-center gap-1 rounded-xl px-2 py-2 text-[12px] font-medium text-[var(--ink-primary)] transition-colors hover:bg-[var(--bg-hover)] disabled:cursor-not-allowed disabled:opacity-45"
+              >
+                <Camera className="h-4 w-4 text-[var(--accent-primary)]" />
+                <span>{labels.cameraBtn}</span>
+              </button>
+              <button
+                type="button"
+                disabled={!canUploadProof}
+                title={proofBlockedHint ?? labels.proofPhotoBtn}
+                onClick={() => imageInputRef.current?.click()}
+                className="flex min-h-[56px] flex-col items-center justify-center gap-1 rounded-xl px-2 py-2 text-[12px] font-medium text-[var(--ink-primary)] transition-colors hover:bg-[var(--bg-hover)] disabled:cursor-not-allowed disabled:opacity-45"
+              >
+                <ImageIcon className="h-4 w-4 text-[var(--state-verified)]" />
+                <span>{labels.proofPhotoBtn}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => pdfInputRef.current?.click()}
+                className="flex min-h-[56px] flex-col items-center justify-center gap-1 rounded-xl px-2 py-2 text-[12px] font-medium text-[var(--ink-primary)] transition-colors hover:bg-[var(--bg-hover)]"
+              >
+                <FileText className="h-4 w-4 text-[var(--accent-gold)]" />
+                <span>{labels.pdfStarterBtn}</span>
+              </button>
+            </div>
+            {!canUploadProof && proofBlockedHint && (
+              <p className="px-2 pb-1 text-[11.5px] text-[var(--ink-muted)]">{proofBlockedHint}</p>
+            )}
+          </div>
+        )}
+
+        {/* Elevated floating composer dock */}
+        <div className="overflow-hidden rounded-[22px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)]/95 shadow-[var(--shadow-composer)] backdrop-blur-md">
+          {activeTarget && (
+            <div className="flex items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-4 py-1.5 text-[11.5px]">
+              <span className="truncate text-[var(--ink-muted)]">
+                {labels.proofFor}{' '}
+                <strong className="font-semibold text-[var(--ink-primary)]">
+                  {activeTarget.goal.title}
+                </strong>
+              </span>
+              <span className="tabular-nums shrink-0 font-semibold text-[var(--accent-primary)]">
+                {formatInr(activeTarget.envelope.amountInr)}
+              </span>
+            </div>
           )}
+
+          {hasActiveGoals && !canUploadProof && proofBlockedHint && (
+            <p className="border-b border-[var(--border-subtle)] px-4 py-1.5 text-[11.5px] text-[var(--ink-muted)]">
+              {proofBlockedHint}
+            </p>
+          )}
+
+          <div className="flex items-end gap-1 p-1.5">
+            <button
+              type="button"
+              disabled={disabled || busy}
+              onClick={() => setAttachOpen((prev) => !prev)}
+              aria-expanded={attachOpen}
+              aria-label={labels.pdfStarterBtn}
+              className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl transition-colors disabled:opacity-50 ${
+                attachOpen
+                  ? 'bg-[var(--accent-soft)] text-[var(--accent-primary)]'
+                  : 'text-[var(--ink-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--ink-primary)]'
+              }`}
+            >
+              <Paperclip className="h-4 w-4" />
+            </button>
+
+            <textarea
+              ref={textareaRef}
+              rows={1}
+              value={text}
+              disabled={disabled}
+              onChange={(e) => {
+                setText(e.target.value);
+                adjustTextareaHeight(e.target);
+              }}
+              onKeyDown={handleKeyDown}
+              placeholder={labels.composerPlaceholder}
+              aria-label={labels.composerPlaceholder}
+              className="max-h-[120px] min-h-[44px] flex-1 resize-none bg-transparent px-2 py-2.5 text-[15px] leading-snug text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none disabled:opacity-60"
+            />
+
+            <button
+              type="button"
+              disabled={disabled || busy}
+              onClick={() => void handleToggleMic()}
+              aria-label={recording ? labels.stopBtn : labels.voiceBtn}
+              className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl transition-colors disabled:opacity-50 ${
+                recording
+                  ? 'bg-[var(--state-danger-bg)] text-[var(--state-danger)]'
+                  : 'text-[var(--ink-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--ink-primary)]'
+              }`}
+            >
+              {recording ? <Square className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+            </button>
+
+            <button
+              type="button"
+              disabled={disabled || busy || !text.trim()}
+              onClick={() => void handleSend()}
+              aria-label={labels.replyBtn}
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-primary)] text-[var(--on-accent)] transition-colors hover:bg-[var(--accent-primary-hover)] disabled:bg-[var(--bg-subtle)] disabled:text-[var(--ink-muted)]"
+            >
+              <Send className="h-4 w-4" />
+            </button>
+          </div>
         </div>
-      )}
-
-      <div className="flex items-end gap-1.5">
-        <button
-          type="button"
-          disabled={disabled || busy}
-          onClick={() => setAttachOpen((prev) => !prev)}
-          aria-expanded={attachOpen}
-          aria-label={labels.pdfStarterBtn}
-          className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border transition-colors disabled:opacity-50 ${
-            attachOpen
-              ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)] text-[var(--accent-primary)]'
-              : 'border-[var(--border-strong)] bg-[var(--bg-canvas)] text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)]'
-          }`}
-        >
-          <Paperclip className="h-4 w-4" />
-        </button>
-
-        <textarea
-          ref={textareaRef}
-          rows={1}
-          value={text}
-          disabled={disabled}
-          onChange={(e) => {
-            setText(e.target.value);
-            adjustTextareaHeight(e.target);
-          }}
-          onKeyDown={handleKeyDown}
-          placeholder={labels.composerPlaceholder}
-          aria-label={labels.composerPlaceholder}
-          className="max-h-[108px] min-h-[44px] flex-1 resize-none rounded-xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] px-3.5 py-2.5 text-[15px] leading-snug text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] disabled:opacity-60"
-        />
-
-        <button
-          type="button"
-          disabled={disabled || busy}
-          onClick={() => void handleToggleMic()}
-          aria-label={recording ? labels.stopBtn : labels.voiceBtn}
-          className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border transition-colors disabled:opacity-50 ${
-            recording
-              ? 'border-[var(--state-danger)] bg-[var(--state-danger-bg)] text-[var(--state-danger)]'
-              : 'border-[var(--border-strong)] bg-[var(--bg-canvas)] text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)]'
-          }`}
-        >
-          {recording ? <Square className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
-        </button>
-
-        <button
-          type="button"
-          disabled={disabled || busy || !text.trim()}
-          onClick={() => void handleSend()}
-          aria-label={labels.replyBtn}
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-primary)] text-[var(--on-accent)] transition-colors hover:bg-[var(--accent-primary-hover)] disabled:opacity-45"
-        >
-          <Send className="h-4 w-4" />
-        </button>
       </div>
     </footer>
   );

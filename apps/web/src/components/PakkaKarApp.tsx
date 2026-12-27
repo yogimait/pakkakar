@@ -1224,22 +1224,22 @@ export function PakkaKarApp() {
           role="status"
           aria-live="polite"
           aria-busy={!bootError}
-          className="flex w-full max-w-[360px] flex-col items-center rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-6 py-8 text-center shadow-[var(--shadow-overlay)]"
+          className="flex w-full max-w-[360px] flex-col items-center px-6 py-8 text-center"
         >
-          <span className="rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-1 text-[12px] font-medium text-[var(--ink-secondary)]">
+          <span className="rounded-full bg-[var(--bg-surface)] px-3 py-1 text-[11.5px] font-medium text-[var(--ink-secondary)] shadow-[var(--shadow-pill)]">
             {splashNative}
           </span>
 
-          <div className="mt-5">
-            <Bahi state={bootError ? 'sleepy' : 'waking'} size={88} />
+          <div className="mt-7">
+            <Bahi state={bootError ? 'sleepy' : 'waking'} size={96} showAura interactive={!bootError} />
           </div>
 
-          <h1 className="mt-4 leading-none">
+          <h1 className="mt-5 leading-none">
             <BrandWordmark size="loader" />
           </h1>
 
           {statusCopy && (
-            <p className="mt-2 max-w-[28ch] text-[14.5px] leading-relaxed text-[var(--ink-secondary)]">
+            <p className="mt-2.5 max-w-[28ch] text-[14.5px] leading-relaxed text-[var(--ink-secondary)]">
               {statusCopy}
             </p>
           )}
@@ -1248,7 +1248,7 @@ export function PakkaKarApp() {
             <button
               type="button"
               onClick={() => void bootstrapSession()}
-              className="mt-5 inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[var(--accent-primary)] px-5 py-2.5 text-[14px] font-semibold text-[var(--on-accent)] transition-colors hover:bg-[var(--accent-primary-hover)]"
+              className="mt-6 inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[var(--accent-primary)] px-5 py-2.5 text-[14px] font-semibold text-[var(--on-accent)] shadow-[var(--shadow-pill)] transition-colors hover:bg-[var(--accent-primary-hover)]"
             >
               <RefreshCw className="h-4 w-4" />
               <span>{bootStrings?.retry ?? splashNative}</span>
@@ -1309,16 +1309,6 @@ export function PakkaKarApp() {
 
   return (
     <div className="relative flex h-dvh w-full flex-col bg-[var(--bg-canvas)]">
-      {/* Soft desktop gutter fades — no boxed borders */}
-      <div
-        aria-hidden="true"
-        className="agentic-gutter-fade-left pointer-events-none fixed inset-y-0 left-0 hidden w-[72px] xl:block"
-      />
-      <div
-        aria-hidden="true"
-        className="agentic-gutter-fade-right pointer-events-none fixed inset-y-0 right-0 hidden w-[72px] xl:block"
-      />
-
       <VaultHeader
         session={session}
         bootLoading={bootLoading}
@@ -1330,6 +1320,7 @@ export function PakkaKarApp() {
         onChangeBrightness={handleChangeBrightness}
         onChangeLanguage={handleLanguageChange}
         switchingLanguage={switchingToLang !== null}
+        activeGoalTitle={activeGoals[0]?.title ?? null}
         onOpenVault={(trigger) => {
           drawerOpenerRef.current = trigger;
           setVaultOpen(true);
@@ -1341,13 +1332,13 @@ export function PakkaKarApp() {
         }}
       />
 
-      <div className="relative mx-auto flex min-h-0 w-full max-w-[1280px] flex-1 gap-5 px-0 sm:px-3 md:px-6">
+      <div className="relative flex min-h-0 w-full flex-1">
         <WorkspaceSidebar {...sidebarSharedProps} />
 
-        {/* Center seamless chat reading column */}
-        <div className="relative mx-auto flex min-h-0 w-full max-w-[704px] flex-1 flex-col">
+        {/* Center seamless open reading column */}
+        <div className="relative flex min-h-0 min-w-0 flex-1 flex-col bg-[var(--bg-canvas)]">
           {/* Mobile / tablet quick triggers for Goal Sessions & Live Execution */}
-          <div className="flex items-center justify-between gap-2 border-b border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-2 xl:hidden">
+          <div className="flex items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-1.5 sm:px-4 xl:hidden">
             <button
               type="button"
               onClick={(e) => {
@@ -1355,11 +1346,11 @@ export function PakkaKarApp() {
                 setWorkspaceDrawerOpen(true);
               }}
               aria-label={activeLabels.goalSessions}
-              className="flex min-h-[44px] min-w-0 flex-1 items-center gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-left text-[12.5px] font-medium text-[var(--ink-primary)] transition-colors hover:border-[var(--border-strong)] lg:hidden"
+              className="flex min-h-[44px] min-w-0 flex-1 items-center gap-2 rounded-xl bg-[var(--bg-surface)] px-3 text-left text-[12.5px] font-medium text-[var(--ink-primary)] shadow-[var(--shadow-pill)] transition-colors hover:bg-[var(--bg-elevated)] lg:hidden"
             >
               <FolderKanban className="h-4 w-4 shrink-0 text-[var(--accent-primary)]" />
               <span className="truncate">{activeWorkspaceTitle}</span>
-              <span className="tabular-nums shrink-0 rounded bg-[var(--bg-surface)] px-1.5 py-0.5 text-[11px] text-[var(--ink-muted)]">
+              <span className="tabular-nums shrink-0 rounded-full bg-[var(--bg-subtle)] px-1.5 py-0.5 text-[11px] text-[var(--ink-muted)]">
                 {displayedWorkspaces.length}
               </span>
             </button>
@@ -1371,7 +1362,7 @@ export function PakkaKarApp() {
                 setExecutionDrawerOpen(true);
               }}
               aria-label={activeLabels.todaysChecklist}
-              className="flex min-h-[44px] shrink-0 items-center gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-[12.5px] font-medium text-[var(--ink-primary)] transition-colors hover:border-[var(--border-strong)] xl:hidden"
+              className="flex min-h-[44px] shrink-0 items-center gap-2 rounded-xl bg-[var(--bg-surface)] px-3 text-[12.5px] font-medium text-[var(--ink-primary)] shadow-[var(--shadow-pill)] transition-colors hover:bg-[var(--bg-elevated)] xl:hidden"
             >
               <CheckSquare className="h-4 w-4 shrink-0 text-[var(--accent-primary)]" />
               <span className="tabular-nums">
@@ -1389,7 +1380,7 @@ export function PakkaKarApp() {
           {apiError && (
             <div
               role="alert"
-              className="mx-2 mt-2 flex items-center justify-between gap-2 rounded-xl border border-[var(--state-danger)]/30 bg-[var(--state-danger-bg)] px-4 py-2.5 text-[13px] text-[var(--state-danger)]"
+              className="mx-3 mt-2.5 flex items-center justify-between gap-2 rounded-2xl border border-[var(--state-danger)]/25 bg-[var(--state-danger-bg)] px-4 py-2.5 text-[13px] text-[var(--state-danger)] sm:mx-6"
             >
               <span className="flex items-center gap-2">
                 <Bahi state="sleepy" size={24} />
@@ -1399,7 +1390,7 @@ export function PakkaKarApp() {
               <button
                 type="button"
                 onClick={() => void bootstrapSession()}
-                className="inline-flex min-h-[36px] shrink-0 items-center gap-1 rounded-lg bg-[var(--bg-surface)] px-3 py-1 text-[12px] font-semibold text-[var(--state-danger)]"
+                className="inline-flex min-h-[36px] shrink-0 items-center gap-1 rounded-xl bg-[var(--bg-elevated)] px-3 py-1 text-[12px] font-semibold text-[var(--state-danger)] shadow-[var(--shadow-pill)]"
               >
                 <RefreshCw className="h-3.5 w-3.5" />
                 <span>{activeLabels.retry}</span>
@@ -1410,7 +1401,7 @@ export function PakkaKarApp() {
           {actionError && !apiError && (
             <div
               role="alert"
-              className="mx-2 mt-2 flex items-center justify-between gap-2 rounded-xl border border-[var(--state-warn)]/30 bg-[var(--state-warn-bg)] px-4 py-2.5 text-[13px] text-[var(--state-warn)]"
+              className="mx-3 mt-2.5 flex items-center justify-between gap-2 rounded-2xl border border-[var(--state-warn)]/25 bg-[var(--state-warn-bg)] px-4 py-2.5 text-[13px] text-[var(--state-warn)] sm:mx-6"
             >
               <span className="flex items-center gap-2">
                 <Bahi state="sleepy" size={22} />
@@ -1420,7 +1411,7 @@ export function PakkaKarApp() {
                 type="button"
                 onClick={() => setActionError(null)}
                 aria-label={activeLabels.cancel}
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl hover:bg-[var(--bg-elevated)]/50"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1484,10 +1475,10 @@ export function PakkaKarApp() {
               role="status"
               aria-busy={!switchError}
               aria-live="polite"
-              className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-3 bg-[var(--bg-canvas)]/92 px-6 text-center backdrop-blur-[2px]"
+              className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-3 bg-[var(--bg-canvas)]/92 px-6 text-center backdrop-blur-sm"
             >
-              <Bahi state={switchError ? 'sleepy' : 'waking'} size={76} />
-              <span className="font-display text-[22px] font-semibold text-[var(--accent-primary)]">
+              <Bahi state={switchError ? 'sleepy' : 'waking'} size={80} showAura />
+              <span className="font-display text-[24px] font-semibold tracking-[-0.015em] text-[var(--accent-primary)]">
                 {getLanguageOption(switchingToLang).nativeName}
               </span>
               <p className="max-w-[28ch] text-[13.5px] text-[var(--ink-secondary)]">
@@ -1498,12 +1489,12 @@ export function PakkaKarApp() {
                     : switchStrings?.wakingPassbook ?? activeLabels.wakingPassbook}
               </p>
               {switchError && (
-                <div className="mt-1 flex items-center gap-2">
+                <div className="mt-2 flex items-center gap-2">
                   <button
                     type="button"
                     onClick={() => void executeLanguageSwitch(switchingToLang)}
                     aria-label={activeLabels.retry}
-                    className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-[var(--accent-primary)] px-4 text-[13.5px] font-semibold text-[var(--on-accent)] transition-colors hover:bg-[var(--accent-primary-hover)]"
+                    className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-[var(--accent-primary)] px-4 text-[13.5px] font-semibold text-[var(--on-accent)] shadow-[var(--shadow-pill)] transition-colors hover:bg-[var(--accent-primary-hover)]"
                   >
                     <RefreshCw className="h-4 w-4" />
                     <span>{switchStrings?.retry ?? activeLabels.retry}</span>
@@ -1515,7 +1506,7 @@ export function PakkaKarApp() {
                       setSwitchError(false);
                     }}
                     aria-label={activeLabels.cancel}
-                    className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-4 text-[var(--ink-primary)] transition-colors hover:bg-[var(--bg-subtle)]"
+                    className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl bg-[var(--bg-elevated)] px-4 text-[var(--ink-primary)] shadow-[var(--shadow-pill)] transition-colors hover:bg-[var(--bg-subtle)]"
                   >
                     <X className="h-4 w-4" />
                   </button>

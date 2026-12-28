@@ -19,13 +19,17 @@ export interface GoalDiscovery {
   dailyMinutes: number;
 }
 
+export type DiscoveryField = 'timeframeDays' | 'dailyMinutes';
+
 export interface OnboardingTurnResult {
   meaningful: boolean;
   reply: string;
   suggestions: string[];
   goal: GoalExtraction | null;
   diagnosis: DiagnosisResult | null;
-  discovery?: GoalDiscovery;
+  discovery?: GoalDiscovery | null;
+  /** Fields the user has not explicitly stated yet; onboarding must ask, never assume. */
+  missing?: DiscoveryField[];
 }
 
 export interface PracticalityResult {
@@ -66,6 +70,9 @@ export interface MessageAnalysis {
   reason?: string | null;
   miniGoal?: string | null;
   newGoal?: GoalExtraction | null;
+  /** Explicit user-stated timeline/minutes on a goal or duration change; null when not stated. */
+  timeframeDays?: number | null;
+  dailyMinutes?: number | null;
 }
 
 export interface ExcuseAnalysis {

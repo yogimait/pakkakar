@@ -14,6 +14,7 @@ import { isSupportedLanguage, GoalDiscovery } from '../sarvam/sarvam.types';
 import { VaultService } from '../vault/vault.service';
 import { WorkspaceService } from '../workspace/workspace.service';
 import { istDateKey } from '../common/ist';
+import { parseExplicitDiscovery } from '../common/discovery';
 import { detectSafetyIntervention, type SafetyIntervention } from './safety';
 
 const ONBOARDING_TURNS_REQUIRED = 3;
@@ -30,19 +31,17 @@ function inferGoalCategory(text: string): 'reading' | 'cleaning' | 'fitness' | '
   const lower = text.toLowerCase();
   if (/(read|book|page|chapter|novel)/.test(lower)) return 'reading';
   if (/(clean|tidy|room|desk|laundry|dish|organi[sz]e)/.test(lower)) return 'cleaning';
-  if (/(gym|workout|run|walk|exercise|fitness|yoga|bike|cycle|swim|sport|ride)/.test(lower)) return 'fitness';
+  if (/(gym|workout|run|walk|exercise|fitness|yoga|bike|cycle|swim|sport|ride|weight|diet|lose fat|muscle)/.test(lower)) return 'fitness';
   if (/(study|exam|revise|revision|homework|assignment|notes|code|project|learn|course|class|physics|maths?|science|chemistry|biology|geometry|algebra|problem)/.test(lower)) return 'study';
   return 'custom';
 }
 
 function discoveryFromText(text: string, fallback: GoalDiscovery): GoalDiscovery {
-  const days = text.match(/(\d+)\s*[- ]?\s*(?:din|days?|day)\b/i);
-  const minutes = text.match(/(\d+)\s*(?:focused\s+)?(?:min|mins|minutes?|minute)\b/i);
-  const hours = text.match(/(\d+)\s*(?:hour|hours?|ghante|ghanta)\b/i);
-  const timeframeDays = days ? Math.max(1, Math.min(30, Number(days[1]))) : fallback.timeframeDays;
-  let dailyMinutes = minutes ? Number(minutes[1]) : hours ? Number(hours[1]) * 60 : fallback.dailyMinutes;
-  dailyMinutes = Math.max(5, Math.min(180, dailyMinutes));
-  return { timeframeDays, dailyMinutes };
+  const parsed = parseExplicitDiscovery(text);
+  return {
+    timeframeDays: parsed.timeframeDays ?? fallback.timeframeDays,
+    dailyMinutes: parsed.dailyMinutes ?? fallback.dailyMinutes,
+  };
 }
 
 @Injectable()
@@ -304,13 +303,35 @@ export class ChatService {
         session = await this.requireSession(sessionId);
         return { userMessage, replies, session: toSessionDto(session) };
       }
+      // Never assume missing timeline/minutes: ask only for what the user has not stated yet.
+      const missingFields = !(acceptsCounter && previousRejection)
+        ? analysis.missing?.length
+          ? analysis.missing
+          : analysis.discovery
+            ? []
+            : (['timeframeDays', 'dailyMinutes'] as const)
+        : [];
+      if (missingFields.length > 0) {
+        const askTimeframe = missingFields.includes('timeframeDays');
+        const askMinutes = missingFields.includes('dailyMinutes');
+        const ask =
+          askTimeframe && askMinutes
+            ? 'How many days, weeks, or months do you want for this goal, and how many minutes can you give daily?'
+            : askTimeframe
+              ? 'By when do you want to finish this goal? Tell me the number of days, weeks, or months (up to 90 days).'
+              : 'How many minutes can you give daily for this goal?';
+        replies.push(
+          await this.addAssistantMessage(sessionId, { text: ask, suggestions: [] }, { language, localized: false }),
+        );
+        return { userMessage, replies, session: toSessionDto(session) };
+      }
       if (!analysis.goal || !analysis.diagnosis) {
         throw new AppException('SARVAM_UNAVAILABLE', 'The AI could not complete onboarding. Please send your message again.');
       }
       let goalTitle = analysis.goal.title;
       let goalCategory = analysis.goal.category;
       let goalProofRule = analysis.goal.proofRule;
-      let discovery: GoalDiscovery = analysis.discovery ?? { timeframeDays: 10, dailyMinutes: 30 };
+      let discovery: GoalDiscovery;
       let practicality: {
         score: number;
         verdict: 'accepted' | 'rejected';
@@ -336,6 +357,14 @@ export class ChatService {
           counterProposal: null,
         };
       } else {
+        if (!analysis.discovery) {
+          const ask = 'How many days, weeks, or months do you want for this goal, and how many minutes can you give daily?';
+          replies.push(
+            await this.addAssistantMessage(sessionId, { text: ask, suggestions: [] }, { language, localized: false }),
+          );
+          return { userMessage, replies, session: toSessionDto(session) };
+        }
+        discovery = analysis.discovery;
         practicality = await this.workspaces.practicalityCheck(
           goalTitle,
           discovery,
@@ -343,7 +372,6 @@ export class ChatService {
         );
       }
       const allocatedInr = session.depositInr;
-      const totalDays = session.durationDays;
       if (practicality.verdict === 'rejected') {
         let localizedCounter = practicality.counterProposal;
         if (localizedCounter && language !== 'en-IN') {
@@ -366,9 +394,9 @@ export class ChatService {
           timeframeDays: discovery.timeframeDays,
           dailyMinutes: discovery.dailyMinutes,
           allocatedInr,
-          totalDays,
+          totalDays: discovery.timeframeDays,
           todayItems: [],
-          counterProposal: practicality.counterProposal ?? 'Try a smaller daily goal for 10 days.',
+          counterProposal: practicality.counterProposal ?? 'Try a smaller daily goal.',
         };
         replies.push(
           await this.addAssistantMessage(
@@ -387,7 +415,7 @@ export class ChatService {
       }
 
       const planGoalTitle = await this.canonicalPlanGoalTitle(goalTitle, language);
-      const plan = await this.workspaces.generatePlan(planGoalTitle, goalCategory, goalProofRule);
+      const plan = await this.workspaces.generatePlan(planGoalTitle, goalCategory, goalProofRule, discovery.timeframeDays);
       let localizedSummary = plan.summary;
       if (language !== 'en-IN') {
         try {
@@ -434,6 +462,13 @@ export class ChatService {
         });
         throw error;
       }
+      session = await this.requireSession(sessionId);
+      const totalDays = session.durationDays;
+      const remainderInr = session.planRemainderInr;
+      const stakeText =
+        remainderInr > 0
+          ? `₹${allocatedInr} locked for ${totalDays} days (about ₹${session.dailyBudgetInr}/day; final day includes the ₹${remainderInr} remainder).`
+          : `₹${allocatedInr} locked for ${totalDays} days at ₹${session.dailyBudgetInr}/day.`;
       replies.push(
         await this.addAssistantMessage(
           sessionId,
@@ -457,7 +492,7 @@ export class ChatService {
         await this.addAssistantMessage(
           sessionId,
           {
-            text: `Plan ready. ₹${allocatedInr} locked for ${totalDays} days at ₹${session.dailyBudgetInr}/day. Your Today's checklist is ready.`,
+            text: `Plan ready. ${stakeText} Your Today's checklist is ready.`,
             cardType: 'practicality',
             cardPayload: {
               verdict: 'accepted',
@@ -477,7 +512,6 @@ export class ChatService {
           { language, localized: false, skipKeys: ['verdict'] },
         ),
       );
-      session = await this.requireSession(sessionId);
       try {
         await this.workspaces.ensureTodayChecklist(sessionId);
       } catch (error) {
@@ -570,8 +604,8 @@ export class ChatService {
         // One goal per workspace: revise the active goal and regenerate its plan + today's checklist.
         const currentPlan = this.workspaces.parsePlan(session);
         const discovery = {
-          timeframeDays: currentPlan?.timeframeDays ?? 10,
-          dailyMinutes: currentPlan?.dailyMinutes ?? 30,
+          timeframeDays: analysis.timeframeDays ?? currentPlan?.timeframeDays ?? session.durationDays,
+          dailyMinutes: analysis.dailyMinutes ?? currentPlan?.dailyMinutes ?? 30,
         };
         const practicality = await this.workspaces.practicalityCheck(
           analysis.newGoal.title,
@@ -588,6 +622,7 @@ export class ChatService {
           planGoalTitle,
           analysis.newGoal.category,
           analysis.newGoal.proofRule,
+          discovery.timeframeDays,
         );
         let localizedSummary = plan.summary;
         if (language !== 'en-IN') {
@@ -618,8 +653,9 @@ export class ChatService {
         });
         try {
           await this.workspaces.ensureTodayChecklist(sessionId);
+          await this.vault.ensureTodayEnvelopes(sessionId);
         } catch (error) {
-          this.logger.warn(`Goal change checklist regeneration failed: ${String(error)}`);
+          this.logger.warn(`Goal change checklist/envelope regeneration failed: ${String(error)}`);
         }
       } else {
         await this.vault.createGoal(sessionId, {

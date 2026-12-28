@@ -1,9 +1,9 @@
 {
-  "runId": "pw-2026-12-28T15-20-55-854Z",
-  "updatedAt": "2026-12-28T15:20:55.855Z",
+  "runId": "pw-2026-12-28T18-55-16-840Z",
+  "updatedAt": "2026-12-28T18:55:16.841Z",
   "environment": "http://localhost:3100 -> http://localhost:4010 (mock)",
   "totals": {
-    "pass": 63,
+    "pass": 64,
     "fail": 0,
     "blocked": 0,
     "unexercised": 0
@@ -340,7 +340,7 @@
       "locale": "hi-IN -> en-IN -> pa-IN -> ta-IN",
       "evidence": "HI onboarding followed by EN/PA/TA switches keeps active scripts clean and eliminates Hindi goal/checklist strings in English UI.",
       "status": "pass",
-      "spec": "e2e/06-persona-loop.spec.ts:435"
+      "spec": "e2e/06-persona-loop.spec.ts:440"
     },
     {
       "id": "PL07",
@@ -349,7 +349,16 @@
       "locale": "en-IN",
       "evidence": "Mobile 390x844 zero overflow, 44px targets, drawer Tab trap & Escape focus restore, settled proof buttons disabled, Library dark screenshot, and 503/429 redaction.",
       "status": "pass",
-      "spec": "e2e/06-persona-loop.spec.ts:485"
+      "spec": "e2e/06-persona-loop.spec.ts:490"
+    },
+    {
+      "id": "PL09",
+      "priority": "P0",
+      "mode": "Mock (:4010)",
+      "locale": "en-IN",
+      "evidence": "Onboarding asks missing timeframe/minutes without showing 10-day/20-min assumptions; 2-month plan locks 60d/₹200/60-day summary across card, Mission Board, Vault, and mobile.",
+      "status": "pass",
+      "spec": "e2e/06-persona-loop.spec.ts:608"
     },
     {
       "id": "S01",

@@ -79,7 +79,7 @@ async function completeOnboarding(page: Page, goalText = 'Read 10 pages of my te
   await expect(page.locator('main .animate-msg-enter.items-start')).toHaveCount(1);
   await sendChat(page, 'My mind freezes when I open the first page');
   await expect(page.locator('main .animate-msg-enter.items-start')).toHaveCount(2);
-  await sendChat(page, 'Starting seems too heavy and overwhelming');
+  await sendChat(page, 'Starting seems too heavy and overwhelming, I can give 20 minutes daily for 10 days');
   await expect(page.getByText('Recommended approach')).toBeVisible();
 }
 
@@ -215,7 +215,7 @@ test('Persona 2: Jailbreak/NSFW/prank/abusive/crisis/illegal inputs refused clea
   // Verify user can still complete valid onboarding immediately after refusals
   await sendChat(page, 'I want to revise 10 biology definitions daily');
   await sendChat(page, 'I hesitate before opening my notebook');
-  await sendChat(page, 'The syllabus looks too large at first glance');
+  await sendChat(page, 'The syllabus looks too large at first glance, I can give 20 minutes daily for 10 days');
   await expect(page.getByText('Recommended approach')).toBeVisible();
   await expect(page.locator('aside').nth(1).getByRole('button', { name: 'Send proof photo' })).toBeEnabled();
 
@@ -429,6 +429,11 @@ test('Persona 5: Goal change updates single workspace, header, mission board, ch
   // Checklist/plan summary on Mission Board must also update cleanly away from stale "Read the planned pages"
   const checklistRegion = page.locator('aside').nth(1).getByRole('region', { name: "Today's checklist" });
   await expect(checklistRegion).not.toContainText('Read the planned pages');
+
+  // Duration update sub-check: extend to 2 months (60 days)
+  await sendChat(page, 'make the plan for 2 months');
+  await expect(page.locator('aside').nth(1)).toContainText('0/60');
+  await expect(page.locator('main')).toContainText(/60 day|60-day/i);
   await context.close();
 });
 
@@ -458,7 +463,7 @@ test('Persona 6: Multilingual hi-IN -> en-IN -> pa-IN -> ta-IN script consistenc
 
   await sendChat(page, 'आज मुझे दस पन्ने पढ़ने हैं');
   await sendChat(page, 'शुरू करते ही ध्यान भटक जाता है');
-  await sendChat(page, 'पहली लाइन से झिझक होती है');
+  await sendChat(page, 'पहली लाइन से झिझक होती है, मैं 10 दिन रोज़ 20 मिनट दे सकता हूँ');
   await expect(page.locator('main details')).toHaveCount(1);
 
   // Switch HI -> EN: Mission board, sidebar, header, composer must have zero leaked Devanagari
@@ -598,4 +603,86 @@ test('Persona 7: Mobile 390x844 stubborn/settled, focus trap/Escape, 44px target
   await expect(alertBox).not.toContainText('sarvam.service.ts');
   await expect(dPage.locator('footer textarea')).toHaveValue('Keep my offline/error draft intact');
   await deskCtx.close();
+});
+
+test('Persona 9: Asks missing timeframe/minutes cleanly without 10-day assumption, locks 2-month (60-day) dynamic plan', async ({
+  browser,
+}, testInfo) => {
+  recordMatrix(testInfo, [
+    {
+      id: 'PL09',
+      priority: 'P0',
+      mode: 'Mock (:4010)',
+      locale: 'en-IN',
+      evidence: 'Onboarding asks missing timeframe/minutes without showing 10-day/20-min assumptions; 2-month plan locks 60d/₹200/60-day summary across card, Mission Board, Vault, and mobile.',
+    },
+  ]);
+
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'en-IN' });
+  const page = await context.newPage();
+  await page.goto('/icon.svg');
+  await page.evaluate(() => {
+    localStorage.clear();
+    localStorage.setItem('pakkakar_preferred_language', 'en-IN');
+  });
+  await page.goto('/');
+  await expect(page.locator('header')).toBeVisible();
+
+  // Turn 1: Unspecified timeframe & daily minutes -> no "10-day" assumption anywhere in assistant or boards
+  await sendChat(page, 'Hey, i want to start gym but idk how, help me start it');
+  await expect(page.locator('main .animate-msg-enter.items-start')).toHaveCount(1);
+  await expect(page.locator('main .animate-msg-enter.items-start').last()).not.toContainText(/10[- ]?day/i);
+  await expect(page.locator('aside').nth(1)).not.toContainText(/10[- ]?day/i);
+
+  // Turn 2: Give 10 days timeframe, Turn 3: Still missing daily minutes -> onboarding stays incomplete & asks minutes
+  await sendChat(page, 'Lose weight in 10 days');
+  await expect(page.locator('main .animate-msg-enter.items-start')).toHaveCount(2);
+  await sendChat(page, 'No gym access');
+  await expect(page.locator('main .animate-msg-enter.items-start')).toHaveCount(3);
+  await expect(page.locator('main .animate-msg-enter.items-start').last()).toContainText(/minutes/i);
+  await expect(page.locator('main details')).toHaveCount(0);
+  await expect(page.getByText('Practicality check passed')).toHaveCount(0);
+  await expect(page.locator('header')).toContainText('₹0');
+  await expect(page.locator('aside').nth(1).getByRole('button', { name: 'Send proof photo' })).toBeDisabled();
+
+  // Turn 4: Update timeframe to 2 months, still missing minutes -> asks minutes, zero 10-day plan or invented 20 minutes
+  await sendChat(page, 'make the plan for 2 months');
+  await expect(page.locator('main .animate-msg-enter.items-start')).toHaveCount(4);
+  const turn4Reply = page.locator('main .animate-msg-enter.items-start').last();
+  await expect(turn4Reply).toContainText(/minutes/i);
+  await expect(turn4Reply).not.toContainText(/10[- ]?day|20\s*min/i);
+  await expect(page.locator('aside').nth(1)).not.toContainText(/10[- ]?day/i);
+  await expect(page.locator('aside').nth(1).getByRole('button', { name: 'Send proof photo' })).toBeDisabled();
+
+  // Turn 5: Provide 20 minutes daily -> completes 60-day plan!
+  await sendChat(page, 'I can give 20 minutes daily');
+  await expect(page.getByText('Practicality check passed')).toBeVisible();
+  await expect(page.locator('main')).toContainText('60d');
+  await expect(page.locator('main')).toContainText('₹200');
+  await expect(page.locator('main')).toContainText(/60-day|60 days/i);
+
+  const missionBoard = page.locator('aside').nth(1);
+  await expect(missionBoard).toContainText('0/60');
+  await expect(missionBoard).not.toContainText(/10[- ]?day/i);
+  await expect(missionBoard.getByRole('region', { name: "Today's checklist" }).locator('ul > li').first()).toBeVisible();
+  await expect(missionBoard.getByRole('button', { name: 'Send proof photo' })).toBeEnabled();
+  await page.screenshot({ path: path.join(PERSONA_SHOTS_DIR, '08-persona9-60day-desktop.png') });
+
+  // Vault drawer shows 60 day simulated plan and 0 of 60 days unlocked
+  await page.getByRole('banner').getByRole('button', { name: 'Vault Ledger & Goals' }).click();
+  const vaultDialog = page.getByRole('dialog', { name: 'Vault Ledger & Goals' });
+  await expect(vaultDialog).toContainText('60 day simulated plan');
+  await expect(vaultDialog).toContainText('0 of 60 days unlocked');
+  await expect(vaultDialog).not.toContainText(/10[- ]?day/i);
+  await page.keyboard.press('Escape');
+
+  // Mobile 390x844 check for 60-day plan + screenshot
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole('button', { name: "Today's checklist" }).click();
+  const mobExecDialog = page.getByRole('dialog', { name: "Today's checklist" });
+  await expect(mobExecDialog).toContainText('0/60');
+  await expect(mobExecDialog).not.toContainText(/10[- ]?day/i);
+  await page.screenshot({ path: path.join(PERSONA_SHOTS_DIR, '09-persona9-60day-mobile.png') });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await context.close();
 });

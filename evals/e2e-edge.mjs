@@ -206,7 +206,7 @@ add('C05', 'P0', 'Gibberish, emoji and numbers do not advance onboarding', async
   for (const text of ['I want to read 10 pages today.', 'I can read before dinner.']) {
     assert.equal((await chat(session, text)).session.onboardingComplete, false);
   }
-  const finished = await chat(session, 'The first page is hard to start.');
+  const finished = await chat(session, 'The first page is hard to start. I can spend 30 minutes daily for 10 days.');
   card(finished.replies, 'diagnosis');
   acceptedPracticality(finished.replies);
   assert.equal(finished.session.onboardingComplete, true);
@@ -228,7 +228,7 @@ add('C06', 'P1', 'Whitespace and chat length boundaries', async () => {
 
 add('C07', 'P1', 'Hinglish onboarding preserves mixed-script input', async () => {
   const session = await create({ preferredLanguage: 'hi-IN' });
-  const turns = ['आज I want to read ten pages.', 'Shaam ko I will read after dinner.', 'Phone distract karta hai when I start.'];
+  const turns = ['आज I want to read ten pages.', 'Shaam ko I can read for 30 minutes daily for 10 days.', 'Phone distract karta hai when I start.'];
   for (const [index, text] of turns.entries()) {
     const reply = await chat(session, text);
     assert.equal(reply.userMessage.text, text);
@@ -351,6 +351,30 @@ add('C15', 'P0', 'Concurrent third turns complete exactly one onboarding plan', 
   }
 });
 
+add('C16', 'P0', 'Onboarding asks for missing daily minutes before funding a 14-day plan', async () => {
+  const session = await create();
+  await chat(session, 'I want to study algebra for two weeks.');
+  await chat(session, 'I get distracted by my phone.');
+  const waiting = await chat(session, 'I can study before dinner.');
+  assert.deepEqual([waiting.session.onboardingTurns, waiting.session.onboardingComplete, waiting.session.practicalityScore], [2, false, null]);
+  assert.ok(waiting.replies.every(({ cardType }) => cardType === null));
+  const question = waiting.replies.map(({ text }) => text).join(' ');
+  assert.match(question, /how many minutes/i);
+  assert.doesNotMatch(question, /\b(?:days|weeks|months)\b/i);
+  const before = await vault(session, locked, ['deposit']);
+  assert.deepEqual([before.goals, before.envelopes, (await state(session)).checklist], [[], [], []]);
+
+  const finished = await chat(session, 'I can give 25 minutes daily.');
+  const plan = acceptedPracticality(finished.replies);
+  assert.deepEqual([plan.timeframeDays, plan.dailyMinutes, plan.totalDays], [14, 25, 14]);
+  assert.deepEqual([finished.session.onboardingComplete, finished.session.durationDays, finished.session.dailyBudgetInr], [true, 14, 14]);
+  const after = await vault(session, locked, ['deposit']);
+  assert.equal(after.goals.length, 1);
+  assert.deepEqual(after.envelopes.map(({ goalId, amountInr, status }) => [goalId, amountInr, status]),
+    [[after.goals[0].id, 14, 'locked']]);
+  await assertChecklist(session, 'pending');
+});
+
 add('W01', 'P0', 'Two workspaces share an owner wallet and keep goals and onboarding isolated', async () => {
   const ownerId = randomUUID();
   const first = await create({ ownerId, name: 'Edge algebra' });
@@ -365,7 +389,7 @@ add('W01', 'P0', 'Two workspaces share an owner wallet and keep goals and onboar
   assert.deepEqual((await workspaces(randomUUID())).workspaces, []);
 
   const before = await state(second);
-  await chat(first, 'I want to review algebra every day.');
+  await chat(first, 'I want to review algebra every day for 10 days.');
   await chat(first, 'I can spend 10 hours daily.');
   const ambitious = await chat(first, 'My phone distracts me when I start.');
   assert.equal(card(ambitious.replies, 'practicality').verdict, 'rejected');
@@ -411,7 +435,7 @@ add('W01', 'P0', 'Two workspaces share an owner wallet and keep goals and onboar
 
 add('W02', 'P0', 'Rejected practicality leaves an empty workspace and revised goal creates a checklist', async () => {
   const session = await create({ ownerId: randomUUID() });
-  const rejected = await onboard(session, 'I want to read 1000 pages overnight.');
+  const rejected = await onboard(session, 'I want to read 1000 pages overnight in 1 day, for 25 minutes.');
   const plan = card(rejected.replies, 'practicality');
   assert.equal(plan.verdict, 'rejected');
   assert.ok(plan.score >= 0 && plan.score < 50);

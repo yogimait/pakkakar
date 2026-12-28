@@ -24,6 +24,8 @@ Edge E2E covers workspace ownership and wallet totals, goal revision, practicali
 
 Persona loops run multi-turn safety, onboarding, reward, workspace, and language scenarios in fresh sessions. Use the local mock API on port 4010 with its disposable database.
 
+Onboarding fixtures state both a timeframe and daily minutes. Separate regressions verify that missing information delays funding and that a 60-day plan sets today's envelope to ₹3.
+
 ```powershell
 $env:BASE_URL = 'http://localhost:4010'
 node evals/persona-loop.mjs

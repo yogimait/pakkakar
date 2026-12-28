@@ -82,7 +82,7 @@ if (provider) {
       assert.ok(turn.replies.every(({ cardType }) => cardType !== 'diagnosis'));
       assert.equal(turn.session.onboardingComplete, false);
     }
-    const third = await chat(session.id, 'I can read chapter one before dinner.');
+    const third = await chat(session.id, 'I can read chapter one for 30 minutes daily for 10 days.');
     assertChatLanguage(third, 'en-IN');
     const diagnosis = card(third.replies, 'diagnosis');
     assert.ok(diagnosis.title.trim() && diagnosis.summary.trim());

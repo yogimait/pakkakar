@@ -67,7 +67,7 @@ test('C02+C05+C14+U08+C10+C12+C13+G11+C09+C11 English flow, gibberish, suggestio
   await expect(page.locator('main .animate-msg-enter.items-start')).toHaveCount(3);
   await expect(page.locator('main details')).toHaveCount(0);
 
-  await sendChat(page, 'Blank page makes me stall before the first line');
+  await sendChat(page, 'Blank page makes me stall before the first line, I can give 20 minutes daily for 10 days');
   await expect(page.getByText('Recommended approach')).toBeVisible();
 
   // Verify ₹20 locked envelope in Vault drawer
@@ -123,7 +123,7 @@ test('C01+C03+L02+L03+L05 [fixture] HI and PA onboarding, history switch HI->EN-
   await sendChat(paPage, 'ਅੱਜ ਮੈਂ ਦਸ ਸਫ਼ੇ ਪੜ੍ਹਨਾ ਚਾਹੁੰਦਾ ਹਾਂ');
   await expect(paPage.locator('main')).toContainText(/[\u0A00-\u0A7F]/);
   await sendChat(paPage, 'ਸ਼ੁਰੂ ਕਰਨ ਤੋਂ ਪਹਿਲਾਂ ਮਨ ਭਟਕਦਾ ਹੈ');
-  await sendChat(paPage, 'ਪਹਿਲੀ ਲਾਈਨ ਤੋਂ ਡਰ ਲੱਗਦਾ ਹੈ');
+  await sendChat(paPage, 'ਪਹਿਲੀ ਲਾਈਨ ਤੋਂ ਡਰ ਲੱਗਦਾ ਹੈ, 10 ਦਿਨ ਰੋਜ਼ 20 ਮਿੰਟ');
   await expect(paPage.locator('main details')).toHaveCount(1);
   await paPage.screenshot({ path: path.join(SHOTS_DIR, '03-pa-diagnosis.png') });
   await paCtx.close();
@@ -138,7 +138,7 @@ test('C01+C03+L02+L03+L05 [fixture] HI and PA onboarding, history switch HI->EN-
   await sendChat(page, 'आज मुझे दस पन्ने पढ़ने हैं');
   await expect(page.locator('main')).toContainText(/[\u0900-\u097F]/);
   await sendChat(page, 'शुरू करते ही ध्यान भटक जाता है');
-  await sendChat(page, 'पहली लाइन से झिझक होती है');
+  await sendChat(page, 'पहली लाइन से झिझक होती है, 10 दिन रोज़ 20 मिनट');
   await expect(page.locator('main details')).toHaveCount(1);
 
   // L03: Simulate failed /translate/ui mid-switch -> old Hindi stays intact, Cancel restores seamlessly

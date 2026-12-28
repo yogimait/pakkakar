@@ -105,6 +105,32 @@ export function splitDailyBudget(budgetInr: number, goalCount: number): number[]
   return Array.from({ length: goalCount }, (_, index) => base + (index < remainder ? 1 : 0));
 }
 
+export const MAX_PLAN_DURATION_DAYS = 90;
+
+/** Base daily stake for a user-stated duration; any deposit remainder goes to the final day. */
+export function baseDailyBudget(depositInr: number, durationDays: number): number {
+  const days = Math.max(1, Math.min(MAX_PLAN_DURATION_DAYS, Math.floor(durationDays)));
+  return Math.max(1, Math.floor(Math.max(0, depositInr) / days));
+}
+
+/** Remainder rupees from splitting a deposit across a duration (0 for divisible plans like ₹200/10d). */
+export function planRemainderInr(depositInr: number, durationDays: number, baseDailyBudgetInr: number): number {
+  const days = Math.max(1, Math.floor(durationDays));
+  return Math.max(0, depositInr - baseDailyBudgetInr * days);
+}
+
+/** Exact daily envelope budget for dayIndex (0-based); final day absorbs the stored plan remainder. */
+export function dailyBudgetForDay(
+  baseDailyBudgetInr: number,
+  durationDays: number,
+  dayIndex: number,
+  remainderInr = 0,
+): number {
+  const days = Math.max(1, Math.floor(durationDays));
+  if (dayIndex < 0 || dayIndex >= days) return 0;
+  return Math.max(0, baseDailyBudgetInr + (dayIndex === days - 1 ? Math.max(0, remainderInr) : 0));
+}
+
 export function hammingDistance(hexA: string, hexB: string): number {
   if (hexA.length !== hexB.length) return Number.MAX_SAFE_INTEGER;
   let distance = 0;

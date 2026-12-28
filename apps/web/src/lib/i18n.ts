@@ -133,7 +133,7 @@ export const EN_UI_LABELS = {
   catCleaning: 'Cleaning',
   catFitness: 'Fitness',
   catCustom: 'Custom',
-  noGoalsYet: 'No goals yet. Set one in chat to start your 10-day plan.',
+  noGoalsYet: 'No goals yet. Set one in chat to start your plan.',
   noStakeToday: 'No stake today',
   todayWord: 'today',
   forfeitedToday: 'Forfeited today',

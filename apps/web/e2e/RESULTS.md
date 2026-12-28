@@ -1,7 +1,7 @@
 # PakkaKar Browser E2E Results
 
-- Updated: 2026-12-28T15:20:55.855Z
-- Pass: 63 | Fail: 0 | Blocked: 0 | Unexercised: 0
+- Updated: 2026-12-28T18:55:16.841Z
+- Pass: 64 | Fail: 0 | Blocked: 0 | Unexercised: 0
 
 | ID | Priority | Mode | Locale | Status | Evidence |
 | --- | --- | --- | --- | --- | --- |
@@ -43,6 +43,7 @@
 | PL05 | P0 | Mock (:4010) | en-IN | pass | Changing goal to Physics updates workspace row, header, mission board h2, composer, and checklist consistently with zero duplicate workspace. |
 | PL06 | P0 | Mock + localized fixture | hi-IN -> en-IN -> pa-IN -> ta-IN | pass | HI onboarding followed by EN/PA/TA switches keeps active scripts clean and eliminates Hindi goal/checklist strings in English UI. |
 | PL07 | P0 | Mock (:4010) | en-IN | pass | Mobile 390x844 zero overflow, 44px targets, drawer Tab trap & Escape focus restore, settled proof buttons disabled, Library dark screenshot, and 503/429 redaction. |
+| PL09 | P0 | Mock (:4010) | en-IN | pass | Onboarding asks missing timeframe/minutes without showing 10-day/20-min assumptions; 2-month plan locks 60d/₹200/60-day summary across card, Mission Board, Vault, and mobile. |
 | S01 | P0 | Mock | hi-IN / pa-IN | pass | Verified clean session bootstrap, browser locale detection, single ₹200 locked deposit, zero English flash. |
 | S02 | P0 | Mock | hi-IN | pass | Page reload preserves same sessionId, language, and single ₹200 deposit. |
 | S03 | P0 | Mock | en-IN / hi-IN | pass | Stale stored ID gets 404 SESSION_NOT_FOUND, clears once, and bootstraps exactly 1 new session. |

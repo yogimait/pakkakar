@@ -1,6 +1,9 @@
 import {
   applyVaultMovement,
   assertVaultInvariant,
+  baseDailyBudget,
+  dailyBudgetForDay,
+  planRemainderInr,
   finalRetakeVerdict,
   GENESIS_HASH,
   hashLedgerEntry,
@@ -24,6 +27,31 @@ describe('splitDailyBudget', () => {
   it('handles invalid and empty inputs', () => {
     expect(() => splitDailyBudget(-1, 2)).toThrow();
     expect(splitDailyBudget(20, 0)).toEqual([]);
+  });
+});
+
+describe('dynamic duration daily budgets', () => {
+  it('keeps the default 10-day plan at ₹20/day', () => {
+    expect(baseDailyBudget(200, 10)).toBe(20);
+    expect(planRemainderInr(200, 10, 20)).toBe(0);
+    expect(Array.from({ length: 10 }, (_, i) => dailyBudgetForDay(20, 10, i, 0))).toEqual(Array(10).fill(20));
+  });
+
+  it('splits any 1-90 day duration into envelopes summing exactly to the ₹200 deposit', () => {
+    for (const days of [1, 7, 14, 30, 60, 90]) {
+      const base = baseDailyBudget(200, days);
+      const remainder = planRemainderInr(200, days, base);
+      const budgets = Array.from({ length: days }, (_, i) => dailyBudgetForDay(base, days, i, remainder));
+      expect(budgets.reduce((sum, value) => sum + value, 0)).toBe(200);
+      expect(budgets.slice(0, -1).every((value) => value === base)).toBe(true);
+      expect(budgets.at(-1)).toBe(base + remainder);
+    }
+    expect(baseDailyBudget(200, 60)).toBe(3);
+    expect(planRemainderInr(200, 60, 3)).toBe(20);
+    expect(dailyBudgetForDay(3, 60, 59, 20)).toBe(23);
+    // Recalibrating dailyBudgetInr does not turn the whole deposit into a balloon final day.
+    expect(dailyBudgetForDay(2, 60, 59, 20)).toBe(22);
+    expect(dailyBudgetForDay(15, 10, 9, 0)).toBe(15);
   });
 });
 

@@ -1,0 +1,1 @@
+ALTER TABLE "Session" ADD COLUMN "planRemainderInr" INTEGER NOT NULL DEFAULT 0;

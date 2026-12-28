@@ -7,7 +7,7 @@ import {
   Session,
 } from '@prisma/client';
 import { AppException } from '../common/errors/app.exception';
-import { addDaysIst, istDateKey } from '../common/ist';
+import { addDaysIst, daysBetweenIst, istDateKey } from '../common/ist';
 import { detectLanguageFromText } from '../common/language';
 import { LocalizationService } from '../common/localization.service';
 import {
@@ -21,6 +21,7 @@ import { isSupportedLanguage } from '../sarvam/sarvam.types';
 import {
   applyVaultMovement,
   assertVaultInvariant,
+  dailyBudgetForDay,
   GENESIS_HASH,
   hashLedgerEntry,
   LedgerHashPayload,
@@ -193,11 +194,11 @@ export class VaultService {
       distinct: ['dateIst'],
       orderBy: { dateIst: 'asc' },
     });
+    const planStart = distinctDates[0]?.dateIst ?? dateIst;
+    const planEnd = addDaysIst(planStart, session.durationDays - 1);
     const hasToday = distinctDates.some((row) => row.dateIst === dateIst);
-    if (!hasToday && distinctDates.length > 0) {
-      const planStart = distinctDates[0].dateIst;
-      const planEnd = addDaysIst(planStart, session.durationDays - 1);
-      if (dateIst > planEnd) return existingToday;
+    if (!hasToday && distinctDates.length > 0 && dateIst > planEnd) {
+      return existingToday;
     }
 
     const byGoal = new Map<string, DailyEnvelope>();
@@ -210,7 +211,14 @@ export class VaultService {
     const settledInr = activeEnvelopes
       .filter((envelope) => envelope.status !== 'LOCKED')
       .reduce((sum, envelope) => sum + envelope.amountInr, 0);
-    const remainingBudget = Math.max(0, session.dailyBudgetInr - settledInr);
+    const dayIndex = Math.max(0, Math.min(session.durationDays - 1, daysBetweenIst(planStart, dateIst)));
+    const dayBudget = dailyBudgetForDay(
+      session.dailyBudgetInr,
+      session.durationDays,
+      dayIndex,
+      session.planRemainderInr,
+    );
+    const remainingBudget = Math.max(0, dayBudget - settledInr);
     const lockedExisting = activeEnvelopes.filter((envelope) => envelope.status === 'LOCKED');
     const missingGoals = goals.filter((goal) => !byGoal.has(goal.id));
     const shares = splitDailyBudget(remainingBudget, lockedExisting.length + missingGoals.length);
@@ -562,7 +570,14 @@ export class VaultService {
             for (let date = planStart; date <= cutoffDate; date = addDaysIst(date, 1)) {
               const fundedGoals = goals.filter((goal) => (goalFirst.get(goal.id) ?? planStart) <= date);
               if (!fundedGoals.length) continue;
-              const shares = splitDailyBudget(session.dailyBudgetInr, fundedGoals.length);
+              const dayIndex = Math.max(0, Math.min(session.durationDays - 1, daysBetweenIst(planStart, date)));
+              const dayBudget = dailyBudgetForDay(
+                session.dailyBudgetInr,
+                session.durationDays,
+                dayIndex,
+                session.planRemainderInr,
+              );
+              const shares = splitDailyBudget(dayBudget, fundedGoals.length);
               for (let index = 0; index < fundedGoals.length; index += 1) {
                 const goal = fundedGoals[index];
                 if (existing.has(key(goal.id, date))) continue;
@@ -639,7 +654,10 @@ export class VaultService {
           forfeitedEnvelopes += forfeitedThisRun;
 
           if (trailingMisses >= 2 && forfeitedThisRun > 0) {
-            const suggested = Math.max(MIN_DAILY_BUDGET_INR, Math.round(session.dailyBudgetInr * 0.75));
+            const suggested =
+              session.dailyBudgetInr >= MIN_DAILY_BUDGET_INR
+                ? Math.max(MIN_DAILY_BUDGET_INR, Math.round(session.dailyBudgetInr * 0.75))
+                : Math.max(1, Math.round(session.dailyBudgetInr * 0.75));
             const payload = {
               title: 'Two misses in a row',
               message: `You missed ${trailingMisses} days in a row. Shrink today's target or recalibrate your plan so it stays doable.`,
@@ -691,9 +709,13 @@ export class VaultService {
       await this.lockSession(tx, sessionId);
       let session = await this.requireSession(tx, sessionId);
       if (input.action === 'shrink_goal') {
-        const suggested = Math.max(MIN_DAILY_BUDGET_INR, Math.round(session.dailyBudgetInr * 0.75));
+        const floorBudget = session.dailyBudgetInr >= MIN_DAILY_BUDGET_INR ? MIN_DAILY_BUDGET_INR : 1;
+        const suggested =
+          session.dailyBudgetInr >= MIN_DAILY_BUDGET_INR
+            ? Math.max(MIN_DAILY_BUDGET_INR, Math.round(session.dailyBudgetInr * 0.75))
+            : Math.max(1, Math.round(session.dailyBudgetInr * 0.75));
         const requested = input.newDailyBudgetInr ?? suggested;
-        const nextBudget = Math.max(MIN_DAILY_BUDGET_INR, Math.min(session.dailyBudgetInr, requested));
+        const nextBudget = Math.max(floorBudget, Math.min(session.dailyBudgetInr, requested));
         session = await tx.session.update({
           where: { id: sessionId },
           data: { dailyBudgetInr: nextBudget, consecutiveMisses: 0 },

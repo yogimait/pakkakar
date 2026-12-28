@@ -7,6 +7,7 @@ import { detectLanguageFromText, looksLikeLanguage } from '../common/language';
 import { PrismaService } from '../common/prisma.service';
 import { SarvamService } from '../sarvam/sarvam.service';
 import { GoalCategory, GoalDiscovery, GoalPlan, PracticalityResult } from '../sarvam/sarvam.types';
+import { baseDailyBudget, MAX_PLAN_DURATION_DAYS, planRemainderInr } from '../vault/ledger.logic';
 
 export interface StoredPlan extends GoalPlan {
   timeframeDays: number;
@@ -115,8 +116,9 @@ export class WorkspaceService {
     return this.sarvam.practicalityCheck(goalTitle, discovery, turns.join(' '));
   }
 
-  async generatePlan(goalTitle: string, category: GoalCategory, proofRule: string): Promise<GoalPlan> {
-    return this.sarvam.generatePlan(goalTitle, category, proofRule);
+  async generatePlan(goalTitle: string, category: GoalCategory, proofRule: string, timeframeDays = 10): Promise<GoalPlan> {
+    const days = Math.max(1, Math.min(MAX_PLAN_DURATION_DAYS, Math.round(timeframeDays)));
+    return this.sarvam.generatePlan(goalTitle, category, proofRule, days);
   }
 
   async saveRejectedPracticality(
@@ -155,9 +157,16 @@ export class WorkspaceService {
     score: number,
     localizedSummary?: { language: string; text: string },
   ): Promise<void> {
+    const session = await this.prisma.session.findUnique({
+      where: { id: sessionId },
+      select: { depositInr: true },
+    });
+    if (!session) throw new AppException('SESSION_NOT_FOUND');
+    const durationDays = Math.max(1, Math.min(MAX_PLAN_DURATION_DAYS, Math.round(discovery.timeframeDays)));
+    const baseBudget = baseDailyBudget(session.depositInr, durationDays);
     const stored: StoredPlan = {
       ...plan,
-      timeframeDays: discovery.timeframeDays,
+      timeframeDays: durationDays,
       dailyMinutes: discovery.dailyMinutes,
       summaryLocalized: localizedSummary?.text,
       summaryLanguage: localizedSummary?.language,
@@ -167,6 +176,9 @@ export class WorkspaceService {
       data: {
         practicalityScore: score,
         planJson: stored as unknown as Prisma.InputJsonValue,
+        durationDays,
+        dailyBudgetInr: baseBudget,
+        planRemainderInr: planRemainderInr(session.depositInr, durationDays, baseBudget),
       },
     });
   }

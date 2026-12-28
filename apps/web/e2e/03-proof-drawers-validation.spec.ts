@@ -45,10 +45,10 @@ test('P01+P04+P07+P11+G02+V01+V02+V04+U13 proof unlock, dHash replay cannot unlo
   await page.goto('/');
   await expect(page.locator('header')).toBeVisible();
 
-  // Onboarding 3 turns -> Goal 1 created (₹20 locked today)
+  // Onboarding 3 turns with explicit timeline + daily minutes -> Goal 1 created (₹20 locked today)
   await sendChat(page, 'I want to read 10 pages of my textbook daily');
   await sendChat(page, 'My mind freezes on the blank page');
-  await sendChat(page, 'First paragraph overwhelms me');
+  await sendChat(page, 'First paragraph overwhelms me, I can give 20 minutes daily for 10 days');
   await expect(page.getByText('Recommended approach')).toBeVisible();
 
   // U13 + V02: Reject invalid .exe and >8 MiB image cleanly in composer

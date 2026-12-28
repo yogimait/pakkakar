@@ -24,13 +24,32 @@ describe('mock chat analysis guards', () => {
   });
 
   it('advances meaningful onboarding and completes diagnosis on turn 3', () => {
-    const turns = ['I want to read 10 pages', 'My phone distracts me', 'I really want to finish today'];
+    const turns = ['I want to read 10 pages for 10 days', 'My phone distracts me, I can give 30 minutes daily', 'I really want to finish today'];
     expect(mockAnalyzeOnboarding(turns.slice(0, 1), 1).diagnosis).toBeNull();
     expect(mockAnalyzeOnboarding(turns.slice(0, 2), 2).diagnosis).toBeNull();
     const done = mockAnalyzeOnboarding(turns, 3);
     expect(done.meaningful).toBe(true);
     expect(done.goal?.title).toBeTruthy();
     expect(done.diagnosis?.procrastinationType).toBe('distraction_loop');
+    expect(done.discovery).toEqual({ timeframeDays: 10, dailyMinutes: 30 });
+  });
+
+  it('asks for missing timeframe/minutes instead of assuming defaults', () => {
+    const missingMinutes = mockAnalyzeOnboarding(
+      ['I want to lose weight in 10 days', 'No gym access', 'No gym access'],
+      3,
+    );
+    expect(missingMinutes.missing).toEqual(['dailyMinutes']);
+    expect(missingMinutes.diagnosis).toBeNull();
+    expect(missingMinutes.discovery).toBeNull();
+    const missingBoth = mockAnalyzeOnboarding(['I want to start gym', 'I do not know how', 'No gym access'], 3);
+    expect(missingBoth.missing).toEqual(['timeframeDays', 'dailyMinutes']);
+    const twoMonths = mockAnalyzeOnboarding(
+      ['I want to lose weight in 10 days', 'No gym access', 'make the plan for 2 months', 'I can give 20 minutes daily'],
+      3,
+    );
+    expect(twoMonths.discovery).toEqual({ timeframeDays: 60, dailyMinutes: 20 });
+    expect(twoMonths.goal?.title).toMatch(/2 months/i);
   });
 
   it('classifies gibberish, excuse and stuck messages after onboarding', () => {

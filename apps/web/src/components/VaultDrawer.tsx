@@ -182,11 +182,14 @@ export function VaultDrawer({
                 <section className="rounded-2xl bg-[var(--bg-surface)] p-4 shadow-[var(--shadow-pill)]">
                   <div className="flex items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-3">
                     <h3 className="font-display text-[17px] font-semibold text-[var(--ink-primary)]">
-                      {session.durationDays} {labels.dayPlanSuffix} ({formatInr(session.depositInr)})
+                      {session.onboardingComplete
+                        ? `${session.durationDays} ${labels.dayPlanSuffix} (${formatInr(session.depositInr)})`
+                        : `${labels.simulatedVault} (${formatInr(session.depositInr)})`}
                     </h3>
                     <span className="tabular-nums shrink-0 rounded-full bg-[var(--bg-canvas)] px-2.5 py-0.5 text-[12px] font-semibold text-[var(--ink-secondary)]">
-                      {formatInr(session.dailyBudgetInr)}
-                      {labels.perDay}
+                      {session.onboardingComplete
+                        ? `${formatInr(session.dailyBudgetInr)}${labels.perDay}`
+                        : labels.onboardingStatus}
                     </span>
                   </div>
 
@@ -223,25 +226,41 @@ export function VaultDrawer({
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-10 gap-1" aria-hidden="true">
-                    {Array.from({ length: totalDays }).map((_, idx) => (
-                      <span
-                        key={idx}
-                        className={`h-1.5 rounded-full ${
-                          idx < settledDaysCount
-                            ? 'bg-[var(--state-verified)]'
-                            : 'bg-[var(--bg-subtle)]'
-                        }`}
-                      />
-                    ))}
-                  </div>
+                  {session.onboardingComplete && (
+                    <>
+                      {totalDays <= 30 ? (
+                        <div className="grid grid-cols-10 gap-1" aria-hidden="true">
+                          {Array.from({ length: totalDays }).map((_, idx) => (
+                            <span
+                              key={idx}
+                              className={`h-1.5 rounded-full ${
+                                idx < settledDaysCount
+                                  ? 'bg-[var(--state-verified)]'
+                                  : 'bg-[var(--bg-subtle)]'
+                              }`}
+                            />
+                          ))}
+                        </div>
+                      ) : (
+                        <div
+                          aria-hidden="true"
+                          className="relative h-1.5 w-full overflow-hidden rounded-full bg-[var(--bg-subtle)]"
+                        >
+                          <div
+                            className="absolute inset-y-0 left-0 w-full origin-left bg-[var(--state-verified)]"
+                            style={{ transform: `scaleX(${Math.min(1, settledDaysCount / totalDays)})` }}
+                          />
+                        </div>
+                      )}
 
-                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-2.5 text-[12px] text-[var(--ink-secondary)]">
-                    <span>{formatProcrastinationType(session.procrastinationType, labels)}</span>
-                    <span className="tabular-nums font-semibold text-[var(--state-verified)]">
-                      {settledDaysCount} {labels.ofWord} {totalDays} {labels.daysUnlocked}
-                    </span>
-                  </div>
+                      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-2.5 text-[12px] text-[var(--ink-secondary)]">
+                        <span>{formatProcrastinationType(session.procrastinationType, labels)}</span>
+                        <span className="tabular-nums font-semibold text-[var(--state-verified)]">
+                          {settledDaysCount} {labels.ofWord} {totalDays} {labels.daysUnlocked}
+                        </span>
+                      </div>
+                    </>
+                  )}
                 </section>
               )}
 

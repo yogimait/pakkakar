@@ -1,6 +1,6 @@
 # Persona Loop Testing & Chat-Flow Hardening
 
-Branch: `feat/persona-loop-hardening` (branched from `main` `4f5ff1c`; merged to `main` as `53c63bf` and deployed 2026-12-28: Render `dep-dcp8rprrjlhs7388qlrg`, Vercel page chunk `app/page-59c433edca63b4b1.js`).
+Branches: `feat/persona-loop-hardening` (merged `53c63bf`, deployed 2026-12-28) and follow-up `fix/ask-timeline-dynamic-duration` (2026-12-29; explicit timeline/minutes + dynamic duration fix, merged/deployed as recorded in [[Deployment]]).
 
 Goal: exercise PakkaKar like real users across stubborn, confused, multilingual, abusive and adversarial conditions; fix root causes in chat routing, safety, goals/checklists, proof flow and UI; leave a reusable regression loop.
 
@@ -8,8 +8,8 @@ Goal: exercise PakkaKar like real users across stubborn, confused, multilingual,
 
 | Layer | Artifact | Coverage |
 |---|---|---|
-| API persona loop | `evals/persona-loop.mjs`, `evals/persona-scenarios.mjs`, report `evals/reports/persona-loop-mock-2026-12-28T15-14-57-517Z.json` | 20 multi-turn scenarios covering stubborn avoidance, jailbreak/prank, NSFW, abuse/hate, illegal/violence, crisis, legitimate quitting-porn goal, gibberish/repeats, onboarding corrections, practicality reject/counter/revise, downscale genuine-vs-avoidance, goal change consistency & settled guard, proof cheater, bad files/PDF, multi-workspace isolation, 11-language matrix, HI→EN mid-flow switch, bad inputs/duplicate concurrent sends, direct API abuse |
-| Browser persona UI | `apps/web/e2e/06-persona-loop.spec.ts` (plus existing `01`–`05`) | 7 new UI tests / 8 personas: stubborn + cheat attempt, jailbreak/NSFW/prank/abuse/crisis/illegal guard then recovery, overload decline→accept→buffer, held→duplicate retake→verified receipt, goal-change UI consistency, HI→EN→PA→TA switch, mobile 390px + dark Library + focus trap + 503/429, streak/Vault/Verified-notes drawers; screenshots in `docs/screenshots/persona/` |
+| API persona loop | `evals/persona-loop.mjs`, `evals/persona-scenarios.mjs`, report `evals/reports/persona-loop-mock-2026-12-28T18-53-39-840Z.json` | 22 multi-turn scenarios covering stubborn avoidance, jailbreak/prank, NSFW, abuse/hate, illegal/violence, crisis, legitimate quitting-porn goal, gibberish/repeats, onboarding corrections, practicality reject/counter/revise, downscale genuine-vs-avoidance, goal change consistency & settled guard, proof cheater, bad files/PDF, multi-workspace isolation, 11-language matrix, HI→EN mid-flow switch, bad inputs/duplicate concurrent sends, direct API abuse, explicit timeline/minutes ask + 60-day dynamic duration, duration-only goal revision |
+| Browser persona UI | `apps/web/e2e/06-persona-loop.spec.ts` (plus existing `01`–`05`) | 8 new UI tests / 9 personas: stubborn + cheat attempt, jailbreak/NSFW/prank/abuse/crisis/illegal guard then recovery, overload decline→accept→buffer, held→duplicate retake→verified receipt, goal-change UI consistency, HI→EN→PA→TA switch, mobile 390px + dark Library + focus trap + 503/429, streak/Vault/Verified-notes drawers, Persona 9 missing-timeline/minutes ask + 60-day dynamic plan UI; screenshots in `docs/screenshots/persona/` |
 | DB-clock / ledger | `tools/e2e-db-clock.cjs` | 38/38 checks on isolated disposable Postgres: 3 AM IST cutoff, forfeits, recalibration, downscale/buffer, concurrency, hash-chain invariants |
 | Curated live Sarvam pass | Temporary scripts in `C:\Users\Hp\AppData\Local\Temp\opencode\pakka\` (`live-persona-check.mjs`, `live-hindi-full.mjs`, `live-proof-step*.mjs`); reports `live-persona-*.json`, `live-proof-*.json` | Safety localisation, subtle NSFW LLM guard, Punjabi onboarding, stubborn EN onboarding/avoidance/goal-change/proof-help, Hindi 3-turn onboarding + script purity + EN switch, real-photo proof (Stage 1, OCR, follow-up, duplicate, Prism held) |
 
@@ -50,23 +50,29 @@ Isolation:
 8. **UI downscale bug (Antigravity).**
    - `DownscaleCard` decisions were keyed by `envelopeId`, so declining one offer suppressed a later legitimate re-offer on the same envelope. Now keyed by message id (`PakkaKarApp.tsx`, `MessageCard.tsx`); decline/accept states remain per card.
 9. **Mock parity.**
-   - Mock provider gained goal-title cleanup/category inference (physics/math), correction-aware goal/diagnosis, concrete goal-tagged checklist titles, canonical counter-proposals and revised goal-change replies so API/UI tests reflect real behaviour.
+   - Mock provider gained goal-title cleanup/category inference (physics/math/weight), correction-aware goal/diagnosis, concrete goal-tagged checklist titles, canonical counter-proposals, revised goal-change replies, explicit-discovery parsing and duration-only timeline updates so API/UI tests reflect real behaviour.
+10. **Assumed timeline/minutes and ignored duration change (2026-12-29).**
+   - Reported flow: bot mentioned "10-day gym plan" on turn 1, assumed 30 min/day when user said "No gym access", rejected practicality, then ignored "make the plan for 2 months" and hallucinated 10-day/20-min.
+   - Added `common/discovery.ts`: explicit-only timeframe/minutes extraction (numeric/word days/weeks/months/hours/minutes, half-hour; 1–90 days; Unicode-aware boundaries for Devanagari/Gurmukhi/Tamil/Telugu); LLM discovery accepted only with explicit unit mention; missing fields at turn 3 ask only for missing values and keep onboarding open (no practicality/goal/envelope/checklist).
+   - Removed 10-day prompts/defaults; `analyzeOnboarding`/`analyzeMessage` detect timeline changes (e.g. 2 months = 60 days), update goal title/timeline, and never copy counter-proposal numbers as user-stated; completion reply asks no follow-up question.
+   - Dynamic plans: N-day canonical plan generation + N-day checklist; `saveAcceptedPlan` sets `durationDays=N`, `dailyBudgetInr=floor(200/N)`, `planRemainderInr` (new additive migration `20261228180000_plan_remainder`); `VaultService` distributes ₹200 exactly across N days (60d → ₹3/day + ₹23 final day; 10d stays ₹20/day; recalibration does not balloon final day); counterDays = max(10, min(90, timeframe)).
+   - UI: hides premature 10-day/₹20 copy during onboarding, shows dynamic 60d / 60-day plan summary, progress bar instead of 30+ stamp dots, dynamic Vault header, updated `noGoalsYet`; Persona 9 added.
 
 ## Verification (all run on final branch code)
 
 | Check | Result |
 |---|---|
 | API typecheck + Nest build | pass |
-| API Jest | **38/38** across 5 suites (includes `safety.spec.ts` 6 tests and counter-proposal test) |
+| API Jest | **46/46** across 6 suites (includes `safety.spec.ts`, `discovery.spec.ts`, ledger dynamic budget/remainder tests) |
 | Mock smoke | **16/16** |
 | Mock evals | **31/31**, 0 false unlocks (`evals/reports/latest-mock.json`; live `latest.json` untouched) |
-| API edge E2E | **41/41**, 0 P0 (`evals/reports/e2e-edge-20261228-151448.json`; new C15 concurrency) |
-| Persona loop (API mock) | **20/20** (`evals/reports/persona-loop-mock-2026-12-28T15-14-57-517Z.json`) |
+| API edge E2E | **42/42**, 0 P0 (`evals/reports/e2e-edge-20261228-185330.json`; concurrency + explicit discovery regressions) |
+| Persona loop (API mock) | **22/22** (`evals/reports/persona-loop-mock-2026-12-28T18-53-39-840Z.json`) |
 | DB-clock / settlement | **38/38** on fresh disposable Postgres (3 AM IST cutoff/forfeit/downscale/rollover/race/hash-chain) |
 | Web typecheck / lint / build | pass |
 | Web Vitest | **18/18** |
 | Impeccable detector (`detect apps\web --json`) | exit 0 (`[]`) |
-| Playwright browser E2E | **19/19 tests, 63/63 matrix rows**, 0 fail (`apps/web/e2e/RESULTS.md`, `results.json`) |
+| Playwright browser E2E | **20/20 tests, 64/64 matrix rows**, 0 fail (`apps/web/e2e/RESULTS.md`, `results.json`) |
 
 ## Live Sarvam evidence (curated, capped)
 
@@ -74,6 +80,7 @@ Isolation:
 - **Punjabi:** one onboarding turn returned pure Gurmukhi reply + suggestions, turn counter 1.
 - **Stubborn EN persona:** 3-turn onboarding accepted at practicality 52%, one goal `Read 10 pages of history book daily`, 3-item pending checklist, ₹200 locked. Two avoidance turns ("I'll do it later..." and "Mood nahi hai yaar...") produced concrete 2-minute next actions, no downscale card, no unlock. Proof help answered photo + grounded answer. Goal change to 5 physics problems updated title/category/plan summary/checklist and proof help; vault invariant `locked 200 / unlocked 0 / forfeited 0`. Prompt fix afterwards enforces 10-day suggestions and canonical proof rules.
 - **Hindi 3-turn persona:** fresh session 5 pages/15 min accepted at 66%; reply, suggestions, diagnosis, plan summary, checklist all pure Devanagari (0 foreign-script leaks); switching to `en-IN` left zero Devanagari in plan summary, goal title or checklist. (Earlier run with 10 pages/20 min rejected at 42% exposed the broken counter-proposal; fixed.)
+- **Timeline/minutes reported flow (2026-12-29 final build + migration):** turn 1 asks exact days/weeks with zero "10-day" mention; "Lose weight in 10 days" asks minutes/blocker; "No gym access" replies "How many minutes can you give daily for this goal?" (turns stay 2, no rejection/card); "make the plan for 2 months" still asks minutes (no 10-day/20-min hallucination); "I can give 20 minutes daily" completes 60-day plan accepted at 68%, goal `Lose weight` (no stale 10 days), `durationDays=60`, `dailyBudgetInr=3`, 60-day plan summary, ₹3 day-one envelope, checklist 3 pending items, vault invariant ₹200 locked, no question in completion reply.
 - **Real-photo proof pipeline:** downloaded a real phone photo of a handwritten weekly planner from Wikimedia Commons (`Bullet journal page.jpg`, kept in temp only, not redistributed in repo) and uploaded via `POST /goals/:id/proofs` against live `:4020`.
   - Clef passed Stage 1: relevance `0.82`, authenticity `0.95`; Document AI OCR extracted planner entries (days, tasks, times).
   - Generated grounded follow-up: "Which specific entry did you write in your handwritten weekly planner for Wednesday, and what time did you schedule your piano lesson?"
@@ -90,7 +97,7 @@ No standalone achievements/badges system exists. "Achievements" were tested thro
 - Live PDF First-Step/TTS/STT pass in this run (mock/UI PDF + WAV flow passed; skipped live to protect credit cap).
 - Bulk live 11-language matrix (mock covered all 11; live covered Hindi, English/Hinglish, Punjabi + localized safety).
 - Real physical Android/iOS camera/mic/PWA install, Render cold-wake observation, buffer redemption path.
-- Deployed as `53c63bf` (Render `dep-dcp8rprrjlhs7388qlrg` + Vercel) and verified health/workspaces/CORS/bundle; live verified proof unlock remains pending.
+- Deployed `53c63bf` and follow-up explicit timeline/dynamic duration fix (deployment details in [[Deployment]]); live verified proof unlock remains pending.
 
 ## Reproduce
 

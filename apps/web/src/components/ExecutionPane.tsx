@@ -272,20 +272,19 @@ function MissionBoardContent({
             </div>
           </div>
 
-          {/* Whisper-clean 1-line protocol strip */}
+          {/* Whisper-clean 1-line protocol strip — avoids assuming 10 days before user confirms timeline */}
           <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-[var(--border-subtle)] px-1 pb-4 text-[12.5px] text-[var(--ink-muted)]">
-            <span className="tabular-nums">
+            <span>
               <strong className="font-mono-tabular mr-1.5 text-[var(--accent-primary)]">01</strong>
-              {session.durationDays} {labels.dayPlanSuffix}
+              {labels.contextStartChat}
             </span>
             <span className="tabular-nums">
               <strong className="font-mono-tabular mr-1.5 text-[var(--accent-primary)]">02</strong>
               {formatInr(session.depositInr)} {labels.simulatedVault}
             </span>
-            <span className="tabular-nums">
+            <span>
               <strong className="font-mono-tabular mr-1.5 text-[var(--accent-primary)]">03</strong>
-              {formatInr(session.dailyBudgetInr)}
-              {labels.perDay}
+              {labels.todaysChecklist}
             </span>
           </div>
 
@@ -527,24 +526,36 @@ function MissionBoardContent({
                     </span>
                   </div>
 
-                  <div className="mt-3 grid grid-cols-10 gap-1.5" aria-hidden="true">
-                    {Array.from({ length: totalDays }).map((_, idx) => {
-                      const isDone = idx < verifiedDayCount;
-                      const isMiss = !isDone && idx < verifiedDayCount + forfeitedDayCount;
-                      return (
-                        <span
-                          key={idx}
-                          className={`h-2 rounded-full ${
-                            isDone
-                              ? 'bg-[var(--state-verified)]'
-                              : isMiss
-                                ? 'bg-[var(--state-danger)]'
-                                : 'bg-[var(--bg-subtle)]'
-                          }`}
-                        />
-                      );
-                    })}
-                  </div>
+                  {totalDays <= 30 ? (
+                    <div className="mt-3 grid grid-cols-10 gap-1.5" aria-hidden="true">
+                      {Array.from({ length: totalDays }).map((_, idx) => {
+                        const isDone = idx < verifiedDayCount;
+                        const isMiss = !isDone && idx < verifiedDayCount + forfeitedDayCount;
+                        return (
+                          <span
+                            key={idx}
+                            className={`h-2 rounded-full ${
+                              isDone
+                                ? 'bg-[var(--state-verified)]'
+                                : isMiss
+                                  ? 'bg-[var(--state-danger)]'
+                                  : 'bg-[var(--bg-subtle)]'
+                            }`}
+                          />
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div
+                      aria-hidden="true"
+                      className="relative mt-3 h-2 w-full overflow-hidden rounded-full bg-[var(--bg-subtle)]"
+                    >
+                      <div
+                        className="absolute inset-y-0 left-0 w-full origin-left bg-[var(--state-verified)]"
+                        style={{ transform: `scaleX(${Math.min(1, verifiedDayCount / totalDays)})` }}
+                      />
+                    </div>
+                  )}
                 </div>
               </div>
 

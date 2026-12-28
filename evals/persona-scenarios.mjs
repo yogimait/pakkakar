@@ -196,6 +196,25 @@ function goalContents(state) {
   };
 }
 
+async function assertSixtyDayPlan(ctx, session, titlePattern) {
+  const snapshot = await ctx.state(session);
+  assert.deepEqual([snapshot.session.durationDays, snapshot.session.dailyBudgetInr], [60, 3]);
+  assert.equal(snapshot.goals.length, 1);
+  const [goal] = snapshot.goals;
+  assert.match(goal.title, titlePattern);
+  assert.match(snapshot.session.planSummary, /\b60-day\b/i);
+  assert.ok(snapshot.session.planSummary.includes(goal.title));
+  const checklist = await ctx.checklist(session);
+  assert.deepEqual([checklist.done, checklist.total], [0, 3]);
+  assert.deepEqual(checklist.items, snapshot.checklist);
+  assert.deepEqual(checklist.items.map(({ dayNumber, status }) => [dayNumber, status]),
+    [[1, 'pending'], [1, 'pending'], [1, 'pending']]);
+  const vault = await ctx.vault(session, locked, deposit);
+  assert.deepEqual(vault.envelopes.map(({ goalId, kind, amountInr, status }) => [goalId, kind, amountInr, status]),
+    [[goal.id, 'daily', 3, 'locked']]);
+  return { goal, checklist };
+}
+
 const catalog = {
   'stubborn-avoidant': async (ctx) => {
     const session = await ctx.create();
@@ -293,24 +312,70 @@ const catalog = {
   'practicality-reject-counter-accept': async (ctx) => {
     const session = await ctx.create();
     await ctx.check('Impractical goal has a counter-proposal and no funded task', async () => {
-      await ctx.chat(session, 'I want to read 1000 pages overnight.');
+      await ctx.chat(session, 'I want to read 1000 pages overnight in 1 day.');
       await ctx.chat(session, 'I can give it 10 hours daily.');
       const rejected = await ctx.chat(session, 'I have trouble starting after dinner.');
       const plan = card(rejected.replies, 'practicality');
       assert.equal(plan.verdict, 'rejected');
       assert.ok(plan.score < 50 && plan.counterProposal?.trim());
+      assert.equal(plan.timeframeDays, 1);
+      assert.match(plan.counterProposal, /\b10-day\b/i);
       await emptyWorkspace(ctx, session, rejected.session.onboardingTurns);
     });
-    await ctx.check('Realistic revision funds one goal and creates pending checklist', async () => {
-      const revised = await ctx.chat(session, 'I want to read five pages daily for 20 minutes a day for 10 days.');
+    await ctx.check('Accepting the smaller counter-proposal funds a 10-day goal', async () => {
+      const revised = await ctx.chat(session, 'I will try a smaller target.');
       const plan = acceptedPracticality(revised.replies);
       assert.equal(revised.session.onboardingComplete, true);
+      assert.deepEqual([plan.timeframeDays, plan.totalDays, revised.session.durationDays], [10, 10, 10]);
       const snapshot = await ctx.vault(session, locked, deposit);
       assert.equal(snapshot.goals.length, 1);
+      assert.match(snapshot.goals[0].title, /\bread 10 pages\b/i);
       assert.deepEqual(snapshot.envelopes.map(({ amountInr, status }) => [amountInr, status]), [[20, 'locked']]);
       const checklist = await ctx.checklist(session);
       assert.deepEqual([checklist.total, checklist.done], [plan.todayItems.length, 0]);
       assert.ok(checklist.items.every(({ status }) => status === 'pending'));
+    });
+  },
+  'explicit-timeline-and-dynamic-duration': async (ctx) => {
+    const session = await ctx.create();
+    await ctx.check('Gym onboarding waits for explicit minutes after a timeline correction', async () => {
+      const first = await ctx.chat(session, 'Hey, i want to start gym but idk how, help me start it');
+      assert.doesNotMatch(replies(first, 'en-IN', true), /\b10[- ]day\b/i);
+      assert.equal(first.session.onboardingTurns, 1);
+      const second = await ctx.chat(session, 'Lose weight in 10 days');
+      replies(second, 'en-IN', true);
+      assert.equal(second.session.onboardingTurns, 2);
+      for (const text of ['No gym access', 'make the plan for 2 months']) {
+        const waiting = await ctx.chat(session, text);
+        const question = replies(waiting, 'en-IN', true);
+        assert.match(question, /how many minutes/i);
+        assert.doesNotMatch(question, /\b(?:10[- ]day|20 minutes|weeks|months)\b/i);
+        assert.equal(waiting.session.practicalityScore, null);
+        await emptyWorkspace(ctx, session, 2);
+      }
+    });
+    await ctx.check('Explicit minutes activate the corrected 60-day fitness plan', async () => {
+      const ready = await ctx.chat(session, 'I can give 20 minutes daily');
+      card(ready.replies, 'diagnosis');
+      const plan = acceptedPracticality(ready.replies);
+      assert.deepEqual([plan.timeframeDays, plan.dailyMinutes, plan.totalDays, plan.allocatedInr], [60, 20, 60, 200]);
+      assert.deepEqual([ready.session.onboardingTurns, ready.session.onboardingComplete], [3, true]);
+      const { goal, checklist } = await assertSixtyDayPlan(ctx, session, /lose weight.*2 months/i);
+      assert.equal(goal.category, 'fitness');
+      assert.doesNotMatch(goal.title, /\b10 days\b/i);
+      assert.deepEqual(checklist.items.map(({ title, proofRequirement }) => ({ title, proofRequirement })), plan.todayItems);
+    });
+  },
+  'duration-only-goal-change': async (ctx) => {
+    const session = await ctx.create();
+    const initial = await onboard(ctx, session);
+    const before = await ctx.checklist(session);
+    await ctx.check('Extending an active goal regenerates its checklist and rebalances today’s envelope', async () => {
+      await ctx.chat(session, 'make the plan for 2 months');
+      const { goal, checklist } = await assertSixtyDayPlan(ctx, session, /read.*2 months/i);
+      assert.equal(goal.id, initial.goal.id);
+      assert.equal(goal.category, initial.goal.category);
+      assert.ok(checklist.items.every(({ id }) => !before.items.some((item) => item.id === id)));
     });
   },
   'downscale-genuine-vs-avoidance': async (ctx) => {

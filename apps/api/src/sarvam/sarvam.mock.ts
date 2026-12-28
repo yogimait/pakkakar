@@ -1,6 +1,8 @@
+import { parseExplicitDiscovery } from '../common/discovery';
 import {
   ClefResult,
   DiagnosisResult,
+  DiscoveryField,
   FirstStepPlan,
   GoalCategory,
   GoalDiscovery,
@@ -32,19 +34,23 @@ export function looksMeaningful(text: string): boolean {
   const longWords = words.filter((word) => word.length >= 3);
   if (!longWords.length) return false;
   // Mock-only gibberish check: random runs ("asdkjh", "zxcv") fail vowel/consonant-cluster checks.
-  return longWords.every((word) => /[aeiouy]/.test(word) && !/[bcdfghjklmnpqrstvwxz]{4,}/.test(word));
+  // Five-consonant threshold keeps real words like "months" valid.
+  return longWords.every((word) => /[aeiouy]/.test(word) && !/[bcdfghjklmnpqrstvwxz]{5,}/.test(word));
 }
 
-export function mockDiscovery(turns: string[]): GoalDiscovery {
-  const text = turns.join(' ');
-  const lastMatch = (pattern: RegExp) => [...text.matchAll(pattern)].at(-1)?.[1];
-  const day = lastMatch(/(\d+)\s*[- ]?\s*(?:din|days?|day)\b/gi);
-  const minute = lastMatch(/(\d+)\s*(?:focused\s+)?(?:min|mins|minutes?|minute)\b/gi);
-  const hour = lastMatch(/(\d+)\s*(?:hour|hours?|ghante|ghanta)\b/gi);
-  const timeframeDays = day ? Math.max(1, Math.min(60, Number(day))) : 10;
-  let dailyMinutes = minute ? Number(minute) : hour ? Number(hour) * 60 : 30;
-  dailyMinutes = Math.max(5, Math.min(240, dailyMinutes));
-  return { timeframeDays, dailyMinutes };
+function updateDurationText(text: string, latestText: string): string {
+  const duration =
+    latestText.match(/\b(?:in|for)\s+\d+\s*(?:days?|weeks?|months?)\b/i)?.[0] ??
+    latestText.match(/\b\d+\s*(?:days?|weeks?|months?)\b/i)?.[0];
+  if (!duration) return text;
+  const phrase = /^(?:in|for)\s+/i.test(duration) ? duration : `for ${duration}`;
+  if (/\b(?:in|for)\s+\d+\s*(?:days?|weeks?|months?)\b/i.test(text)) {
+    return text.replace(/\b(?:in|for)\s+\d+\s*(?:days?|weeks?|months?)\b/i, phrase);
+  }
+  if (/\b\d+\s*(?:days?|weeks?|months?)\b/i.test(text)) {
+    return text.replace(/\b\d+\s*(?:days?|weeks?|months?)\b/i, duration);
+  }
+  return `${text.replace(/[.!?]+$/g, '')} ${phrase}`;
 }
 
 export function buildCounterProposal(
@@ -52,6 +58,7 @@ export function buildCounterProposal(
   discovery: GoalDiscovery,
   contextText = '',
 ): { counterProposal: string; counterTitle: string; counterMinutes: number; counterDays: number } {
+  const counterDays = Math.max(10, Math.min(90, Math.round(discovery.timeframeDays || 10)));
   const unitPattern = /(\d+)(\s*(?:pages?|पेज|पृष्ठ|chapters?|अध्याय|problems?|सवाल(?:ों)?|sums?))/i;
   let source = goalTitle;
   let match = source.match(unitPattern);
@@ -73,16 +80,16 @@ export function buildCounterProposal(
   }
   counterTitle = counterTitle
     .replace(/\b(?:overnight|in\s+a\s+day|in\s+one\s+day|tomorrow)\b/gi, 'daily')
+    .replace(/\b(in|for)\s+\d+\s*(?:days?|weeks?|months?)\b/i, `$1 ${counterDays} days`)
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, 120);
   const counterMinutes = Math.max(10, Math.min(20, Math.round((discovery.dailyMinutes * 0.75) / 5) * 5));
-  const counterDays = 10;
   return {
     counterTitle,
     counterMinutes,
     counterDays,
-    counterProposal: `Try a 10-day plan with a smaller daily target: "${counterTitle}" for ${counterMinutes} focused minutes daily, plus one proof photo per day.`,
+    counterProposal: `Try a ${counterDays}-day plan with a smaller daily target: "${counterTitle}" for ${counterMinutes} focused minutes daily, plus one proof photo per day.`,
   };
 }
 
@@ -109,8 +116,14 @@ export function mockPracticalityCheck(goalTitle: string, discovery: GoalDiscover
   };
 }
 
-export function mockGeneratePlan(goalTitle: string, category: GoalCategory, proofRule: string): GoalPlan {
+export function mockGeneratePlan(
+  goalTitle: string,
+  category: GoalCategory,
+  proofRule: string,
+  timeframeDays = 10,
+): GoalPlan {
   const lower = goalTitle.toLowerCase();
+  const dayCount = Math.max(1, Math.min(90, Math.round(timeframeDays || 10)));
   const templates: Record<GoalCategory, string[]> = {
     reading: ['Read the planned pages', 'Write 3 key points in your own words', 'Say the main idea in one line'],
     study: ['Revise the first topic', 'Write 3 rough notes or formulas', 'Explain one concept aloud'],
@@ -119,7 +132,7 @@ export function mockGeneratePlan(goalTitle: string, category: GoalCategory, proo
     custom: ['Do the first 5-minute step', 'Finish the main task for today', 'Review what you completed'],
   };
   const base = templates[category] ?? templates.custom;
-  const days = Array.from({ length: 10 }, (_, index) => {
+  const days = Array.from({ length: dayCount }, (_, index) => {
     const day = index + 1;
     const focus = lower ? `Day ${day}: ${goalTitle}` : `Day ${day} focus`;
     return {
@@ -137,7 +150,7 @@ export function mockGeneratePlan(goalTitle: string, category: GoalCategory, proo
       })),
     };
   });
-  const summary = `10-day action plan for "${goalTitle}": ${base.join(', ')}.`;
+  const summary = `${dayCount}-day action plan for "${goalTitle}": ${base.join(', ')}.`;
   return {
     summary,
     proofRule: proofRule || 'Send one fresh photo of today\'s finished work and answer one grounded question.',
@@ -160,7 +173,14 @@ export function mockAnalyzeOnboarding(
       diagnosis: null,
     };
   }
-  const discovery = mockDiscovery(previousRejection ? [latest] : turns);
+  const explicit = parseExplicitDiscovery(turns.join(' '));
+  const missing: DiscoveryField[] = [];
+  if (!explicit.timeframeDays) missing.push('timeframeDays');
+  if (!explicit.dailyMinutes) missing.push('dailyMinutes');
+  const discovery =
+    missing.length === 0
+      ? { timeframeDays: explicit.timeframeDays!, dailyMinutes: explicit.dailyMinutes! }
+      : null;
   const correction = [...turns]
     .reverse()
     .find(
@@ -169,19 +189,54 @@ export function mockAnalyzeOnboarding(
         /\b(?:actually|instead|rather|correction|sorry)\b/i.test(turn) &&
         /\b(?:want\s+to|wanna|practice|practise|read|study|clean|workout|learn|solve|finish|start|goal)\b/i.test(turn),
     );
-  const goalSource = previousRejection
-    ? [latest]
-    : [correction ?? turns.find((turn) => looksMeaningful(turn)) ?? turns[0]];
+  const durationUpdateTurn = [...turns]
+    .reverse()
+    .find(
+      (turn) =>
+        /\b(?:make|change|update|set|extend|shorten|give\s+me)\b[\s\S]{0,30}\b(?:plan|goal|timeline|duration)\b[\s\S]{0,40}\b\d+\s*(?:days?|weeks?|months?)\b/i.test(
+          turn,
+        ) ||
+        /^(?:please\s+)?(?:make|change|update|set)\b[\s\S]{0,25}\b(?:for|to)\s+\d+\s*(?:days?|weeks?|months?)\b/i.test(turn),
+    );
+  const baseGoal = correction ?? turns.find((turn) => looksMeaningful(turn)) ?? turns[0];
+  const priorGoalTurn = durationUpdateTurn
+    ? [...turns]
+        .reverse()
+        .find(
+          (turn) =>
+            turn !== durationUpdateTurn &&
+            looksMeaningful(turn) &&
+            /\b(?:want|goal|lose|gain|read|study|clean|workout|run|learn|finish|start|stop|quit|practice|solve)\b/i.test(turn) &&
+            !/\b(?:no\s+gym|gym\s+access|don'?t\s+have|do\s+not\s+have)\b/i.test(turn),
+        )
+    : undefined;
+  const goalSource = durationUpdateTurn
+    ? [updateDurationText(correction ?? priorGoalTurn ?? baseGoal, durationUpdateTurn)]
+    : previousRejection
+      ? [latest]
+      : [baseGoal];
   if (turnNumber < 3) {
     return {
       meaningful: true,
       reply: turnNumber === 1
         ? 'Namaste! I am PakkaKar. Tell me one goal you want to finish today, and by when.'
         : 'Got it. How many minutes can you give daily, and what usually stops you when you sit down to start: blank mind, too much pressure, phone distraction, or wanting it perfect?',
-      suggestions: turnNumber === 1 ? ['Read 10 pages in 10 days', 'Clear my desk in 30 min daily'] : ['Phone distraction', 'Too much pressure'],
+      suggestions: turnNumber === 1 ? ['Read 10 pages daily', 'Clear my desk daily'] : ['Phone distraction', 'Too much pressure'],
       goal: mockExtractGoal(goalSource),
       diagnosis: null,
       discovery,
+      missing: missing.length ? missing : undefined,
+    };
+  }
+  if (missing.length) {
+    return {
+      meaningful: true,
+      reply: 'I still need your timeframe and daily minutes before building the plan.',
+      suggestions: [],
+      goal: mockExtractGoal(goalSource),
+      diagnosis: null,
+      discovery: null,
+      missing,
     };
   }
   return {
@@ -248,13 +303,28 @@ export function mockAnalyzeMessage(input: MessageAnalysisInput): MessageAnalysis
       newGoal: null,
     };
   }
-  if (/\b(change (?:my )?goal|update (?:my )?goal|new goal|add goal|another goal|instead)\b/i.test(lower)) {
+  const explicitDiscovery = parseExplicitDiscovery(text);
+  const planDurationChange =
+    Boolean(input.goalTitle) &&
+    (/\b(?:change|update|set|extend|shorten|make|give\s+me)\b[\s\S]{0,35}\b(?:plan|goal|timeline|duration)\b[\s\S]{0,35}\b(?:days?|weeks?|months?)\b/i.test(lower) ||
+      /\bmake the plan for\b/i.test(lower) ||
+      /\b(?:for|to)\s+\d+\s*(?:days?|weeks?|months?)\b/i.test(lower) && /\b(?:plan|goal)\b/i.test(lower));
+  const namedGoalChange = /\b(change (?:my )?goal|update (?:my )?goal|new goal|add goal|another goal|instead)\b/i.test(lower);
+  if (namedGoalChange || planDurationChange) {
+    const durationOnly = planDurationChange && !namedGoalChange;
+    const newGoal = durationOnly
+      ? mockExtractGoal([updateDurationText(goalTitle, text)])
+      : mockExtractGoal([text]);
     return {
       intent: 'goal_change',
       meaningful: true,
-      reply: "Goal updated. I regenerated today's plan and checklist for your new goal. Send a fresh proof photo when you finish.",
+      reply: durationOnly
+        ? `Goal timeline updated to ${explicitDiscovery.timeframeDays ?? 'your new timeframe'} days. Today's plan and checklist have been regenerated.`
+        : "Goal updated. I regenerated today's plan and checklist for your new goal. Send a fresh proof photo when you finish.",
       suggestions: ['How do I send proof?'],
-      newGoal: mockExtractGoal([text]),
+      newGoal,
+      timeframeDays: explicitDiscovery.timeframeDays ?? null,
+      dailyMinutes: explicitDiscovery.dailyMinutes ?? null,
     };
   }
   const asksGoal =
@@ -353,7 +423,7 @@ export function mockExtractGoal(turns: string[]): GoalExtraction {
   let category: GoalCategory = 'custom';
   if (/(read|book|pdf|chapter|page)/.test(lower)) category = 'reading';
   else if (/(clean|room|desk|tidy|laundry|dish)/.test(lower)) category = 'cleaning';
-  else if (/(gym|workout|run|walk|exercise|fitness|yoga|bike|cycle)/.test(lower)) category = 'fitness';
+  else if (/(gym|workout|run|walk|exercise|fitness|yoga|bike|cycle|weight|diet|lose fat|muscle)/.test(lower)) category = 'fitness';
   else if (/(study|assignment|exam|homework|revise|revision|notes|code|project|physics|maths?|science|chemistry|biology|geometry|algebra|problem)/.test(lower)) category = 'study';
   return {
     title,

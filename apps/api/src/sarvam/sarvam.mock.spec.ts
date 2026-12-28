@@ -1,4 +1,5 @@
 import {
+  buildCounterProposal,
   looksMeaningful,
   mockAnalyzeMessage,
   mockAnalyzeOnboarding,
@@ -114,6 +115,21 @@ describe('mock Prism verdict heuristic', () => {
     expect(extreme.score).toBeLessThan(50);
     expect(extreme.verdict).toBe('rejected');
     expect(extreme.counterProposal).toBeTruthy();
+    expect(extreme.counterTitle).toBeTruthy();
+    expect(extreme.counterMinutes).toBe(20);
+  });
+
+  it('builds a genuinely smaller counter-proposal target and minutes', () => {
+    const pages = buildCounterProposal('I want to read 1000 pages overnight', { timeframeDays: 1, dailyMinutes: 600 });
+    expect(pages.counterTitle).toContain('10 pages');
+    expect(pages.counterTitle).toContain('daily');
+    expect(pages.counterTitle).not.toContain('overnight');
+    expect(pages.counterMinutes).toBe(20);
+    expect(pages.counterDays).toBe(10);
+    expect(pages.counterProposal).toContain('10 pages');
+    const hindi = buildCounterProposal('रोज़ 10 पेज इतिहास की किताब पढ़ना', { timeframeDays: 10, dailyMinutes: 20 });
+    expect(hindi.counterTitle).toContain('5 पेज');
+    expect(hindi.counterMinutes).toBe(15);
   });
 
   it('generates a 10-day English plan with checklist items and proof rule', () => {

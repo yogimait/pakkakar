@@ -37,13 +37,53 @@ export function looksMeaningful(text: string): boolean {
 
 export function mockDiscovery(turns: string[]): GoalDiscovery {
   const text = turns.join(' ');
-  const dayMatch = text.match(/(\d+)\s*[- ]?\s*(?:din|days?|day)\b/i);
-  const minuteMatch = text.match(/(\d+)\s*(?:focused\s+)?(?:min|mins|minutes?|minute)\b/i);
-  const hourMatch = text.match(/(\d+)\s*(?:hour|hours?|ghante|ghanta)\b/i);
-  const timeframeDays = dayMatch ? Math.max(1, Math.min(60, Number(dayMatch[1]))) : 10;
-  let dailyMinutes = minuteMatch ? Number(minuteMatch[1]) : hourMatch ? Number(hourMatch[1]) * 60 : 30;
+  const lastMatch = (pattern: RegExp) => [...text.matchAll(pattern)].at(-1)?.[1];
+  const day = lastMatch(/(\d+)\s*[- ]?\s*(?:din|days?|day)\b/gi);
+  const minute = lastMatch(/(\d+)\s*(?:focused\s+)?(?:min|mins|minutes?|minute)\b/gi);
+  const hour = lastMatch(/(\d+)\s*(?:hour|hours?|ghante|ghanta)\b/gi);
+  const timeframeDays = day ? Math.max(1, Math.min(60, Number(day))) : 10;
+  let dailyMinutes = minute ? Number(minute) : hour ? Number(hour) * 60 : 30;
   dailyMinutes = Math.max(5, Math.min(240, dailyMinutes));
   return { timeframeDays, dailyMinutes };
+}
+
+export function buildCounterProposal(
+  goalTitle: string,
+  discovery: GoalDiscovery,
+  contextText = '',
+): { counterProposal: string; counterTitle: string; counterMinutes: number; counterDays: number } {
+  const unitPattern = /(\d+)(\s*(?:pages?|पेज|पृष्ठ|chapters?|अध्याय|problems?|सवाल(?:ों)?|sums?))/i;
+  let source = goalTitle;
+  let match = source.match(unitPattern);
+  if (!match) {
+    const fromContext = `${contextText}`.match(unitPattern);
+    if (fromContext) {
+      match = fromContext;
+      source = fromContext[0];
+    }
+  }
+  let counterTitle = goalTitle.trim();
+  if (match) {
+    const count = Number(match[1]);
+    const reduced =
+      count >= 100 ? 10 : count >= 8 ? Math.max(2, Math.ceil(count / 2)) : Math.max(1, Math.floor(count / 2));
+    counterTitle = goalTitle.replace(unitPattern, (whole, _n, unit) =>
+      whole.startsWith(match![0]) ? `${reduced}${unit}` : whole,
+    );
+  }
+  counterTitle = counterTitle
+    .replace(/\b(?:overnight|in\s+a\s+day|in\s+one\s+day|tomorrow)\b/gi, 'daily')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 120);
+  const counterMinutes = Math.max(10, Math.min(20, Math.round((discovery.dailyMinutes * 0.75) / 5) * 5));
+  const counterDays = 10;
+  return {
+    counterTitle,
+    counterMinutes,
+    counterDays,
+    counterProposal: `Try a 10-day plan with a smaller daily target: "${counterTitle}" for ${counterMinutes} focused minutes daily, plus one proof photo per day.`,
+  };
 }
 
 export function mockPracticalityCheck(goalTitle: string, discovery: GoalDiscovery, contextText = ''): PracticalityResult {
@@ -65,7 +105,7 @@ export function mockPracticalityCheck(goalTitle: string, discovery: GoalDiscover
     score,
     verdict: 'rejected',
     reason: `Too ambitious for ${discovery.timeframeDays} days at ${discovery.dailyMinutes} minutes per day.`,
-    counterProposal: `Try a 10-day plan with one small daily action. Example: 20 focused minutes on "${goalTitle.slice(0, 50)}" and one proof photo per day.`,
+    ...buildCounterProposal(goalTitle, discovery, contextText),
   };
 }
 
@@ -86,7 +126,10 @@ export function mockGeneratePlan(goalTitle: string, category: GoalCategory, proo
       day,
       focus,
       items: base.map((title, order) => ({
-        title: day === 1 ? title : `${title} (day ${day})`,
+        title:
+          day === 1
+            ? `${title} for "${goalTitle.slice(0, 72)}"`
+            : `${title} (day ${day})`,
         proofRequirement:
           order === base.length - 1
             ? proofRule || 'Send one fresh photo of today\'s finished work and answer one grounded question.'
@@ -118,9 +161,17 @@ export function mockAnalyzeOnboarding(
     };
   }
   const discovery = mockDiscovery(previousRejection ? [latest] : turns);
+  const correction = [...turns]
+    .reverse()
+    .find(
+      (turn) =>
+        looksMeaningful(turn) &&
+        /\b(?:actually|instead|rather|correction|sorry)\b/i.test(turn) &&
+        /\b(?:want\s+to|wanna|practice|practise|read|study|clean|workout|learn|solve|finish|start|goal)\b/i.test(turn),
+    );
   const goalSource = previousRejection
     ? [latest]
-    : [turns.find((turn) => looksMeaningful(turn)) ?? turns[0]];
+    : [correction ?? turns.find((turn) => looksMeaningful(turn)) ?? turns[0]];
   if (turnNumber < 3) {
     return {
       meaningful: true,
@@ -138,7 +189,7 @@ export function mockAnalyzeOnboarding(
     reply: 'Thanks. I found your pattern and built a small daily plan for you.',
     suggestions: ['How do I send proof?'],
     goal: mockExtractGoal(goalSource),
-    diagnosis: mockDiagnose(previousRejection ? [latest] : turns),
+    diagnosis: mockDiagnose(previousRejection ? [latest] : correction ? [correction, latest] : turns),
     discovery,
   };
 }
@@ -201,7 +252,7 @@ export function mockAnalyzeMessage(input: MessageAnalysisInput): MessageAnalysis
     return {
       intent: 'goal_change',
       meaningful: true,
-      reply: 'Goal updated. Send a fresh proof photo when you finish.',
+      reply: "Goal updated. I regenerated today's plan and checklist for your new goal. Send a fresh proof photo when you finish.",
       suggestions: ['How do I send proof?'],
       newGoal: mockExtractGoal([text]),
     };
@@ -291,15 +342,19 @@ export function mockDiagnose(turns: string[]): DiagnosisResult {
 
 export function mockExtractGoal(turns: string[]): GoalExtraction {
   const meaningful = turns.filter(looksMeaningful);
-  const combined = (meaningful.length ? meaningful : turns).join(' ').replace(/\s+/g, ' ').trim();
+  const combined = (meaningful.length ? meaningful : turns)
+    .join(' ')
+    .replace(/\s+/g, ' ')
+    .replace(/^(?:please\s+)?(?:actually\s+)?(?:change|update)\s+(?:my\s+)?goal\s+to\s+/i, '')
+    .trim();
   const firstSentence = combined.split(/[.!?\n]/).map((part) => part.trim()).find(Boolean) ?? 'Daily goal';
   const title = firstSentence.length > 72 ? `${firstSentence.slice(0, 69)}...` : firstSentence;
   const lower = combined.toLowerCase();
   let category: GoalCategory = 'custom';
   if (/(read|book|pdf|chapter|page)/.test(lower)) category = 'reading';
   else if (/(clean|room|desk|tidy|laundry|dish)/.test(lower)) category = 'cleaning';
-  else if (/(gym|workout|run|walk|exercise|fitness|yoga)/.test(lower)) category = 'fitness';
-  else if (/(study|assignment|exam|homework|revise|revision|notes|code|project)/.test(lower)) category = 'study';
+  else if (/(gym|workout|run|walk|exercise|fitness|yoga|bike|cycle)/.test(lower)) category = 'fitness';
+  else if (/(study|assignment|exam|homework|revise|revision|notes|code|project|physics|maths?|science|chemistry|biology|geometry|algebra|problem)/.test(lower)) category = 'study';
   return {
     title,
     category,
@@ -332,7 +387,7 @@ export function mockOverloadCheck(text: string, goalTitle: string): OverloadResu
     miniGoal,
     reason: isGenuine
       ? 'Real life pressure detected, not avoidance. Shrinking today\'s goal keeps the streak alive.'
-      : 'This reads more like avoidance than overload. A tiny start still counts today.',
+      : `This sounds like avoidance, not a real emergency. No smaller goal today — do just 2 minutes of "${goalTitle}" right now, then send proof if you finish.`,
   };
 }
 

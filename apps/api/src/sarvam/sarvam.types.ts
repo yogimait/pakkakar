@@ -33,6 +33,9 @@ export interface PracticalityResult {
   verdict: 'accepted' | 'rejected';
   reason: string;
   counterProposal: string | null;
+  counterTitle?: string | null;
+  counterMinutes?: number | null;
+  counterDays?: number | null;
 }
 
 export interface PlanItem {

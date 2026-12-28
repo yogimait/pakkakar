@@ -313,6 +313,44 @@ add('C14', 'P1', 'Suggestions contain up to three strings and can be sent as tex
   }
 });
 
+add('C15', 'P0', 'Concurrent third turns complete exactly one onboarding plan', async () => {
+  const session = await create();
+  assert.equal((await chat(session, 'I want to study algebra every day.')).session.onboardingTurns, 1);
+  assert.equal((await chat(session, 'My phone distracts me when I start.')).session.onboardingTurns, 2);
+  const before = await vault(session, locked, ['deposit']);
+  assert.deepEqual([before.goals, before.envelopes], [[], []]);
+  assert.deepEqual((await state(session)).checklist, []);
+
+  const results = await Promise.allSettled([
+    chat(session, 'I can spend 20 minutes before dinner for 10 days.', { status: [200, 201, 409] }),
+    chat(session, 'I have 20 minutes each evening for the next 10 days.', { status: [200, 201, 409] }),
+  ]);
+  const responses = results.map((result) => {
+    if (result.status === 'rejected') throw result.reason;
+    return result.value;
+  });
+  const rejected = responses.filter(({ status }) => status === false);
+  assert.equal(rejected.length, 1, 'Expected exactly one successful response and one HTTP 409');
+  assert.deepEqual([rejected[0].statusCode, rejected[0].error.code], [409, conflict.code]);
+  const { replies } = responses.find(({ status }) => status !== false);
+  card(replies, 'diagnosis');
+  const plan = acceptedPracticality(replies);
+
+  const after = await vault(session, locked, ['deposit']);
+  unchanged(before, after);
+  assert.deepEqual([after.session.onboardingTurns, after.session.onboardingComplete], [3, true]);
+  assert.equal(after.goals.length, 1);
+  assert.deepEqual(after.envelopes.map(({ goalId, kind, status, amountInr }) => [goalId, kind, status, amountInr]),
+    [[after.goals[0].id, 'daily', 'locked', 20]]);
+  const view = await assertChecklist(session, 'pending');
+  assert.deepEqual(view.items.map(({ title, proofRequirement }) => ({ title, proofRequirement })), plan.todayItems);
+  const { messages } = await state(session);
+  for (const type of ['diagnosis', 'practicality']) {
+    assert.deepEqual(messages.filter(({ cardType }) => cardType === type).map(({ id }) => id),
+      replies.filter(({ cardType }) => cardType === type).map(({ id }) => id));
+  }
+});
+
 add('W01', 'P0', 'Two workspaces share an owner wallet and keep goals and onboarding isolated', async () => {
   const ownerId = randomUUID();
   const first = await create({ ownerId, name: 'Edge algebra' });
@@ -327,7 +365,11 @@ add('W01', 'P0', 'Two workspaces share an owner wallet and keep goals and onboar
   assert.deepEqual((await workspaces(randomUUID())).workspaces, []);
 
   const before = await state(second);
-  const turn = await onboard(first);
+  await chat(first, 'I want to review algebra every day.');
+  await chat(first, 'I can spend 10 hours daily.');
+  const ambitious = await chat(first, 'My phone distracts me when I start.');
+  assert.equal(card(ambitious.replies, 'practicality').verdict, 'rejected');
+  const turn = await chat(first, 'I will try a smaller target.');
   card(turn.replies, 'diagnosis');
   const plan = acceptedPracticality(turn.replies);
   assert.deepEqual([plan.timeframeDays, plan.dailyMinutes], [10, 20]);
@@ -335,16 +377,35 @@ add('W01', 'P0', 'Two workspaces share an owner wallet and keep goals and onboar
   const { goals } = await state(first);
   assert.equal(goals.length, 1);
   assert.match(goals[0].title, /algebra/i);
-  await chat(first, 'I want to change my goal to review geometry instead.');
-  const revised = (await state(first)).goals;
+  assert.equal(goals[0].category, 'study');
+  const initialChecklist = await assertChecklist(first, 'pending');
+  const changed = await chat(first, 'Change my goal to tidy my desk every day.');
+  const { goals: revised, session: revisedSession } = await state(first);
   assert.deepEqual(revised.map(({ id }) => id), [goals[0].id]);
-  assert.match(revised[0].title, /geometry/i);
+  const revisedGoal = revised[0];
+  assert.match(revisedGoal.title, /tidy my desk/i);
+  assert.equal(revisedGoal.category, 'cleaning');
+  assert.match(revisedGoal.proofRule, /fresh photo.*grounded question/i);
+  assert.equal(revisedSession.practicalityScore, changed.session.practicalityScore);
+  assert.ok(revisedSession.practicalityScore >= 50 && revisedSession.practicalityScore <= 100);
+  assert.notEqual(revisedSession.practicalityScore, plan.score);
+  assert.equal(revisedSession.planSummary, changed.session.planSummary);
+  assert.ok(revisedSession.planSummary.includes(revisedGoal.title));
+  assert.notEqual(revisedSession.planSummary, plan.summary);
+  const revisedChecklist = await assertChecklist(first, 'pending');
+  assert.ok(revisedChecklist.items.every(({ id, title }) =>
+    !initialChecklist.items.some((item) => item.id === id) && title.includes(revisedGoal.title)));
+  assert.ok(revisedChecklist.items.some(({ proofRequirement }) => proofRequirement === revisedGoal.proofRule));
+  const help = await chat(first, 'What proof do you want?');
+  assert.equal(help.replies.map(({ text }) => text).join(' '), `Proof needed: ${revisedGoal.proofRule}`);
   assert.deepEqual(await state(second), before);
   const current = await workspaces(ownerId);
   assert.deepEqual(current.wallet, initial.wallet);
   const active = current.workspaces.find(({ id }) => id === first.id);
-  assert.deepEqual([active.title, active.status, active.onboardingComplete], [revised[0].title, 'active', true]);
-  assert.deepEqual([active.practicalityScore, active.planSummary], [plan.score, plan.summary]);
+  assert.deepEqual([active.title, active.category, active.status, active.onboardingComplete],
+    [revisedGoal.title, revisedGoal.category, 'active', true]);
+  assert.deepEqual([active.practicalityScore, active.planSummary, active.todayChecklistDone, active.todayChecklistTotal],
+    [revisedSession.practicalityScore, revisedSession.planSummary, revisedChecklist.done, revisedChecklist.total]);
   assert.deepEqual(current.workspaces.find(({ id }) => id === second.id), initial.workspaces.find(({ id }) => id === second.id));
 });
 

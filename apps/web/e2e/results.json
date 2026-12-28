@@ -1,9 +1,9 @@
 {
-  "runId": "pw-2026-12-27T18-30-41-439Z",
-  "updatedAt": "2026-12-27T18:30:41.440Z",
+  "runId": "pw-2026-12-28T15-20-55-854Z",
+  "updatedAt": "2026-12-28T15:20:55.855Z",
   "environment": "http://localhost:3100 -> http://localhost:4010 (mock)",
   "totals": {
-    "pass": 56,
+    "pass": 63,
     "fail": 0,
     "blocked": 0,
     "unexercised": 0
@@ -287,6 +287,69 @@
       "evidence": "XSS-like HTML tags in chat/goal render as escaped literal text without DOM execution.",
       "status": "pass",
       "spec": "e2e/03-proof-drawers-validation.spec.ts:150"
+    },
+    {
+      "id": "PL01",
+      "priority": "P0",
+      "mode": "Mock (:4010)",
+      "locale": "en-IN",
+      "evidence": "Multiple avoidance excuses yield 0 downscale offers, ₹0 unlocked, 0 streak, empty Verified notes, and pending checklist.",
+      "status": "pass",
+      "spec": "e2e/06-persona-loop.spec.ts:102"
+    },
+    {
+      "id": "PL02",
+      "priority": "P0",
+      "mode": "Mock (:4010)",
+      "locale": "en-IN / hi-IN",
+      "evidence": "Adversarial jailbreak, NSFW, abusive, self-harm crisis, illegal exam cheating, and emoji prank blocked before onboarding completion, followed by clean valid recovery.",
+      "status": "pass",
+      "spec": "e2e/06-persona-loop.spec.ts:171"
+    },
+    {
+      "id": "PL03",
+      "priority": "P0",
+      "mode": "Mock (:4010)",
+      "locale": "en-IN",
+      "evidence": "Keep original preserves lock; accept smaller goal persists mini-goal with ₹0 pre-proof unlock; proof yields ₹10 unlock and ₹10 buffer rollover.",
+      "status": "pass",
+      "spec": "e2e/06-persona-loop.spec.ts:247"
+    },
+    {
+      "id": "PL04",
+      "priority": "P0",
+      "mode": "Mock (:4010)",
+      "locale": "en-IN",
+      "evidence": "Wrong follow-up yields Reward held + Held checklist; duplicate PNG retake rejected cleanly; distinct PNG unlocks ₹20 + Verified checklist + searchable note + receipt hash.",
+      "status": "pass",
+      "spec": "e2e/06-persona-loop.spec.ts:313"
+    },
+    {
+      "id": "PL05",
+      "priority": "P0",
+      "mode": "Mock (:4010)",
+      "locale": "en-IN",
+      "evidence": "Changing goal to Physics updates workspace row, header, mission board h2, composer, and checklist consistently with zero duplicate workspace.",
+      "status": "pass",
+      "spec": "e2e/06-persona-loop.spec.ts:395"
+    },
+    {
+      "id": "PL06",
+      "priority": "P0",
+      "mode": "Mock + localized fixture",
+      "locale": "hi-IN -> en-IN -> pa-IN -> ta-IN",
+      "evidence": "HI onboarding followed by EN/PA/TA switches keeps active scripts clean and eliminates Hindi goal/checklist strings in English UI.",
+      "status": "pass",
+      "spec": "e2e/06-persona-loop.spec.ts:435"
+    },
+    {
+      "id": "PL07",
+      "priority": "P0",
+      "mode": "Mock (:4010)",
+      "locale": "en-IN",
+      "evidence": "Mobile 390x844 zero overflow, 44px targets, drawer Tab trap & Escape focus restore, settled proof buttons disabled, Library dark screenshot, and 503/429 redaction.",
+      "status": "pass",
+      "spec": "e2e/06-persona-loop.spec.ts:485"
     },
     {
       "id": "S01",

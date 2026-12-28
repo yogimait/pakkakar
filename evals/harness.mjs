@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import sharp from 'sharp';
 
 const baseUrl = new URL(process.env.BASE_URL || 'http://localhost:4010');
 const prefix = '/api/v1';
@@ -122,6 +121,7 @@ export function wavDurationSeconds(bytes) {
 }
 
 export async function studyNoteImage() {
+  const { default: sharp } = await import('sharp');
   const note = Buffer.from(`<svg width="1120" height="760" xmlns="http://www.w3.org/2000/svg">
     <rect width="1120" height="760" fill="#ded7cb"/>
     <rect x="48" y="42" width="1024" height="676" fill="#fffdf6"/>
@@ -139,6 +139,7 @@ export async function studyNoteImage() {
 }
 
 export async function proofImage(seed, format = 'jpeg') {
+  const { default: sharp } = await import('sharp');
   // A seeded grid of gray tiles gives visibly different images and distinct perceptual hashes.
   const width = 180;
   const height = 160;

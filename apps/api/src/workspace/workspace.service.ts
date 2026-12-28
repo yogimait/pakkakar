@@ -15,6 +15,9 @@ export interface StoredPlan extends GoalPlan {
   summaryLanguage?: string;
   rejected?: boolean;
   counterProposal?: string;
+  counterTitle?: string;
+  counterMinutes?: number;
+  counterDays?: number;
   rejectedGoalTitle?: string;
 }
 
@@ -63,6 +66,9 @@ export class WorkspaceService {
         dailyMinutes: Number(record.dailyMinutes ?? 30),
         rejected: true,
         counterProposal: typeof record.counterProposal === 'string' ? record.counterProposal : undefined,
+        counterTitle: typeof record.counterTitle === 'string' ? record.counterTitle : undefined,
+        counterMinutes: typeof record.counterMinutes === 'number' ? record.counterMinutes : undefined,
+        counterDays: typeof record.counterDays === 'number' ? record.counterDays : undefined,
         rejectedGoalTitle: typeof record.rejectedGoalTitle === 'string' ? record.rejectedGoalTitle : undefined,
       };
     }
@@ -85,12 +91,23 @@ export class WorkspaceService {
     return plan.summary;
   }
 
-  previousRejection(session: Pick<Session, 'planJson'>): { goalTitle: string; counterProposal: string } | null {
+  previousRejection(
+    session: Pick<Session, 'planJson'>,
+  ): {
+    goalTitle: string;
+    counterProposal: string;
+    counterTitle?: string;
+    counterMinutes?: number;
+    counterDays?: number;
+  } | null {
     const plan = this.parsePlan(session);
     if (!plan?.rejected) return null;
     return {
       goalTitle: plan.rejectedGoalTitle ?? 'previous goal',
       counterProposal: plan.counterProposal ?? 'Try a smaller daily goal for 10 days.',
+      counterTitle: plan.counterTitle,
+      counterMinutes: plan.counterMinutes,
+      counterDays: plan.counterDays,
     };
   }
 
@@ -116,6 +133,9 @@ export class WorkspaceService {
       dailyMinutes: discovery.dailyMinutes,
       rejected: true,
       counterProposal: result.counterProposal ?? undefined,
+      counterTitle: result.counterTitle ?? undefined,
+      counterMinutes: result.counterMinutes ?? undefined,
+      counterDays: result.counterDays ?? undefined,
       rejectedGoalTitle: goalTitle,
     };
     await this.prisma.session.update({

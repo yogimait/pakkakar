@@ -110,10 +110,11 @@ node evals/run-evals.mjs          # 31 eval cases; add --live only when credits 
 node evals/e2e-edge.mjs           # 36 API edge E2E cases on mock :4010
 node tools/e2e-db-clock.cjs       # 38 settlement/ledger checks; isolated disposable DB only (see docs/Testing.md)
 node tools/e2e-live-languages.mjs # 44 live Hindi/English/Punjabi API checks (spends credits)
-npm run e2e --workspace @pakkakar/web  # 12 mock Playwright browser tests / 56 matrix rows (mock API :4010 + web :3100)
+node evals/persona-loop.mjs        # 20 persona/bad-flow API scenarios on mock :4010 (disposable DB)
+npm run e2e --workspace @pakkakar/web  # 19 mock Playwright browser tests / 63 matrix rows (mock API :4010 + web :3100)
 ```
 
-Current verification (`main`, 2026-12-28; multi-workspace + friend UI redesign v1–v4 merged): API Jest **31/31**, API typecheck/build pass; web typecheck/lint/build pass, Vitest **18/18**, Impeccable exit 0; mock smoke **16/16**, mock evals **31/31** (0 false unlocks), API edge E2E **40/40**, DB-clock/settlement E2E **38/38** on disposable Postgres, Playwright browser E2E **12/12 tests / 56/56 matrix rows pass** against real `:4010` backend; live local Hindi onboarding + HI↔EN workspace/checklist/summary switch verified with real Sarvam (clean Devanagari/Latin scripts). Previous `main` baseline live evals 31/31 preserved in `evals/reports/latest.json`. Full details/fixes in `docs/Testing.md`.
+Current verification (`feat/persona-loop-hardening`, 2026-12-28, local only / not merged or deployed): API Jest **38/38**, API typecheck/build pass; web typecheck/lint/build pass, Vitest **18/18**, Impeccable exit 0; mock smoke **16/16**, mock evals **31/31** (0 false unlocks), API edge E2E **41/41** (0 P0, incl. concurrent turn-3 race), **persona loop 20/20**, DB-clock/settlement E2E **38/38** on disposable Postgres, Playwright browser E2E **19/19 tests / 63/63 matrix rows pass** against real `:4010` backend; live Sarvam curated pass covered safety localisation, stubborn EN, Hindi onboarding + clean EN switch, Punjabi turn and real-photo proof (Clef/OCR/follow-up/duplicate reject, Prism honestly held; live verified unlock still pending). Previous `main` baseline live evals 31/31 preserved in `evals/reports/latest.json`. Full details/fixes in `docs/Testing.md` and `docs/Persona-Testing.md`.
 
 ## Team and docs
 
@@ -121,7 +122,7 @@ Three-agent build (lead `opencode`, Antigravity frontend + Stitch MCP design, Co
 
 ## Status and limits
 
-See `docs/Roadmap.md` and `docs/Testing.md`. Remaining: real-photo live verified unlock on deployed site, live browser E2E for the redesigned UI on deployed site, real Android/iOS hardware camera/mic + installed PWA pass, Render cold-wake observation, demo video/submission forms. Current limits: anonymous capability tokens (no auth), per-session duplicate detection, one retake slot per envelope (fresh main proofs still allowed while locked), buffer envelopes have no redemption path yet, fixed stake per workspace ₹200/10 days/₹20 day, local audio disk cache (ephemeral on Render free), live Sarvam calls consume the shared credit pool, mock test mode is deterministic test logic not AI judgement. Multi-workspace upgrade + friend UI redesign v1–v4 are merged to `main` (2026-12-28) and deployed (see `docs/Deployment.md`).
+See `docs/Roadmap.md`, `docs/Testing.md`, and `docs/Persona-Testing.md`. Remaining: real-photo live verified unlock where Prism scores ≥80 (real planner photo reached Clef/OCR/follow-up but was held at 38%/54%), live browser E2E for the redesigned UI on deployed site, real Android/iOS hardware camera/mic + installed PWA pass, Render cold-wake observation, demo video/submission forms. Current limits: anonymous capability tokens (no auth), per-session duplicate detection, one retake slot per envelope (fresh main proofs still allowed while locked), buffer envelopes have no redemption path yet, fixed stake per workspace ₹200/10 days/₹20 day, local audio disk cache (ephemeral on Render free), live Sarvam calls consume the shared credit pool, mock test mode is deterministic test logic not AI judgement. Multi-workspace upgrade + friend UI redesign v1–v4 are merged to `main` (2026-12-28) and deployed (see `docs/Deployment.md`); persona-loop hardening lives on local branch `feat/persona-loop-hardening` (not merged/deployed yet).
 
 ## Credits
 

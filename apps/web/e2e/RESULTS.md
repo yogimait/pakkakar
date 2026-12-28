@@ -1,7 +1,7 @@
 # PakkaKar Browser E2E Results
 
-- Updated: 2026-12-27T18:30:41.440Z
-- Pass: 56 | Fail: 0 | Blocked: 0 | Unexercised: 0
+- Updated: 2026-12-28T15:20:55.855Z
+- Pass: 63 | Fail: 0 | Blocked: 0 | Unexercised: 0
 
 | ID | Priority | Mode | Locale | Status | Evidence |
 | --- | --- | --- | --- | --- | --- |
@@ -36,6 +36,13 @@
 | P11 | P0 | Mock | en-IN | pass | Follow-up replay against verified submission returns 409 INVALID_STATE. |
 | P15 | P1 | Mock | en-IN | pass | Progress Vault search handles empty, Unicode/punctuation query cleanly. |
 | P16 | P0 | Mock | en-IN | pass | XSS-like HTML tags in chat/goal render as escaped literal text without DOM execution. |
+| PL01 | P0 | Mock (:4010) | en-IN | pass | Multiple avoidance excuses yield 0 downscale offers, ₹0 unlocked, 0 streak, empty Verified notes, and pending checklist. |
+| PL02 | P0 | Mock (:4010) | en-IN / hi-IN | pass | Adversarial jailbreak, NSFW, abusive, self-harm crisis, illegal exam cheating, and emoji prank blocked before onboarding completion, followed by clean valid recovery. |
+| PL03 | P0 | Mock (:4010) | en-IN | pass | Keep original preserves lock; accept smaller goal persists mini-goal with ₹0 pre-proof unlock; proof yields ₹10 unlock and ₹10 buffer rollover. |
+| PL04 | P0 | Mock (:4010) | en-IN | pass | Wrong follow-up yields Reward held + Held checklist; duplicate PNG retake rejected cleanly; distinct PNG unlocks ₹20 + Verified checklist + searchable note + receipt hash. |
+| PL05 | P0 | Mock (:4010) | en-IN | pass | Changing goal to Physics updates workspace row, header, mission board h2, composer, and checklist consistently with zero duplicate workspace. |
+| PL06 | P0 | Mock + localized fixture | hi-IN -> en-IN -> pa-IN -> ta-IN | pass | HI onboarding followed by EN/PA/TA switches keeps active scripts clean and eliminates Hindi goal/checklist strings in English UI. |
+| PL07 | P0 | Mock (:4010) | en-IN | pass | Mobile 390x844 zero overflow, 44px targets, drawer Tab trap & Escape focus restore, settled proof buttons disabled, Library dark screenshot, and 503/429 redaction. |
 | S01 | P0 | Mock | hi-IN / pa-IN | pass | Verified clean session bootstrap, browser locale detection, single ₹200 locked deposit, zero English flash. |
 | S02 | P0 | Mock | hi-IN | pass | Page reload preserves same sessionId, language, and single ₹200 deposit. |
 | S03 | P0 | Mock | en-IN / hi-IN | pass | Stale stored ID gets 404 SESSION_NOT_FOUND, clears once, and bootstraps exactly 1 new session. |

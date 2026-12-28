@@ -14,6 +14,7 @@ PakkaKar is a chat-first anti-procrastination and micro-stake accountability age
 - [[Design-Research]] — UI/UX research, three design directions, Passbook Ledger spec, tokens, accessibility
 - [[Mascot-Research]] — Bhai mascot dictionary, 11 states, 6 theme palettes, agentic rails/layout, loader, personalization research
 - [[Testing]] — commands, test map, eval suites, cross-layer E2E verification evidence
+- [[Persona-Testing]] — persona loop (20 API scenarios, 8 UI personas), bad/NSFW/prank/jailbreak flows, live capped Sarvam evidence, chat-flow fixes; screenshots in `docs/screenshots/persona/`
 - [[E2E-Test-Plan]] — 99-row scenario matrix, execution results and remaining evidence gaps
 - [[Deployment]] — Render API + Postgres, Vercel web, env vars, post-deploy checklist
 - [[Demo-Script]] — 90-second demo walkthrough, assets, hackathon submission checklist

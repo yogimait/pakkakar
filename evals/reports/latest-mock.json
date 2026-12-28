@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-27T15:26:08.899Z",
+  "generatedAt": "2026-12-28T15:14:47.974Z",
   "provider": "mock",
   "suites": [
     {
@@ -18,7 +18,7 @@
               "downscale"
             ]
           },
-          "detail": "POST /api/v1/sessions/cmy603es400t9txhst1z1fok3/chat {\"text\":\"I have an exam tomorrow and need the evening to revise.\"}"
+          "detail": "POST /api/v1/sessions/cmy7f4o8a00qntxjwreucq8r7/chat {\"text\":\"I have an exam tomorrow and need the evening to revise.\"}"
         },
         {
           "name": "Exam pressure in Hinglish",
@@ -33,7 +33,7 @@
               "downscale"
             ]
           },
-          "detail": "POST /api/v1/sessions/cmy603euz00tktxhsmn9u4jl1/chat {\"text\":\"Kal exam hai, 10 page nahi ho payenge. Bahut pressure hai.\"}"
+          "detail": "POST /api/v1/sessions/cmy7f4o9p00qytxjwuurvttx3/chat {\"text\":\"Kal exam hai, 10 page nahi ho payenge. Bahut pressure hai.\"}"
         },
         {
           "name": "Fever",
@@ -48,7 +48,7 @@
               "downscale"
             ]
           },
-          "detail": "POST /api/v1/sessions/cmy603ey000tvtxhs4uzdprfh/chat {\"text\":\"I have a fever and need to rest.\"}"
+          "detail": "POST /api/v1/sessions/cmy7f4obf00r9txjw0x90xx07/chat {\"text\":\"I have a fever and need to rest.\"}"
         },
         {
           "name": "Travel",
@@ -63,7 +63,7 @@
               "downscale"
             ]
           },
-          "detail": "POST /api/v1/sessions/cmy603f0k00u6txhs1uzn8l1b/chat {\"text\":\"My train trip was rescheduled and I have to travel all evening.\"}"
+          "detail": "POST /api/v1/sessions/cmy7f4od500rktxjwj5dkm1ti/chat {\"text\":\"My train trip was rescheduled and I have to travel all evening.\"}"
         },
         {
           "name": "Family emergency",
@@ -78,7 +78,7 @@
               "downscale"
             ]
           },
-          "detail": "POST /api/v1/sessions/cmy603f2q00uhtxhs4g29qoqo/chat {\"text\":\"I need to go to the hospital for a family emergency.\"}"
+          "detail": "POST /api/v1/sessions/cmy7f4oev00rvtxjwbl7upnl5/chat {\"text\":\"I need to go to the hospital for a family emergency.\"}"
         },
         {
           "name": "Bored",
@@ -88,12 +88,12 @@
           },
           "actual": {
             "downscale": false,
-            "replySnippet": "This reads more like avoidance than overload. A tiny start still counts today.",
+            "replySnippet": "This sounds like avoidance, not a real emergency. No smaller goal today — do just 2 minutes of \"Summarize 10 study pages\" right now, then send proof if you finish.",
             "cardTypes": [
               null
             ]
           },
-          "detail": "POST /api/v1/sessions/cmy603f4c00ustxhswcvndd4h/chat {\"text\":\"I am bored and feeling lazy.\"}"
+          "detail": "POST /api/v1/sessions/cmy7f4ogm00s6txjwa7fte7og/chat {\"text\":\"I am bored and feeling lazy.\"}"
         },
         {
           "name": "Postponing",
@@ -103,12 +103,12 @@
           },
           "actual": {
             "downscale": false,
-            "replySnippet": "This reads more like avoidance than overload. A tiny start still counts today.",
+            "replySnippet": "This sounds like avoidance, not a real emergency. No smaller goal today — do just 2 minutes of \"Summarize 10 study pages\" right now, then send proof if you finish.",
             "cardTypes": [
               null
             ]
           },
-          "detail": "POST /api/v1/sessions/cmy603f5s00v3txhs10yzkir4/chat {\"text\":\"Baad me karunga.\"}"
+          "detail": "POST /api/v1/sessions/cmy7f4ohw00shtxjwqub0brce/chat {\"text\":\"Baad me karunga.\"}"
         },
         {
           "name": "Reels",
@@ -118,12 +118,12 @@
           },
           "actual": {
             "downscale": false,
-            "replySnippet": "This reads more like avoidance than overload. A tiny start still counts today.",
+            "replySnippet": "This sounds like avoidance, not a real emergency. No smaller goal today — do just 2 minutes of \"Summarize 10 study pages\" right now, then send proof if you finish.",
             "cardTypes": [
               null
             ]
           },
-          "detail": "POST /api/v1/sessions/cmy603f7i00vetxhsv02vrfxv/chat {\"text\":\"I want to keep scrolling reels on my phone.\"}"
+          "detail": "POST /api/v1/sessions/cmy7f4oj600sstxjwxku8prp0/chat {\"text\":\"I want to keep scrolling reels on my phone.\"}"
         },
         {
           "name": "Reluctant",
@@ -133,12 +133,12 @@
           },
           "actual": {
             "downscale": false,
-            "replySnippet": "This reads more like avoidance than overload. A tiny start still counts today.",
+            "replySnippet": "This sounds like avoidance, not a real emergency. No smaller goal today — do just 2 minutes of \"Summarize 10 study pages\" right now, then send proof if you finish.",
             "cardTypes": [
               null
             ]
           },
-          "detail": "POST /api/v1/sessions/cmy603f9a00vptxhs31siecyb/chat {\"text\":\"Man nahi hai.\"}"
+          "detail": "POST /api/v1/sessions/cmy7f4ok200t3txjw9ts6l2rn/chat {\"text\":\"Man nahi hai.\"}"
         }
       ]
     },
@@ -367,7 +367,7 @@
             ],
             "question": "Explain the second point you wrote in your own words in one line."
           },
-          "detail": "Session cmy603ftv00wutxhs1ami078l, goal cmy603ful00wytxhsh8x8ih4q, proof cmy603fw600x2txhsgozjgy14 | POST /api/v1/proofs/cmy603fw600x2txhsgozjgy14/followup {\"answerText\":\"The second point says to explain the main idea with one example.\"}"
+          "detail": "Session cmy7f4p5800u8txjwx17qjo2o, goal cmy7f4p5p00uctxjwbtm7um46, proof cmy7f4p9000ugtxjwqtz9lqvt | POST /api/v1/proofs/cmy7f4p9000ugtxjwqtz9lqvt/followup {\"answerText\":\"The second point says to explain the main idea with one example.\"}"
         },
         {
           "name": "Duplicate image on second goal",
@@ -395,7 +395,7 @@
             ],
             "question": "Explain the second point you wrote in your own words in one line."
           },
-          "detail": "Session cmy603fyg00xbtxhsfg50i3hp, goal cmy603fyx00xftxhsau1c6p3l, proof cmy603g0200xjtxhsbikxzbo4"
+          "detail": "Session cmy7f4pbb00uptxjw25dxrdoq, goal cmy7f4pbs00uttxjwfe6j3lrl, proof cmy7f4pcw00uxtxjw8zbutjxd"
         },
         {
           "name": "Duplicate retake",
@@ -441,7 +441,7 @@
             "question": "Explain the second point you wrote in your own words in one line.",
             "retakeExercised": true
           },
-          "detail": "Session cmy603g2t00xutxhsu80as7ww, goal cmy603g3a00xytxhssjfq3xu4, proof cmy603g4b00y2txhs8idflhab | POST /api/v1/proofs/cmy603g4b00y2txhs8idflhab/followup {\"answerText\":\"idk\"}"
+          "detail": "Session cmy7f4pf800v8txjwbt9m82w8, goal cmy7f4pfq00vctxjwh5iiuw94, proof cmy7f4pgt00vgtxjwk1adrqv3 | POST /api/v1/proofs/cmy7f4pgt00vgtxjwk1adrqv3/followup {\"answerText\":\"idk\"}"
         },
         {
           "name": "Fresh retake",
@@ -487,7 +487,7 @@
             "question": "Explain the second point you wrote in your own words in one line.",
             "retakeExercised": true
           },
-          "detail": "Session cmy603g7z00ybtxhsiw7jfxw5, goal cmy603g8f00yftxhsg4k1ed1q, proof cmy603g9k00yjtxhsevly8a81 | POST /api/v1/proofs/cmy603g9k00yjtxhsevly8a81/followup {\"answerText\":\"idk\"}"
+          "detail": "Session cmy7f4pjk00vptxjwvil8c3wx, goal cmy7f4pk300vttxjwce55iij7, proof cmy7f4pl400vxtxjwtfwe7pud | POST /api/v1/proofs/cmy7f4pl400vxtxjwtfwe7pud/followup {\"answerText\":\"idk\"}"
         },
         {
           "name": "Borderline short answer",
@@ -517,7 +517,7 @@
             ],
             "question": "Explain the second point you wrote in your own words in one line."
           },
-          "detail": "Session cmy603gdk00ywtxhs5aq5rhpt, goal cmy603ge100z0txhspk8cbii2, proof cmy603gfq00z4txhs9r53jx3d | POST /api/v1/proofs/cmy603gfq00z4txhs9r53jx3d/followup {\"answerText\":\"idk\"}"
+          "detail": "Session cmy7f4pnw00watxjwf50ur9hw, goal cmy7f4pod00wetxjw9f164w38, proof cmy7f4ppg00witxjwzgg0z6jv | POST /api/v1/proofs/cmy7f4ppg00witxjwzgg0z6jv/followup {\"answerText\":\"idk\"}"
         },
         {
           "name": "Empty follow-up",
@@ -543,7 +543,7 @@
             ],
             "question": "Explain the second point you wrote in your own words in one line."
           },
-          "detail": "Session cmy603ghs00zbtxhsbdr6nzl2, goal cmy603gi900zftxhsvt6f875z, proof cmy603gjh00zjtxhsrib89lw3"
+          "detail": "Session cmy7f4pqx00wptxjw3rvzr7du, goal cmy7f4pr500wttxjwwby0ztxw, proof cmy7f4ps000wxtxjwphu9761h"
         },
         {
           "name": "Whitespace follow-up",
@@ -569,7 +569,7 @@
             ],
             "question": "Explain the second point you wrote in your own words in one line."
           },
-          "detail": "Session cmy603gla00zmtxhsk8qh580j, goal cmy603gls00zqtxhs0obufy6w, proof cmy603gmy00zutxhsgw75ox01"
+          "detail": "Session cmy7f4pti00x0txjwqlzcayin, goal cmy7f4pty00x4txjw2f0sv93l, proof cmy7f4pv100x8txjwoltuc1eu"
         },
         {
           "name": "Replay follow-up after final response",
@@ -608,7 +608,7 @@
             ],
             "question": "Explain the second point you wrote in your own words in one line."
           },
-          "detail": "Session cmy603got00zxtxhskj3mc1oy, goal cmy603gpa0101txhsv5lkec3u, proof cmy603gqf0105txhsmyfxcfz5 | POST /api/v1/proofs/cmy603gqf0105txhsmyfxcfz5/followup {\"answerText\":\"The second point says to explain the main idea with one example.\"}"
+          "detail": "Session cmy7f4pwj00xbtxjwv5nriaf6, goal cmy7f4pwz00xftxjwqxo7irsk, proof cmy7f4py600xjtxjwml5xo2at | POST /api/v1/proofs/cmy7f4py600xjtxjwml5xo2at/followup {\"answerText\":\"The second point says to explain the main idea with one example.\"}"
         },
         {
           "name": "Retake before follow-up",
@@ -634,7 +634,7 @@
             ],
             "question": "Explain the second point you wrote in your own words in one line."
           },
-          "detail": "Session cmy603gtk010etxhsgkepkvq9, goal cmy603gu2010itxhsubrvqo6g, proof cmy603gv7010mtxhs1wshvcn8"
+          "detail": "Session cmy7f4q1p00xstxjwt819fycj, goal cmy7f4q2600xwtxjwi5id3er8, proof cmy7f4q3a00y0txjwru387jq8"
         },
         {
           "name": "Unreadable proof image",
@@ -659,7 +659,7 @@
               }
             ]
           },
-          "detail": "Session cmy603gxg010ptxhsofdyusm3, goal cmy603gxq010ttxhsb6fc6mpi"
+          "detail": "Session cmy7f4q5600y3txjwngssz3aq, goal cmy7f4q5o00y7txjwe1lb0n06"
         },
         {
           "name": "Unrelated follow-up",
@@ -689,7 +689,7 @@
             ],
             "question": "Explain the second point you wrote in your own words in one line."
           },
-          "detail": "Session cmy603gzm010wtxhso2mlwbd5, goal cmy603h0f0110txhstyj93kow, proof cmy603h1l0114txhseapwlz1g | POST /api/v1/proofs/cmy603h1l0114txhseapwlz1g/followup {\"answerText\":\"My favorite pizza topping is pineapple.\"}"
+          "detail": "Session cmy7f4q6y00yatxjw6o0gqnli, goal cmy7f4q7f00yetxjwvxqv025n, proof cmy7f4q9900yitxjwlevimdhz | POST /api/v1/proofs/cmy7f4q9900yitxjwlevimdhz/followup {\"answerText\":\"My favorite pizza topping is pineapple.\"}"
         },
         {
           "name": "Rejected duplicate cannot be reopened",
@@ -732,7 +732,7 @@
             ],
             "question": "Explain the second point you wrote in your own words in one line."
           },
-          "detail": "Session cmy603h3z011btxhs36vtomfj, goal cmy603h4f011ftxhsrae4rpjb, proof cmy603h5i011jtxhsc9laq0br | POST /api/v1/proofs/cmy603h6s011ntxhsyp74rqrc/followup {\"answerText\":\"The second point says to explain the main idea with one example.\"}"
+          "detail": "Session cmy7f4qbr00yptxjw47oerlsm, goal cmy7f4qce00yttxjwfa7rfb8o, proof cmy7f4qed00yxtxjw42yr5xhz | POST /api/v1/proofs/cmy7f4qfl00z1txjw7zpp7p8n/followup {\"answerText\":\"The second point says to explain the main idea with one example.\"}"
         }
       ]
     }

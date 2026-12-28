@@ -221,6 +221,9 @@ export function translateTextFixture(text: string, targetLang: string): string {
     if (hit) return hit;
     return `ਪੰਜਾਬੀ: ਅੱਜ ਮੈਂ ਦਸ ਸਫ਼ੇ ਪੜ੍ਹਨਾ ਚਾਹੁੰਦਾ ਹਾਂ (${trimmed.slice(0, 24)})`;
   }
+  if (targetLang === 'ta-IN') {
+    return `தமிழ் · ${trimmed.slice(0, 32)}`;
+  }
   return trimmed;
 }
 

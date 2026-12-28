@@ -1022,16 +1022,20 @@ export function PakkaKarApp() {
     }
   };
 
-  const handleRespondDownscale = async (envelopeId: string, accept: boolean) => {
+  const handleRespondDownscale = async (
+    envelopeId: string,
+    accept: boolean,
+    messageId?: string
+  ) => {
     if (!session) return;
     setActionError(null);
     setBahiOutcome(null);
-    setBusyActionId(`downscale:${envelopeId}`);
+    setBusyActionId(`downscale:${messageId ?? envelopeId}`);
     try {
       const res = await api.respondDownscale(session.id, { envelopeId, accept });
       setDecidedEnvelopes((prev) => {
         const next = new Map(prev);
-        next.set(envelopeId, accept);
+        next.set(messageId ?? envelopeId, accept);
         return next;
       });
       setMessages((prev) => [...prev, ...res.messages]);

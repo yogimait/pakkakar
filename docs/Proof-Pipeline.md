@@ -45,7 +45,8 @@ flowchart TD
 ## Practicality gate (onboarding)
 
 - Turn 3 extracts `discovery { timeframeDays, dailyMinutes }` plus goal/diagnosis.
-- `SarvamService.practicalityCheck`: Prism `noul` feasibility probability -> score 0–100. `< 50` rejected (no goal/envelope/checklist; `practicality` card with counter-proposal; onboarding stays open for revision). `>= 50` accepted: `generatePlan` produces canonical English 10-day plan (2–3 checklist items/day + concrete photo+answer proof rule), saved in `Session.planJson`; goal + today's ₹20 envelope created; today's checklist materialized and translated; `practicality` accepted card returns score/summary/today items.
+- `SarvamService.practicalityCheck`: Prism `noul` feasibility probability -> score 0–100 (criteria explicit that 5–15 pages in 15–30 min daily is realistic and language-neutral). `< 50` rejected (no goal/envelope/checklist; `practicality` card with a genuinely smaller counter-proposal `counterTitle/counterMinutes/counterDays`; onboarding stays open for revision or one-tap counter-proposal acceptance). `>= 50` accepted: `generatePlan` produces canonical English 10-day plan (2–3 checklist items/day + concrete photo+answer proof rule; proofRule validated with canonical fallback; plan generated from canonical English goal title and rejects non-Latin script), saved in `Session.planJson`; goal + today's ₹20 envelope created; today's checklist materialized and translated; `practicality` accepted card returns score/summary/today items.
+- Goal change re-runs practicality, regenerates the plan + replaces today's pending checklist, updates goal title/category/proofRule, and blocks changes when today's envelope is settled or proof is in progress.
 
 ## Hardening details
 
@@ -55,7 +56,8 @@ flowchart TD
 - **OCR normalization:** proof images are converted to JPEG buffers for Document AI (never raw WebP), first-step images are normalized too, and audio uploads get audio-appropriate filename extensions. Live Document AI results are read in `reading_order`; empty live output stays empty (proof falls back to a generic follow-up question, first-step returns `400 VALIDATION_FAILED` instead of using mock fixture text).
 - **Document AI time budget:** job creation is not retried (avoids duplicate jobs on ambiguous timeout); status/results polling shares one 75-second deadline.
 - **Translation/TTS:** translation only skips when explicit source equals target; missing upstream `translated_text` is a 503 error; TTS accepts the full 2,500-character limit.
-- **Onboarding race guard:** turn increments and completion use conditional `updateMany` on the previous turn count; concurrent onboarding messages get `409 INVALID_STATE`.
+- **Onboarding race guard:** turn increments and completion use conditional `updateMany` on the previous turn count; turn-3 completion is claimed atomically before plan/goal checklist writes with rollback on failure. Concurrent third turns yield one success + one `409 INVALID_STATE` and never duplicate goals/envelopes (verified by edge C15 + persona loop). Duplicate identical onboarding messages do not advance and skip provider calls.
+- **Safety guard:** deterministic pre-LLM check handles crisis, jailbreak/prompt injection, explicit NSFW (rehab goals exempt), abuse/hate and illegal/violence with localized safe refusals; no onboarding advance, goal, checklist or money mutation.
 
 ## Mock provider behaviour (no API key)
 

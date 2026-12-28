@@ -33,7 +33,7 @@ import type {
 } from '@/lib/types';
 
 export interface CardActionHandlers {
-  onRespondDownscale: (envelopeId: string, accept: boolean) => Promise<void>;
+  onRespondDownscale: (envelopeId: string, accept: boolean, messageId?: string) => Promise<void>;
   onSubmitFollowup: (
     submissionId: string,
     payload: { answerText?: string; audioBase64?: string; mimeType?: string }
@@ -104,7 +104,7 @@ export function MessageCard({
       );
     case 'downscale': {
       const p = message.cardPayload as DownscaleCardPayload;
-      const decision = decidedEnvelopes.get(p.envelopeId);
+      const decision = decidedEnvelopes.get(message.id);
       const envelope = envelopesById.get(p.envelopeId);
       return (
         <DownscaleCard
@@ -112,8 +112,10 @@ export function MessageCard({
           labels={labels}
           decision={decision}
           envelope={envelope}
-          busy={busyActionId === `downscale:${p.envelopeId}`}
-          onRespond={actions.onRespondDownscale}
+          busy={busyActionId === `downscale:${message.id}` || busyActionId === `downscale:${p.envelopeId}`}
+          onRespond={(envelopeId, accept) =>
+            actions.onRespondDownscale(envelopeId, accept, message.id)
+          }
         />
       );
     }
@@ -442,12 +444,13 @@ function DownscaleCard({
 }) {
   const envelopeDownscaleAccepted = envelope?.downscaleAccepted === true;
   const envelopeNonLocked = Boolean(envelope && envelope.status !== 'locked');
+  const effectiveDeclined = decision === false;
   const effectiveAccepted =
-    payload.accepted ||
-    decision === true ||
-    envelopeDownscaleAccepted ||
-    envelope?.status === 'partial_downscale';
-  const effectiveDeclined = !effectiveAccepted && decision === false;
+    !effectiveDeclined &&
+    (payload.accepted ||
+      decision === true ||
+      envelopeDownscaleAccepted ||
+      envelope?.status === 'partial_downscale');
   const effectiveSettled = !effectiveAccepted && !effectiveDeclined && envelopeNonLocked;
 
   return (

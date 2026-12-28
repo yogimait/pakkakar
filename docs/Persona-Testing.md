@@ -1,6 +1,6 @@
 # Persona Loop Testing & Chat-Flow Hardening
 
-Branch: `feat/persona-loop-hardening` (local only, branched from `main` `4f5ff1c`; not merged, pushed, or deployed).
+Branch: `feat/persona-loop-hardening` (branched from `main` `4f5ff1c`; merged to `main` as `53c63bf` and deployed 2026-12-28: Render `dep-dcp8rprrjlhs7388qlrg`, Vercel page chunk `app/page-59c433edca63b4b1.js`).
 
 Goal: exercise PakkaKar like real users across stubborn, confused, multilingual, abusive and adversarial conditions; fix root causes in chat routing, safety, goals/checklists, proof flow and UI; leave a reusable regression loop.
 
@@ -90,7 +90,7 @@ No standalone achievements/badges system exists. "Achievements" were tested thro
 - Live PDF First-Step/TTS/STT pass in this run (mock/UI PDF + WAV flow passed; skipped live to protect credit cap).
 - Bulk live 11-language matrix (mock covered all 11; live covered Hindi, English/Hinglish, Punjabi + localized safety).
 - Real physical Android/iOS camera/mic/PWA install, Render cold-wake observation, buffer redemption path.
-- Local only: no push, Render deploy or Vercel deploy performed on this branch.
+- Deployed as `53c63bf` (Render `dep-dcp8rprrjlhs7388qlrg` + Vercel) and verified health/workspaces/CORS/bundle; live verified proof unlock remains pending.
 
 ## Reproduce
 

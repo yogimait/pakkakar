@@ -1,6 +1,6 @@
 # Persona Loop Testing & Chat-Flow Hardening
 
-Branches: `feat/persona-loop-hardening` (merged `53c63bf`, deployed 2026-12-28) and follow-up `fix/ask-timeline-dynamic-duration` (2026-12-29; explicit timeline/minutes + dynamic duration fix, merged/deployed as recorded in [[Deployment]]).
+Branches: `feat/persona-loop-hardening` (merged `53c63bf`, deployed 2026-12-28) and follow-up `fix/ask-timeline-dynamic-duration` (merged `9e66101`, deployed 2026-12-29: Render `dep-dcpb24qvcj2c73b222s0`, Vercel chunk `app/page-93679ad0aab11e5d.js`).
 
 Goal: exercise PakkaKar like real users across stubborn, confused, multilingual, abusive and adversarial conditions; fix root causes in chat routing, safety, goals/checklists, proof flow and UI; leave a reusable regression loop.
 
